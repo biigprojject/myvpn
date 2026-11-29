@@ -338,6 +338,16 @@
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
+            <TextView
+                android:id="@+id/selfTestBtn"
+                style="@style/JClayChip"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:elevation="5dp"
+                android:foreground="?attr/selectableItemBackground"
+                android:text="SELF TEST" />
+
             <!-- log lives here too, off the main screen -->
             <TextView
                 style="@style/JTextSection"
@@ -351,7 +361,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="26dp"
                 android:letterSpacing="0.06"
-                android:text="JungleMan 1.4 — clay"
+                android:text="JungleMan 1.6 — clay"
                 android:textColor="@color/hint"
                 android:textSize="10sp" />
 

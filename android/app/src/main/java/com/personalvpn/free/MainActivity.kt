@@ -21,6 +21,7 @@ import com.personalvpn.free.core.ConfigBuilder
 import com.personalvpn.free.core.Core
 import com.personalvpn.free.core.CoreState
 import com.personalvpn.free.core.LinkParser
+import com.personalvpn.free.core.Net
 import com.personalvpn.free.core.Prefs
 import com.personalvpn.free.core.PvVpnService
 import com.personalvpn.free.core.Sources
@@ -44,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var refreshBtn: TextView
     private lateinit var refreshSourcesBtn: TextView
     private lateinit var saveBtn: TextView
+    private lateinit var selfTestBtn: TextView
     private lateinit var ownLinkField: EditText
     private lateinit var updateUrlField: EditText
     private lateinit var aggressiveBox: CheckBox
@@ -104,6 +106,7 @@ class MainActivity : AppCompatActivity() {
         refreshBtn = findViewById(R.id.refreshBtn)
         refreshSourcesBtn = findViewById(R.id.refreshSourcesBtn)
         saveBtn = findViewById(R.id.saveBtn)
+        selfTestBtn = findViewById(R.id.selfTestBtn)
         ownLinkField = findViewById(R.id.ownLinkField)
         updateUrlField = findViewById(R.id.updateUrlField)
         aggressiveBox = findViewById(R.id.aggressiveBox)
@@ -141,6 +144,16 @@ class MainActivity : AppCompatActivity() {
             toast("Saved")
             if (Core.state.value.running) toast("Reconnect to apply")
             drawer.closeDrawers()
+        }
+
+        selfTestBtn.setOnClickListener {
+            toast("Testing — watch LOG")
+            uiScope.launch {
+                Core.log("self test started")
+                val lines = withContext(Dispatchers.IO) { Net.selfTest() }
+                lines.forEach { Core.log(it) }
+                Core.log("self test finished")
+            }
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -281,9 +294,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun render(s: CoreState) {
+        val online = s.running && s.message.startsWith("Online")
         statusText.text = when {
             s.busy -> "Connecting…"
-            s.running -> "Online ✓"
+            online -> "Online ✓"
+            s.running -> "No traffic"
             else -> s.message
         }
         connectBtn.text = if (s.running) "DISCONNECT" else "CONNECT"
@@ -292,7 +307,8 @@ class MainActivity : AppCompatActivity() {
         statusText.setTextColor(
             when {
                 s.busy -> 0xFFC7801E.toInt()
-                s.running -> 0xFF2FA968.toInt()
+                online -> 0xFF2FA968.toInt()
+                s.running -> 0xFFDB5546.toInt()
                 else -> 0xFF5A4C42.toInt()
             }
         )
@@ -320,7 +336,7 @@ class MainActivity : AppCompatActivity() {
             sb.append(s.message)
         }
         detailText.text = sb.toString()
-        logText.text = s.logs.takeLast(8).joinToString("\n")
+        logText.text = s.logs.takeLast(14).joinToString("\n")
     }
 
     private fun human(bytes: Long): String = when {

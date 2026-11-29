@@ -45,6 +45,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
     private var client: CommandClient? = null
     private var loopJob: Job? = null
     private var starting = false
+    private var tunPfd: android.os.ParcelFileDescriptor? = null
 
     @Volatile private var startingSecond = false
     @Volatile private var stopping = false
@@ -53,6 +54,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
     @Volatile private var autoSelected: String = ""
     @Volatile private var ownDelay: Int = 0
     @Volatile private var currentDelay: Long = 0L
+    @Volatile private var scanning = false
 
     // fast: skip the servers that just failed
     private val excluded = mutableSetOf<Int>()
@@ -128,18 +130,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             server = s
             s.startOrReloadService(config, OverrideOptions())
             attachStatus()
-            Core.update {
-                it.copy(
-                    running = true, busy = false, message = when (mode) {
-                        ConfigBuilder.MODE_STABLE -> "Online — locked to one server"
-                        ConfigBuilder.MODE_EMERGENCY -> "Online — emergency mode"
-                        else -> "Online"
-                    }
-                )
-            }
             starting = false
-            updateNotification("Online")
+            Core.update { it.copy(running = true, busy = true, message = "Checking the tunnel…") }
+            updateNotification("Checking…")
             startWatchdog()
+            verifyTunnel(candidateTags(picked.size, own != null))
         } catch (e: Exception) {
             Log.e(TAG, "start failed", e)
             Core.log("Connect failed: ${e.message}")
@@ -249,6 +244,82 @@ class PvVpnService : VpnService(), CommandServerHandler {
         Core.log("status socket connect failed")
     }
 
+    /** Tags of the servers that went into this build, in order. */
+    private fun candidateTags(count: Int, withOwn: Boolean): List<String> {
+        val tags = mutableListOf<String>()
+        if (withOwn) tags += ConfigBuilder.TAG_OWN
+        for (i in 0 until count) tags += "s$i"
+        return tags
+    }
+
+    /**
+     * Free configs die every few minutes and a server that answers from a
+     * data-centre is often blocked on a phone.  So: try them one by one,
+     * through the tunnel, and keep the first one that really carries a
+     * request.  Reloading the whole core for every attempt took ~8s per
+     * server; switching the selector takes ~1s.
+     */
+    private suspend fun findWorkingServer(tags: List<String>): String? {
+        val shortlist = tags.take(12)
+        scanning = true
+        try {
+            for ((i, tag) in shortlist.withIndex()) {
+                if (stopping) return null
+                runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }
+                delay(250)
+                if (Net.probe(timeoutMs = 4_000)) {
+                    Core.log("works: $tag (${i + 1}/${shortlist.size})")
+                    return tag
+                }
+                Core.log("dead: $tag (${i + 1}/${shortlist.size})")
+            }
+        } finally {
+            scanning = false
+        }
+        return null
+    }
+
+    /** ONLINE is only reported after a real request has travelled the tunnel. */
+    private fun verifyTunnel(tags: List<String>) {
+        scope.launch {
+            delay(1_500)
+            var tag: String? = null
+            var tcp = false
+            var dns = false
+
+            if (Net.probe()) {
+                dns = true
+                tcp = true
+            } else if (Net.probeTcp()) {
+                tcp = true            // relay works, name resolution does not
+            } else {
+                tag = findWorkingServer(tags)
+                if (tag != null) {
+                    tcp = true
+                    dns = Net.probe()
+                }
+            }
+
+            val label = when {
+                dns -> when (mode) {
+                    ConfigBuilder.MODE_STABLE -> "Online — locked to one server"
+                    ConfigBuilder.MODE_EMERGENCY -> "Online — emergency mode"
+                    else -> "Online"
+                }
+                tcp -> "Tunnel up — DNS failing"
+                else -> "No server works — tap FULL TEST"
+            }
+            Core.update { it.copy(busy = false, message = label) }
+            updateNotification(label)
+            if (tcp && dns) {
+                Core.log("check: tunnel + DNS fine${if (tag != null) " ($tag)" else ""}")
+            } else {
+                Core.log("self test:")
+                Net.selfTest().forEach { Core.log(it) }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- watchdog
     private fun startWatchdog() {
         loopJob?.cancel()
@@ -259,8 +330,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             val currentMode = mode
             while (isActive && !stopping) {
                 delay(if (currentMode == ConfigBuilder.MODE_FAST) 4_000 else 6_000)
+                if (scanning) continue
                 tick++
-                val alive = Net.probe()
+                val aliveIp = Net.probeTcp()
+                val alive = aliveIp || Net.probe()
+                if (!aliveIp && alive) Core.log("tunnel works, DNS is the problem")
 
                 if (alive) {
                     fails = 0
@@ -314,6 +388,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
         runCatching { server?.closeService() }
         runCatching { server?.close() }
         server = null
+        runCatching { tunPfd?.close() }
+        tunPfd = null
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         Core.update { it.copy(running = false, busy = false, message = "Disconnected", upSpeed = 0, downSpeed = 0) }
     }
@@ -341,56 +417,74 @@ class PvVpnService : VpnService(), CommandServerHandler {
             .setMtu(options.mtu)
             .setMetered(false)
 
+        var has4 = false
+        var has6 = false
         val v4 = options.inet4Address
-        while (v4.hasNext()) v4.next()?.let { builder.addAddress(it.address(), it.prefix()) }
+        while (v4.hasNext()) v4.next()?.let { builder.addAddress(it.address(), it.prefix()); has4 = true }
         val v6 = options.inet6Address
-        while (v6.hasNext()) v6.next()?.let { builder.addAddress(it.address(), it.prefix()) }
+        while (v6.hasNext()) v6.next()?.let { builder.addAddress(it.address(), it.prefix()); has6 = true }
 
+        var dnsCount = 0
+        var routeCount = 0
         if (options.autoRoute) {
             if (options.dnsMode.value != Libbox.DNSModeDisabled) {
                 val dns = options.dnsServerAddress
-                while (dns.hasNext()) dns.next()?.let { builder.addDnsServer(it) }
+                while (dns.hasNext()) dns.next()?.let { builder.addDnsServer(it); dnsCount++ }
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val r4 = options.inet4RouteAddress
-                if (r4.hasNext()) {
-                    while (r4.hasNext()) r4.next()?.let { builder.addRoute(it.toIpPrefix()) }
-                } else if (options.inet4Address.hasNext()) {
-                    builder.addRoute("0.0.0.0", 0)
-                }
-                val r6 = options.inet6RouteAddress
-                if (r6.hasNext()) {
-                    while (r6.hasNext()) r6.next()?.let { builder.addRoute(it.toIpPrefix()) }
-                } else if (options.inet6Address.hasNext()) {
-                    builder.addRoute("::", 0)
-                }
-                val x4 = options.inet4RouteExcludeAddress
-                while (x4.hasNext()) x4.next()?.let { builder.excludeRoute(it.toIpPrefix()) }
-                val x6 = options.inet6RouteExcludeAddress
-                while (x6.hasNext()) x6.next()?.let { builder.excludeRoute(it.toIpPrefix()) }
-            } else {
-                val r4 = options.inet4RouteRange
-                while (r4.hasNext()) r4.next()?.let { builder.addRoute(it.address(), it.prefix()) }
-                val r6 = options.inet6RouteRange
-                while (r6.hasNext()) r6.next()?.let { builder.addRoute(it.address(), it.prefix()) }
+            if (dnsCount == 0) {
+                // the phone must never be left without a resolver
+                builder.addDnsServer("1.1.1.1")
+                builder.addDnsServer("8.8.8.8")
+                dnsCount = 2
             }
 
-            val include = options.includePackage
-            if (include.hasNext()) {
-                while (include.hasNext()) {
-                    runCatching { builder.addAllowedApplication(include.next()) }
-                        .onFailure { if (it !is PackageManager.NameNotFoundException) throw it }
-                }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val r4 = options.inet4RouteAddress
+                while (r4.hasNext()) r4.next()?.let { builder.addRoute(it.toIpPrefix()); routeCount++ }
+                val r6 = options.inet6RouteAddress
+                while (r6.hasNext()) r6.next()?.let { builder.addRoute(it.toIpPrefix()); routeCount++ }
+                val x4 = options.inet4RouteExcludeAddress
+                while (x4.hasNext()) x4.next()?.let { runCatching { builder.excludeRoute(it.toIpPrefix()) } }
+                val x6 = options.inet6RouteExcludeAddress
+                while (x6.hasNext()) x6.next()?.let { runCatching { builder.excludeRoute(it.toIpPrefix()) } }
             } else {
+                val r4 = options.inet4RouteRange
+                while (r4.hasNext()) r4.next()?.let { builder.addRoute(it.address(), it.prefix()); routeCount++ }
+                val r6 = options.inet6RouteRange
+                while (r6.hasNext()) r6.next()?.let { builder.addRoute(it.address(), it.prefix()); routeCount++ }
+            }
+
+            // The fix: take every IPv4 packet no matter what the core handed us.
+            // On Android 12 and older an empty route list leaves the VPN icon on
+            // screen while no app traffic ever enters the tunnel.
+            builder.addRoute("0.0.0.0", 0)
+            if (has6) builder.addRoute("::", 0)
+
+            val includes = mutableListOf<String>()
+            val include = options.includePackage
+            while (include.hasNext()) include.next()?.let { includes += it }
+            if (includes.isEmpty()) {
                 val exclude = options.excludePackage
                 while (exclude.hasNext()) {
                     runCatching { builder.addDisallowedApplication(exclude.next()) }
                         .onFailure { if (it !is PackageManager.NameNotFoundException) throw it }
                 }
+                // our own app stays outside the tunnel, so the health probe and
+                // the download never travel through the tunnel they are testing
+                runCatching { builder.addDisallowedApplication(packageName) }
+            } else {
+                includes.forEach {
+                    runCatching { builder.addAllowedApplication(it) }
+                        .onFailure { if (it !is PackageManager.NameNotFoundException) throw it }
+                }
             }
         }
 
+        runCatching { tunPfd?.close() }
+        tunPfd = null
         val pfd = builder.establish() ?: throw IllegalStateException("could not build the VPN interface")
+        tunPfd = pfd
+        Core.log("tun ready · dns=$dnsCount routes=$routeCount v4=$has4 v6=$has6")
         return pfd.fd
     }
 

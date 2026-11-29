@@ -62,7 +62,7 @@ object ConfigBuilder {
         .put(JSONObject()
             .put("type", "tun").put("tag", "tun-in")
             .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
-            .put("mtu", 9000).put("auto_route", true).put("strict_route", true)
+            .put("mtu", 9000).put("auto_route", true).put("strict_route", false)
             .put("stack", "gvisor"))
         // local mixed port: health probe, exit-IP readout, and other apps
         .put(JSONObject()
@@ -70,7 +70,7 @@ object ConfigBuilder {
             .put("listen", "127.0.0.1").put("listen_port", MIXED_PORT))
 
     private fun wrap(outbounds: JSONArray, finalTag: String): String = JSONObject()
-        .put("log", JSONObject().put("level", "warn").put("timestamp", true))
+        .put("log", JSONObject().put("level", "info").put("timestamp", true))
         .put("dns", dns(finalTag))
         .put("inbounds", inbounds())
         .put("outbounds", outbounds)
