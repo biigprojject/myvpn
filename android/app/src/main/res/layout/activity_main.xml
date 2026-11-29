@@ -347,6 +347,15 @@
                 android:text="LOG" />
 
             <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="26dp"
+                android:letterSpacing="0.06"
+                android:text="JungleMan 1.4 — clay"
+                android:textColor="@color/hint"
+                android:textSize="10sp" />
+
+            <TextView
                 android:id="@+id/logText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

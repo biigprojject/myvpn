@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
@@ -41,16 +40,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var logText: TextView
     private lateinit var countText: TextView
     private lateinit var modeHint: TextView
-    private lateinit var connectBtn: Button
-    private lateinit var refreshBtn: Button
-    private lateinit var refreshSourcesBtn: Button
-    private lateinit var saveBtn: Button
+    private lateinit var connectBtn: TextView
+    private lateinit var refreshBtn: TextView
+    private lateinit var refreshSourcesBtn: TextView
+    private lateinit var saveBtn: TextView
     private lateinit var ownLinkField: EditText
     private lateinit var updateUrlField: EditText
     private lateinit var aggressiveBox: CheckBox
-    private lateinit var modeFast: Button
-    private lateinit var modeStable: Button
-    private lateinit var modeEmergency: Button
+    private lateinit var modeFast: TextView
+    private lateinit var modeStable: TextView
+    private lateinit var modeEmergency: TextView
     private lateinit var stableRow: View
     private lateinit var pinSpinner: Spinner
     private lateinit var drawer: DrawerLayout
@@ -69,6 +68,31 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            boot()
+        } catch (t: Throwable) {
+            crashScreen(t)
+        }
+    }
+
+    /** Shows the real error instead of vanishing, so a screenshot explains everything. */
+    private fun crashScreen(t: Throwable) {
+        val sw = java.io.StringWriter()
+        t.printStackTrace(java.io.PrintWriter(sw))
+        val text = "JungleMan hit an error\n\n" + sw.toString().take(1800)
+        try { java.io.File(filesDir, "last-crash.txt").writeText(text) } catch (ignored: Throwable) {}
+        val tv = TextView(this).apply {
+            setText(text)
+            setTextColor(0xFF2B2320.toInt())
+            textSize = 10.5f
+            setPadding(46, 70, 46, 46)
+            setBackgroundColor(0xFFEDE5D9.toInt())
+            setTextIsSelectable(true)
+        }
+        setContentView(android.widget.ScrollView(this).apply { setBackgroundColor(0xFFEDE5D9.toInt()); addView(tv) })
+    }
+
+    private fun boot() {
         setContentView(R.layout.activity_main)
 
         statusText = findViewById(R.id.statusText)
