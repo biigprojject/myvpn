@@ -23,6 +23,9 @@ object ConfigBuilder {
     const val TAG_AUTO = "auto"
     private const val TEST_URL = "http://cp.cloudflare.com/generate_204"
 
+    /** 0..2, raised by the service when handshakes keep dying on this network */
+    @Volatile var fragBoost = 0
+
     const val MODE_FAST = "fast"
     const val MODE_STABLE = "stable"
     const val MODE_EMERGENCY = "emergency"
@@ -38,10 +41,12 @@ object ConfigBuilder {
         val copy = JSONObject(ob.toString())
         val tls = copy.optJSONObject("tls") ?: return copy
         if (!tls.optBoolean("enabled")) return copy
+        // fragBoost climbs when this network keeps eating handshakes (see
+        // PvVpnService.noteFailure): 1 = split the ClientHello, 2 = split sooner.
         tls.put("record_fragment", true)          // works on every platform
-        if (aggressive) {                          // splits the ClientHello harder
+        if (aggressive || fragBoost >= 1) {                          // splits the ClientHello harder
             tls.put("fragment", true)
-            tls.put("fragment_fallback_delay", "300ms")
+            tls.put("fragment_fallback_delay", if (aggressive || fragBoost >= 2) "100ms" else "300ms")
         }
         return copy
     }
@@ -131,8 +136,8 @@ object ConfigBuilder {
                 ?: return emptySafe(own, dnsStage)
             val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage)
             val list = JSONArray()
-            if (own != null) list.put(own)
-            list.put(pinned)
+            if (own != null) list.put(frag(own, aggressive))
+            list.put(frag(pinned, aggressive))
             list.put(JSONObject().put("type", "direct").put("tag", "direct"))
             return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage)
         }
@@ -149,15 +154,19 @@ object ConfigBuilder {
         candidates.forEachIndexed { i, link ->
             val tag = "s$i"
             tagged(tag, link)?.let {
-                outbounds.put(it)
+                // fragmenting the TLS ClientHello is what gets past DPI, and it
+                // costs nothing when the network is not filtering
+                outbounds.put(frag(it, aggressive))
                 members.put(tag)
             }
         }
         if (members.length() == 0) return emptySafe(own, dnsStage)
 
         outbounds.put(urltest(members, 25))
+        // every server is a member, so the app can pin one by hand; the urltest
+        // group stays in the list and is still the default
         val selMembers = JSONArray()
-        if (own != null) selMembers.put(TAG_OWN)
+        for (i in 0 until members.length()) selMembers.put(members.getString(i))
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))
@@ -193,7 +202,7 @@ object ConfigBuilder {
 
         outbounds.put(urltest(members, 100))
         val selMembers = JSONArray()
-        if (own != null) selMembers.put(TAG_OWN)
+        for (i in 0 until members.length()) selMembers.put(members.getString(i))
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))

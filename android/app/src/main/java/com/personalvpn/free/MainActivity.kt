@@ -46,6 +46,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var refreshSourcesBtn: TextView
     private lateinit var saveBtn: TextView
     private lateinit var selfTestBtn: TextView
+    private lateinit var shareLogBtn: TextView
+    private lateinit var updateText: TextView
     private lateinit var ownLinkField: EditText
     private lateinit var updateUrlField: EditText
     private lateinit var aggressiveBox: CheckBox
@@ -107,6 +109,8 @@ class MainActivity : AppCompatActivity() {
         refreshSourcesBtn = findViewById(R.id.refreshSourcesBtn)
         saveBtn = findViewById(R.id.saveBtn)
         selfTestBtn = findViewById(R.id.selfTestBtn)
+        shareLogBtn = findViewById(R.id.shareLogBtn)
+        updateText = findViewById(R.id.updateText)
         ownLinkField = findViewById(R.id.ownLinkField)
         updateUrlField = findViewById(R.id.updateUrlField)
         aggressiveBox = findViewById(R.id.aggressiveBox)
@@ -155,6 +159,13 @@ class MainActivity : AppCompatActivity() {
                 Core.log("self test finished")
             }
         }
+
+        shareLogBtn.setOnClickListener { shareLog() }
+        updateText.setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(BUILD_URL)))
+        }
+        checkUpdate()
+        askBatteryExemption()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -349,4 +360,72 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    // ---------------------------------------------------------------- helpers
+    private fun versionName(): String = runCatching {
+        packageManager.getPackageInfo(packageName, 0).versionName
+    }.getOrNull().orEmpty()
+
+    /** Everything needed to diagnose a problem, in one shareable message. */
+    private fun shareLog() {
+        val s = Core.state.value
+        val body = buildString {
+            appendLine("JungleMan ${versionName()}")
+            appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("Device ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("Mode ${s.mode} · ${s.message} · ${s.outbound} ${s.delayMs}ms")
+            appendLine("Exit IP ${s.exitIp.ifBlank { "-" }} · DNS stage ${Prefs.dnsStage(this@MainActivity)}")
+            appendLine("---")
+            s.logs.forEach { appendLine(it) }
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "JungleMan log")
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        runCatching { startActivity(Intent.createChooser(send, "Share log")) }
+    }
+
+    /** Tells the user when a newer APK has been published, without a store. */
+    private fun checkUpdate() {
+        uiScope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                runCatching { Net.getText(VERSION_URL, 8_000) }.getOrNull()
+            } ?: return@launch
+            val latest = runCatching { org.json.JSONObject(raw).optString("versionName") }
+                .getOrNull().orEmpty()
+            val mine = versionName()
+            if (latest.isNotBlank() && mine.isNotBlank() && latest != mine) {
+                updateText.text = "Version $latest is out — tap to get it"
+                updateText.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    /**
+     * Android kills background VPN services on aggressive battery savers
+     * (Xiaomi, Samsung, Huawei...). Being exempt is the difference between
+     * "reconnects in a minute" and "never drops".
+     */
+    private fun askBatteryExemption() {
+        try {
+            val pm = getSystemService(android.os.PowerManager::class.java) ?: return
+            if (pm.isIgnoringBatteryOptimizations(packageName)) return
+            val asked = getSharedPreferences("jungleman", MODE_PRIVATE).getBoolean("asked_battery", false)
+            if (asked) return
+            getSharedPreferences("jungleman", MODE_PRIVATE).edit().putBoolean("asked_battery", true).apply()
+            val i = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                .setData(android.net.Uri.parse("package:$packageName"))
+            runCatching { startActivity(i) }.onFailure { toast("Battery: allow background for JungleMan") }
+        } catch (t: Throwable) {
+            // never let a battery dialog break the app
+        }
+    }
+
+    companion object {
+        private const val VERSION_URL =
+            "https://raw.githubusercontent.com/biologyism/myvpn/main/version.json"
+        private const val BUILD_URL =
+            "https://github.com/biologyism/myvpn/actions/workflows/build-apk.yml"
+    }
 }

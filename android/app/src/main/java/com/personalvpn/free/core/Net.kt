@@ -30,8 +30,12 @@ import java.security.cert.X509Certificate
 object Net {
 
     private const val TRACE_IP = "1.1.1.1"
-    private const val TLS_HOST = "1.1.1.1"
     private const val NAME_HOST = "example.com"
+
+    // Where the "does this server really work" tests point.  Both names are
+    // resolved by the proxy, so no phone DNS is involved, and both are ordinary
+    // HTTPS sites, so a server that blocks Cloudflare still passes.
+    private val TLS_HOSTS = listOf("cp.cloudflare.com", "www.gstatic.com")
     private const val NO_CONTENT = "http://cp.cloudflare.com/generate_204"
 
     fun localProxy(): Proxy =
@@ -48,12 +52,10 @@ object Net {
         return socket
     }
 
-    /** A plain TCP connection through the tunnel (port 443, no DNS needed). */
-    fun relayProbe(timeoutMs: Int = 5_000): Boolean = try {
-        connectViaProxy(TLS_HOST, 443, true, timeoutMs).close()
-        true
-    } catch (e: Exception) {
-        false
+    /** A plain TCP connection through the tunnel.  IP first, then by name. */
+    fun relayProbe(timeoutMs: Int = 5_000): Boolean {
+        if (runCatching { connectViaProxy(TRACE_IP, 443, true, timeoutMs).close() }.isSuccess) return true
+        return runCatching { connectViaProxy(TLS_HOSTS[0], 443, false, timeoutMs).close() }.isSuccess
     }
 
     private val trustAll: TrustManager = object : X509TrustManager {
@@ -68,18 +70,23 @@ object Net {
      * end-to-end TCP stream.  Certificates are not checked on purpose — we are
      * testing the pipe, not the identity.
      */
-    fun tlsProbe(timeoutMs: Int = 5_000): Boolean = try {
-        val raw = connectViaProxy(TLS_HOST, 443, true, timeoutMs)
-        val ctx = SSLContext.getInstance("TLS")
-        ctx.init(null, arrayOf(trustAll), java.security.SecureRandom())
-        val tls = ctx.socketFactory.createSocket(raw, TLS_HOST, 443, true) as SSLSocket
-        tls.soTimeout = timeoutMs
-        tls.startHandshake()
-        val ok = tls.session != null
-        tls.close()
-        ok
-    } catch (e: Exception) {
-        false
+    fun tlsProbe(timeoutMs: Int = 5_000): Boolean {
+        for (host in TLS_HOSTS) {
+            try {
+                val raw = connectViaProxy(host, 443, false, timeoutMs)
+                val ctx = SSLContext.getInstance("TLS")
+                ctx.init(null, arrayOf(trustAll), java.security.SecureRandom())
+                val tls = ctx.socketFactory.createSocket(raw, host, 443, true) as SSLSocket
+                tls.soTimeout = timeoutMs
+                tls.startHandshake()
+                val ok = tls.session != null
+                tls.close()
+                if (ok) return true
+            } catch (e: Exception) {
+                // try the next host
+            }
+        }
+        return false
     }
 
     /** Lets the *proxy* resolve a name — proves the tunnel's DNS works. */

@@ -38,6 +38,21 @@ object LinkParser {
         return out
     }
 
+    /**
+     * sing-box only knows a fixed set of uTLS fingerprints; a config that asks
+     * for anything else makes the whole config unloadable (the app would show
+     * one big error for all 27 servers).  Unknown values become chrome.
+     */
+    private val KNOWN_FP = setOf(
+        "chrome", "firefox", "edge", "safari", "360", "qq", "ios", "android", "random", "randomized"
+    )
+
+    private fun safeFp(value: String?): String? {
+        val fp = (value ?: "").lowercase().ifBlank { "chrome" }
+        if (fp == "unsafe") return null
+        return if (fp in KNOWN_FP) fp else "chrome"
+    }
+
     private fun tlsBlock(uri: Uri, defaultSni: String): JSONObject? {
         val security = (uri.getQueryParameter("security") ?: "none").lowercase()
         if (security != "tls" && security != "reality") return null
@@ -45,9 +60,9 @@ object LinkParser {
         val tls = JSONObject()
         tls.put("enabled", true)
         tls.put("server_name", sni)
-        val fp = (uri.getQueryParameter("fp") ?: "chrome").lowercase()
         // Xray's "unsafe" means no uTLS; Reality still needs one, so fall back to chrome.
-        if (fp != "unsafe") {
+        val fp = safeFp(uri.getQueryParameter("fp"))
+        if (fp != null) {
             tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", fp))
         } else if (security == "reality") {
             tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", "chrome"))
@@ -150,8 +165,9 @@ object LinkParser {
                 if (d.optString("tls", "").equals("tls", true)) {
                     val sni = d.optString("sni").ifEmpty { hostHdr }.ifEmpty { add }
                     val tls = JSONObject().put("enabled", true).put("server_name", sni)
-                    val fp = d.optString("fp").ifEmpty { "chrome" }
-                    tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", fp))
+                    safeFp(d.optString("fp"))?.let {
+                        tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", it))
+                    }
                     out.put("tls", tls)
                 }
                 val tr: JSONObject? = when (net) {

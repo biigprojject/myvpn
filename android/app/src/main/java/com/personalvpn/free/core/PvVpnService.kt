@@ -57,6 +57,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
     @Volatile private var scanning = false
     @Volatile private var dnsStage = 0
     @Volatile private var currentTags: List<String> = emptyList()
+    @Volatile private var currentHash: Int = 0
     private val delays = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     // fast: skip the servers that just failed
@@ -70,6 +71,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
         platform = BoxPlatform(this).apply {
             protector = { fd -> protect(fd) }
             tunOpener = { options -> makeTun(options) }
+            underlyingSetter = { net -> runCatching { setUnderlyingNetworks(if (net == null) null else arrayOf(net)) } }
         }
         runCatching {
             Libbox.setup(
@@ -93,6 +95,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
             scope.launch { teardown(); stopSelf() }
             return START_NOT_STICKY
         }
+        alive = true
         startForeground(NOTIF_ID, buildNotification("Connecting…"))
         if (!starting && server == null) {
             starting = true
@@ -138,6 +141,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
             Core.update { it.copy(running = true, busy = true, message = "Checking the tunnel…") }
             updateNotification("Checking…")
             currentTags = candidateTags(picked.size, own != null)
+            currentHash = all.joinToString("\n").hashCode()
             delays.clear()
             startWatchdog()
             verifyTunnel()
@@ -268,6 +272,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
      * ~8s, which is why the old build felt like it was thrashing.
      */
     private suspend fun pickServer(): String? {
+        if (mode == ConfigBuilder.MODE_STABLE) return null
         val tags = orderedTags()
         if (tags.isEmpty()) return null
         scanning = true
@@ -275,7 +280,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
         try {
             for ((i, tag) in tags.withIndex()) {
                 if (stopping) return null
-                runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }
+                val pinned = runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }.getOrNull() == true
+                if (!pinned && i == 0) Core.log("cannot pin servers — selector has no members")
                 delay(150)
                 if (Net.tlsProbe(4_000)) {
                     Core.log("✓ $tag (${i + 1}/${tags.size}, ${delays[tag] ?: 0}ms)")
@@ -290,9 +296,21 @@ class PvVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun orderedTags(): List<String> {
+        val known = if (Prefs.goodHash(this) == currentHash)
+            Prefs.goodTags(this).split(',').filter { it.isNotBlank() && it in currentTags }
+        else emptyList()
         val alive = currentTags.filter { (delays[it] ?: 0) > 0 }.sortedBy { delays[it] ?: Int.MAX_VALUE }
         val rest = currentTags.filter { (delays[it] ?: 0) <= 0 }
-        return alive + rest
+        return (known + alive + rest).distinct()
+    }
+
+    /** Remembers the servers that proved themselves, so the next connect is instant. */
+    private fun rememberGood(tag: String) {
+        if (!tag.startsWith("s")) return
+        val old = if (Prefs.goodHash(this) == currentHash)
+            Prefs.goodTags(this).split(',').filter { it.isNotBlank() } else emptyList()
+        val next = (listOf(tag) + old).distinct().take(6)
+        Prefs.setGood(this, next.joinToString(","), currentHash)
     }
 
     /**
@@ -305,10 +323,16 @@ class PvVpnService : VpnService(), CommandServerHandler {
             delay(1_500)
             if (Net.tlsProbe() && Net.tunnelDnsProbe()) { online(null); return@launch }
 
-            delay(1_200)                                  // let urltest finish
+            // urltest measures all 27 servers in parallel; waiting for its
+            // numbers turns a 40s blind scan into a 2s pick
+            for (i in 1..12) {
+                if (delays.values.any { it > 0 }) break
+                delay(1_000)
+            }
             val tag = pickServer()
             if (tag == null) {
-                fail("No server works — tap FULL TEST")
+                fail("No server works — fetching a fresh list…")
+                autoRefreshAndRetry()
                 return@launch
             }
             if (Net.tunnelDnsProbe()) {
@@ -331,6 +355,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun online(tag: String?) {
+        if (tag != null) rememberGood(tag)
         val label = when (mode) {
             ConfigBuilder.MODE_STABLE -> "Online — locked to one server"
             ConfigBuilder.MODE_EMERGENCY -> "Online — emergency mode"
@@ -339,6 +364,36 @@ class PvVpnService : VpnService(), CommandServerHandler {
         Core.update { it.copy(busy = false, message = label) }
         updateNotification(label)
         Core.log("online${if (tag != null) " via $tag" else ""} · dns stage $dnsStage")
+    }
+
+    /**
+     * Nothing in the list answers.  Instead of asking the user to go and tap
+     * things on GitHub, fetch a fresh list once and try again — the bot rebuilds
+     * it every 15 minutes anyway.
+     */
+    private fun autoRefreshAndRetry() {
+        val url = Prefs.updateUrl(this)
+        if (url.isBlank()) {
+            fail("No server works — tap FULL TEST")
+            return
+        }
+        if (System.currentTimeMillis() - Prefs.lastRefresh(this) < 4 * 60_000) {
+            fail("No server works — tap FULL TEST")
+            return
+        }
+        scope.launch {
+            Core.log("nothing works — pulling a fresh list…")
+            val links = runCatching { Sources.fetchBest(url) { Core.log(it) } }.getOrNull()
+            if (links.isNullOrEmpty()) {
+                fail("No server works — tap FULL TEST")
+                return@launch
+            }
+            Sources.save(filesDir, links)
+            Prefs.setLastRefresh(this@PvVpnService, System.currentTimeMillis())
+            Prefs.setDnsStage(this@PvVpnService, 0)
+            Core.log("${links.size} fresh configs — retrying")
+            reloadCore()
+        }
     }
 
     private fun fail(label: String) {
@@ -364,7 +419,12 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 if (alive) {
                     fails = 0
                     okStreak++
+                    if (tick % 8 == 0) upgradeIfFaster()
                     if (okStreak == 5 && currentMode == ConfigBuilder.MODE_FAST) excluded.clear()
+                    if (okStreak >= 15 && ConfigBuilder.fragBoost > 0) {
+                        ConfigBuilder.fragBoost = 0          // this network is fine again
+                        Core.log("fragmentation back to normal")
+                    }
                     if (tick % 5 == 0) Net.exitIp()?.let { ip -> Core.update { it.copy(exitIp = ip) } }
                     if (mainSelected == ConfigBuilder.TAG_AUTO && ownDelay > 0 &&
                         Prefs.ownLink(this@PvVpnService).isNotBlank()
@@ -376,6 +436,12 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
                 fails++
                 okStreak = 0
+                if (currentMode != ConfigBuilder.MODE_STABLE && ConfigBuilder.fragBoost < 2) {
+                    // the next rebuild splits the ClientHello harder; costs a few ms,
+                    // saves a connection that DPI keeps cutting
+                    ConfigBuilder.fragBoost++
+                    Core.log("handshakes dying - fragment boost ${ConfigBuilder.fragBoost}")
+                }
                 if (fails < if (currentMode == ConfigBuilder.MODE_STABLE) 3 else 2) continue
                 fails = 0
 
@@ -405,6 +471,24 @@ class PvVpnService : VpnService(), CommandServerHandler {
         }
     }
 
+    /**
+     * urltest keeps measuring every server every minute, so when another server
+     * becomes clearly faster we hop to it — without a disconnect, because only
+     * the selector changes.
+     */
+    private fun upgradeIfFaster() {
+        if (scanning || stopping) return
+        val current = autoSelected.ifEmpty { mainSelected }
+        val currentDelay = delays[current] ?: 0
+        val best = delays.entries
+            .filter { it.value > 0 && it.key in currentTags }
+            .minByOrNull { it.value } ?: return
+        if (best.key == current) return
+        if (currentDelay in 1..Int.MAX_VALUE && best.value > currentDelay * 0.7) return
+        Core.log("faster: ${best.key} (${best.value}ms) — hopping")
+        runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, best.key) }
+    }
+
     private fun teardown() {
         stopping = true
         loopJob?.cancel()
@@ -416,6 +500,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
         server = null
         runCatching { tunPfd?.close() }
         tunPfd = null
+        alive = false
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         Core.update { it.copy(running = false, busy = false, message = "Disconnected", upSpeed = 0, downSpeed = 0) }
     }
@@ -424,8 +509,18 @@ class PvVpnService : VpnService(), CommandServerHandler {
         scope.launch { teardown(); stopSelf() }
     }
 
+    /**
+     * onRevoke means the system took the tunnel away from us: either the user
+     * cleared the VPN permission, or another VPN app asked for the tunnel and
+     * Android let it win. Either way the tunnel is already gone, so we must not
+     * leave the UI showing "Online" over a dead pipe.
+     */
     override fun onRevoke() {
-        Core.log("VPN permission granted")
+        Core.log("VPN taken away by the system or another VPN app")
+        Core.update {
+            it.copy(running = false, busy = false, delayMs = 0,
+                message = "VPN was taken over by another app - tap START")
+        }
         stopEverything()
     }
 
@@ -563,6 +658,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     companion object {
         const val ACTION_STOP = "com.personalvpn.free.STOP"
+
+        /** true while the service is up; the Quick Settings tile reads this */
+        @Volatile var alive = false
         private const val TAG = "PvVpnService"
         private const val CHANNEL_ID = "vpn_status"
         private const val NOTIF_ID = 1001

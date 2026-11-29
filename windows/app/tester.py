@@ -11,6 +11,8 @@ import socket
 import subprocess
 import tempfile
 import time
+import socket
+import ipaddress
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .netutil import http_get_via_proxy
@@ -86,6 +88,44 @@ def _with_core(cfg, singbox_bin, timeout, body):
             pass
 
 
+CF_RANGES = [ipaddress.ip_network(n) for n in (
+    "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "162.158.0.0/15",
+    "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "173.245.48.0/20",
+    "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18",
+    "108.162.192.0/18", "190.93.240.0/20", "131.0.72.0/22", "2400:cb00::/32",
+    "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32",
+    "2a06:98c0::/29", "2c0f:f248::/32",
+)]
+
+
+def is_cloudflare(host):
+    """True when the config's server name resolves into Cloudflare's edge.
+
+    Those configs keep working in Iran long after ordinary ones die: the filter
+    cannot block a CDN tens of thousands of sites depend on.
+    """
+    host = (host or "").strip()
+    if not host:
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False                     # a bare IP is never CDN-fronted
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except Exception:
+        return False
+    for info in infos:
+        try:
+            addr = ipaddress.ip_address(info[4][0])
+        except Exception:
+            continue
+        if any(addr in net for net in CF_RANGES if net.version == addr.version):
+            return True
+    return False
+
+
 def test_one(cfg, singbox_bin, timeout=8, deep=False, speed=False):
     """Liveness + (optionally) deep site probes + (optionally) throughput."""
     def body(port):
@@ -108,6 +148,7 @@ def test_one(cfg, singbox_bin, timeout=8, deep=False, speed=False):
         # does the heavy stuff actually open?
         cfg.sites = check_sites(port)
         cfg.essential = essential_ok(cfg.sites)
+        cfg.cdn = is_cloudflare(cfg.server)
 
         if speed:
             cfg.speed_mbps = measure_speed(port)

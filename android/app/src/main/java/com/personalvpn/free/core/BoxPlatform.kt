@@ -44,6 +44,13 @@ class BoxPlatform(private val ctx: Context) : PlatformInterface {
     /** Set by the VPN service: creates the TUN interface. */
     var tunOpener: ((TunOptions) -> Int)? = null
 
+    /**
+     * Set by the VPN service: VpnService.setUnderlyingNetworks.  Without it the
+     * tunnel keeps pointing at the network that was live when it started, and
+     * switching Wi-Fi <-> mobile data silently kills the connection.
+     */
+    var underlyingSetter: ((android.net.Network?) -> Unit)? = null
+
     private val connectivity = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val monitorCallback = HashMap<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>()
 
@@ -70,6 +77,7 @@ class BoxPlatform(private val ctx: Context) : PlatformInterface {
                 val net = connectivity.activeNetwork ?: return
                 val caps = connectivity.getNetworkCapabilities(net) ?: return
                 val lp = connectivity.getLinkProperties(net) ?: return
+                runCatching { underlyingSetter?.invoke(net) }
                 val name = lp.interfaceName ?: return
                 var index = 0
                 runCatching { NetworkInterface.getByName(name)?.index?.let { index = it } }

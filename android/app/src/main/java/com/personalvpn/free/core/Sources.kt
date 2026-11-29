@@ -105,8 +105,17 @@ object Sources {
                 .map { it.trim() }
                 .filter { it.contains("://") && LinkParser.toOutbound(it, "t") != null }
                 .toList()
-            log("${links.size} configs fetched")
-            links
+            val seen = HashSet<String>()
+            val unique = links.filter { l ->
+                val ob = LinkParser.toOutbound(l, "t") ?: return@filter false
+                seen.add(
+                    ob.optString("type") + "|" + ob.optString("server") + "|" +
+                        ob.optInt("server_port") + "|" +
+                        ob.optString("uuid").ifEmpty { ob.optString("password") }
+                )
+            }
+            log("${links.size} configs fetched (${unique.size} unique)")
+            unique
         } catch (e: Exception) {
             log("fetch failed: ${e.javaClass.simpleName}")
             emptyList()

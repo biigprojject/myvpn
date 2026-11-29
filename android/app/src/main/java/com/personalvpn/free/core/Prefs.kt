@@ -32,6 +32,12 @@ object Prefs {
     fun dnsStage(ctx: Context): Int = sp(ctx).getInt("dns_stage", 0)
     fun setDnsStage(ctx: Context, v: Int) = sp(ctx).edit().putInt("dns_stage", v).apply()
 
+    // ---- servers that already carried traffic for this exact list
+    fun goodTags(ctx: Context): String = sp(ctx).getString("good_tags", "").orEmpty()
+    fun goodHash(ctx: Context): Int = sp(ctx).getInt("good_hash", 0)
+    fun setGood(ctx: Context, tags: String, hash: Int) =
+        sp(ctx).edit().putString("good_tags", tags).putInt("good_hash", hash).apply()
+
     // ---- bookkeeping
     fun lastRefresh(ctx: Context): Long = sp(ctx).getLong("last_refresh", 0L)
     fun setLastRefresh(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_refresh", v).apply()
