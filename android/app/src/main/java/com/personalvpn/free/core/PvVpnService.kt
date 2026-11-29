@@ -742,9 +742,13 @@ class PvVpnService : VpnService(), CommandServerHandler {
     companion object {
         const val ACTION_STOP = "com.personalvpn.free.STOP"
 
-        /** the collector's ready-made list, used when nothing else is set */
+        /** the config list (the app builds this address from a short code) */
         const val DEFAULT_LIST_URL =
             "https://raw.githubusercontent.com/biologyism/myvpn/data/best.txt"
+
+        /** published allow-list: which codes are paid, valid and not revoked */
+        const val KEYS_URL =
+            "https://raw.githubusercontent.com/biologyism/myvpn/data/stats.json"
 
         /** true while the service is up; the Quick Settings tile reads this */
         @Volatile var alive = false

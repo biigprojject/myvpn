@@ -185,16 +185,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // First launch on a friend's phone: nothing to connect to yet, and no
-        // taste for pasting URLs.  Pull the ready-made list by itself.
-        if (candidates.isEmpty() && Prefs.ownLink(this).isBlank()) {
-            uiScope.launch {
-                kotlinx.coroutines.delay(700)
-                if (candidates.isEmpty() && !refreshing) {
-                    Core.log("first run — fetching the ready list")
-                    refreshFromBundle()
-                }
-            }
+        // Nothing is fetched automatically any more: a fresh install has no
+        // free list on purpose, the customer must paste the code they were given.
+        if (Prefs.subKey(this).isBlank()) {
+            Core.log("waiting for your subscription code — ☰ → paste it → SAVE")
+        } else {
+            recheckPlan()
         }
     }
 
@@ -234,7 +230,19 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- connect
     private fun connect() {
-        if (daysLeft() < 0) {
+        val code = Prefs.subKey(this)
+        if (code.isBlank()) {
+            toast("Enter the code your seller sent you (menu ☰)")
+            Core.log("no subscription code — open the menu and paste it")
+            return
+        }
+        val state = Prefs.planState(this).ifBlank { "unknown" }
+        if (state == "revoked") {
+            toast("This code is not active — contact the seller")
+            Core.log("code $code revoked — refusing to connect")
+            return
+        }
+        if (daysLeft() < 0 || state == "expired") {
             toast("Subscription ended — contact the seller")
             Core.log("plan expired (${Prefs.subKey(this)}) — not connecting")
             return
@@ -310,17 +318,102 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The update box accepts two things:
+     *   a short code   JM-7F3A-2C91   (what the seller sends; nothing in it
+     *                                  points at GitHub)
+     *   a full link    https://...#k=CODE&e=2027-03-01
+     * Nothing is pre-filled: without one of these the app will not connect.
+     */
     private fun refreshFromBundle() {
         val typed = updateUrlField.text.toString().trim()
-        // Nothing typed?  Use the collector's published list, and remember it,
-        // so a brand-new install needs zero setup.
-        if (typed.isNotEmpty()) applyPlanFromUrl(typed)
-        val url = typed.ifBlank { PvVpnService.DEFAULT_LIST_URL }
         if (typed.isEmpty()) {
-            updateUrlField.setText(url)
-            Prefs.setUpdateUrl(this, url)
+            toast("Enter the code your seller sent you")
+            Core.log("no code yet — nothing is pre-filled on purpose")
+            return
         }
-        runRefresh { Sources.fetchBest(url) { Core.log(it) } }
+        if (typed.contains("://")) {
+            applyPlanFromUrl(typed)
+            Prefs.setUpdateUrl(this, typed)
+            runRefresh { Sources.fetchBest(typed) { Core.log(it) } }
+            return
+        }
+        val code = normalizeCode(typed)
+        Prefs.setSub(this, code, Prefs.subExp(this))
+        Prefs.setUpdateUrl(this, code)
+        updateUrlField.setText(code)
+        Core.log("checking code $code …")
+        uiScope.launch {
+            val verdict = withContext(Dispatchers.IO) { runCatching { checkCode(code) }.getOrNull() }
+            Core.log("code $code → ${verdict ?: "could not check (offline)"}")
+            Prefs.setPlanState(this@MainActivity, verdict ?: "offline")
+            if (verdict == "revoked" || verdict == "expired") {
+                toast(
+                    if (verdict == "revoked") "This code is not active — contact the seller"
+                    else "Subscription ended — contact the seller"
+                )
+                return@launch
+            }
+            runRefresh { Sources.fetchBest(PvVpnService.DEFAULT_LIST_URL) { Core.log(it) } }
+        }
+    }
+
+    /** JM-7f3a2c91 / jm 7F3A 2C91  ->  JM-7F3A-2C91 */
+    private fun normalizeCode(input: String): String {
+        val raw = input.uppercase().replace(Regex("[^A-Z0-9]"), "")
+        val body = if (raw.startsWith("JM")) raw.substring(2) else raw
+        return when {
+            body.length >= 12 -> "JM-${body.substring(0, 4)}-${body.substring(4, 8)}-${body.substring(8, 12)}"
+            body.length == 8 -> "JM-${body.substring(0, 4)}-${body.substring(4)}"
+            raw.isNotEmpty() -> raw
+            else -> input.trim().uppercase()
+        }
+    }
+
+    /**
+     * Asks the seller's published list about one code.
+     * ok / revoked / expired / nokeys
+     */
+    private fun checkCode(code: String): String {
+        val raw = Net.getText(PvVpnService.KEYS_URL, 12_000)
+        val o = org.json.JSONObject(raw)
+        if (!o.optBoolean("keys_enforced", false)) return "nokeys"
+        val arr = o.optJSONArray("keys") ?: return "nokeys"
+        // the published list holds SHA-256 hashes, never the codes themselves,
+        // so a public repository cannot be scraped for working codes
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(normalizeCode(code).toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        for (i in 0 until arr.length()) {
+            val k = arr.optJSONObject(i) ?: continue
+            val hit = k.optString("h").equals(digest, true) ||
+                k.optString("k").equals(code, true)
+            if (!hit) continue
+            if (!k.optBoolean("active", true)) return "revoked"
+            val exp = k.optString("exp")
+            if (exp.isNotBlank()) {
+                Prefs.setSub(this, code, exp)
+                if (daysLeft() < 0) return "expired"
+            }
+            return "ok"
+        }
+        return "revoked"      // a code the seller never issued
+    }
+
+    /** Re-checks the code on start; a revoked code is caught within seconds. */
+    private fun recheckPlan() {
+        val code = Prefs.subKey(this)
+        if (code.isBlank()) return
+        uiScope.launch {
+            val verdict = withContext(Dispatchers.IO) { runCatching { checkCode(code) }.getOrNull() }
+            if (verdict != null) {
+                Prefs.setPlanState(this@MainActivity, verdict)
+                if (verdict == "revoked" || verdict == "expired") {
+                    Core.log("plan $code → $verdict — disconnecting")
+                    if (Core.state.value.running) PvVpnService.stop(this@MainActivity)
+                }
+            }
+        }
     }
 
     private fun refreshFromSources() = runRefresh {

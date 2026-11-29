@@ -1693,6 +1693,64 @@ python tools/make_icons.py logo.png</pre>
     </div>
   </div>
 
+  <!-- ================= CODES 2.6 ================= -->
+  <div class="sec" id="codes" style="border-color:#5C4630">
+    <div class="sec-head">
+      <div class="sec-num">🔑</div>
+      <h2>کد اشتراک (روش ۲.۶) — بدون لینک گیت‌هاب، با امکان باطل‌کردن</h2>
+    </div>
+    <div class="sec-time">هر مشتری: یک کد ۱۲ حرفی · باطل‌کردن: یک خط در users.json</div>
+
+    <div class="box ok">
+      <span class="t">چه چیزی عوض شد</span>
+      <b>۱)</b> اپ دیگر هیچ لینکی از خودش ندارد؛ نصب تازه = کادر خالی، و بدون کد
+      <b>وصل نمی‌شود</b> (<code>Enter the code your seller sent you</code>).
+      <br><b>۲)</b> مشتری فقط یک کد می‌بیند، مثل <code class="mono">JM-7F4K-92ND-XA3B</code> —
+      هیچ اثری از github / raw.githubusercontent / biologyism نیست.
+      <br><b>۳)</b> لیست مجاز در فایل <code>users.json</code> است و فقط <b>اثر انگشت</b>
+      (SHA-256) کدها را نگه می‌دارد؛ پس حتی اگر مخزن عمومی باشد، کسی نمی‌تواند کدها را دربیاورد.
+      <br><b>۴)</b> باطل کردن واقعاً کار می‌کند: کد را از <code>users.json</code> بردار یا
+      <code>"active": false</code> بگذار ← اپ مشتری در اولین باز شدن قطع می‌شود.
+    </div>
+
+    <h3>کار خودت (یک‌بار، همین حالا)</h3>
+    <ol class="tiny">
+      <li>فایل <code>users.json</code> (در زیپ تازه) را در ریشهٔ ریپو آپلود کن — کد خودت از قبل داخلش هست.</li>
+      <li>Actions ← <b>collect-configs</b> ← <b>Run workflow</b> ← ۲ دقیقه. (این کار لیست مجاز را منتشر می‌کند.)</li>
+      <li>اپ ۲.۶ را نصب کن ← ☰ ← کد خودت را بچسبان: <code class="mono">JM-MYFH-CBQ9-LSLY</code> ←
+        <b>SAVE</b> ← <b>UPDATE</b> ← <b>CONNECT</b>.</li>
+      <li>برای دو نفری که الان وصل‌اند: در <code>issue.html</code> برایشان کد بساز، خطش را در
+        <code>users.json</code> اضافه کن، <b>Run workflow</b> بزن و کد جدید را برایشان بفرست.
+        اپشان را هم به ۲.۶ آپدیت کن (یا کد را با همان کادر قدیمی به‌شکل لینک
+        <code class="mono">…#k=CODE&amp;e=DATE</code> بده).</li>
+    </ol>
+
+    <h3>برای هر مشتری تازه</h3>
+    <ol class="tiny">
+      <li><code>issue.html</code> را باز کن ← اسم + مدت ← <b>ساختن کد</b></li>
+      <li><b>کپی کد</b> ← برای مشتری بفرست (همراه APK و پیام آماده)</li>
+      <li><b>کپی خط users.json</b> ← در گیت‌هاب، فایل <code>users.json</code> ← مداد ← خط را داخل
+        <code>"keys"</code> بچسبان ← Commit</li>
+      <li>Actions ← <b>collect-configs</b> ← <b>Run workflow</b> (یا تا ۱۵ دقیقه صبر کن)</li>
+    </ol>
+
+    <div class="box warn">
+      <span class="t">باطل کردن (مشتری پول نداد)</span>
+      در <code>users.json</code> خط او را پیدا کن ← <code>"active": false</code> ← Commit ←
+      <b>Run workflow</b>. از آن لحظه اپش می‌نویسد <code>This code is not active</code> و
+      خودش قطع می‌شود. (اپ تا ۷ روز «آخرین جواب سالم» را نگه می‌دارد تا در قطعی گیت‌هاب،
+      مشتری‌های سالم بی‌گناه قطع نشوند.)
+    </div>
+
+    <div class="box info">
+      <span class="t">صادقانه</span>
+      این «قفل نرم» است: کسی که حرفه‌ای باشد می‌تواند اپ را باز کند و آدرس لیست را دربیاورد.
+      ولی برای فروش معمولی: هیچ لینک گیت‌هابی دیده نمی‌شود، کد فقط با اجازهٔ تو کار می‌کند و
+      باطل‌کردن اثر واقعی دارد. برای کنترل صد‌درصد (شمارش دستگاه، قطع لحظه‌ای) یک سرور کوچک
+      یا Cloudflare Worker لازم است — هر وقت خواستی می‌سازم.
+    </div>
+  </div>
+
   <!-- ================= SELL: subscriptions ================= -->
   <div class="sec" id="sell" style="border-color:#5C4630">
     <div class="sec-head">

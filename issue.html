@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JungleMan — ساخت لینک برای مشتری</title>
+<title>JungleMan — ساخت کد اشتراک</title>
 <style>
   :root{
     --bg:#EDE5D9; --card:#F7F2E9; --line:#DFD2C0; --ink:#2B2320; --soft:#5A4C42;
@@ -11,7 +11,7 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;line-height:1.9}
-  .wrap{max-width:860px;margin:0 auto;padding:22px 16px 80px}
+  .wrap{max-width:880px;margin:0 auto;padding:22px 16px 80px}
   h1{font-size:23px;margin:0 0 4px}
   .sub{color:var(--muted);font-size:13.5px;margin:0 0 20px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 16px;
@@ -33,6 +33,9 @@
   th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
   th{color:var(--muted);font-size:11.5px;font-weight:normal}
   code,.mono{font-family:"Courier New",monospace;direction:ltr;display:inline-block;word-break:break-all}
+  .codebig{font-family:"Courier New",monospace;direction:ltr;font-size:20px;font-weight:bold;
+      background:#FFFDF8;border:1px dashed var(--line);border-radius:12px;padding:12px 14px;
+      letter-spacing:1px;text-align:center;margin:10px 0}
   .linkbox{background:#FFFDF8;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12px}
   .ok{background:#EAF6EF;border:1px solid #BFE3CC;color:#1F6B42;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
   .warn{background:#FDF1EC;border:1px solid #F3C8B7;color:#8A4126;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
@@ -44,18 +47,17 @@
   .num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#EFE7DA;
        color:var(--soft);font-size:12px;margin-left:6px}
   .steps li{margin:8px 0;font-size:13.5px;color:var(--soft)}
+  pre{background:#FFFDF8;border:1px solid var(--line);border-radius:12px;padding:10px 12px;overflow:auto;
+      font-size:12px;direction:ltr;text-align:left}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>ساخت لینک اشتراک برای مشتری</h1>
-  <p class="sub">این صفحه آفلاین کار می‌کند؛ هیچ چیزی به اینترنت نمی‌فرستد. فقط لینک می‌سازد و تاریخ انقضا را داخل خودِ لینک می‌گذارد.</p>
+  <h1>ساخت کد اشتراک برای مشتری</h1>
+  <p class="sub">آفلاین کار می‌کند. کدی می‌سازد که هیچ اشاره‌ای به گیت‌هاب ندارد؛ خودِ اپ می‌داند از کجا لیست را بگیرد.</p>
 
   <div class="card">
-    <label>آدرس پایهٔ لیست (همان که ربات می‌سازد)</label>
-    <input id="base" value="https://raw.githubusercontent.com/biologyism/myvpn/data/best.txt" spellcheck="false">
-
     <div class="row">
       <div>
         <label>اسم یا شمارهٔ مشتری</label>
@@ -72,56 +74,68 @@
         </select>
       </div>
     </div>
-
     <div class="row" style="margin-top:16px">
-      <button class="primary" id="gen">ساختن لینک</button>
+      <button class="primary" id="gen">ساختن کد</button>
+      <button class="ghost" id="json">کپی همهٔ خطوط users.json</button>
       <button class="ghost" id="csv">خروجی CSV</button>
       <button class="ghost" id="wipe">پاک کردن لیست</button>
     </div>
-
     <div id="out"></div>
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0">مشتری‌های ساخته‌شده <span class="chip" id="count">۰</span></h2>
-    <p class="sub" style="margin:0">این لیست فقط در همین مرورگر ذخیره می‌شود. اگر مرورگر را پاک کنی از بین می‌رود، پس هر چند وقت یک‌بار CSV بگیر.</p>
+    <h2 style="margin-top:0">مشتری‌ها <span class="chip" id="count">۰</span></h2>
+    <p class="sub" style="margin:0">فقط در همین مرورگر ذخیره می‌شود. هر چند وقت یک‌بار CSV بگیر.</p>
     <div id="list"></div>
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0">روش کار با مشتری — ۴ قدم</h2>
+    <h2 style="margin-top:0">روش کار — ۳ قدم برای هر مشتری</h2>
     <ol class="steps">
-      <li><span class="num">۱</span> لینک را با دکمهٔ «کپی» بردار.</li>
-      <li><span class="num">۲</span> پیام آمادهٔ زیر را همراه لینک برایش بفرست (تلگرام/واتساپ).</li>
-      <li><span class="num">۳</span> مشتری: APK را نصب می‌کند ← اپ را باز می‌کند ← <b>☰</b> ← لینک را در
-          کادر <b>Auto-update URL</b> می‌چسباند ← <b>SAVE</b> ← <b>UPDATE</b> ← <b>FAST</b> ← <b>CONNECT</b>.</li>
-      <li><span class="num">۴</span> در LOG اپ می‌بیند: <code class="mono">plan ali-3f9c · expires 2027-02-27 · 90 days left</code>
-          — همان‌جا معلوم است اشتراکش تا کِی است.</li>
+      <li><span class="num">۱</span> اینجا کد بساز (مثلاً <code class="mono">JM-7F3A-2C91</code>) و
+        خط آمادهٔ <b>users.json</b> را کپی کن.</li>
+      <li><span class="num">۲</span> در گیت‌هاب فایل <code class="mono">users.json</code> را باز کن
+        (مداد = Edit) و خط تازه را داخل لیست <code>"keys"</code> بچسبان ← Commit.
+        بعد در صفحهٔ Actions ورک‌فلوی <b>collect-configs</b> را یک‌بار <b>Run workflow</b> کن
+        (یا تا ۱۵ دقیقه صبر کن).</li>
+      <li><span class="num">۳</span> کد را برای مشتری بفرست. مشتری: اپ را باز می‌کند ←
+        <b>☰</b> ← کد را در کادر می‌چسباند ← <b>SAVE</b> ← <b>UPDATE</b> ← <b>FAST</b> ←
+        <b>CONNECT</b>.</li>
     </ol>
     <div class="info">
       <b>پیام آماده برای مشتری</b>
-      <div class="linkbox" id="msg">اول یک لینک بساز تا پیام هم آماده شود.</div>
+      <div class="linkbox" id="msg">اول یک کد بساز تا پیام هم آماده شود.</div>
       <button class="ghost tiny" id="copymsg" style="margin-top:8px">کپی پیام</button>
     </div>
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0">چه چیزی این روش می‌دهد و چه چیزی نمی‌دهد</h2>
+    <h2 style="margin-top:0">باطل کردن (وقتی پول نداد یا اشتراکش تمام شد)</h2>
+    <ol class="steps">
+      <li><span class="num">۱</span> در <code class="mono">users.json</code> خط همان مشتری را پیدا کن.</li>
+      <li><span class="num">۲</span> یا <code class="mono">"active": false</code> بگذار، یا کل خط را پاک کن ← Commit.</li>
+      <li><span class="num">۳</span> در Actions ← <b>collect-configs</b> ← <b>Run workflow</b>
+        (۱ تا ۳ دقیقه). اگر صبر نکنی، حداکثر ۱۵ دقیقه بعد خودش اجرا می‌شود.</li>
+      <li><span class="num">۴</span> از آن لحظه، اپ مشتری در اولین باز شدن، کد را رد می‌کند و
+        <b>قطع</b> می‌شود: <code class="mono">This code is not active</code>.</li>
+    </ol>
     <div class="ok">
-      <b>می‌دهد:</b> هر مشتری لینک خودش را دارد · تاریخ انقضا داخل لینک است و اپ خودش بعد از آن تاریخ
-      <b>وصل نمی‌شود</b> و پیام «Subscription ended» می‌دهد · بدون هیچ سرور و هزینهٔ ماهانه · می‌توانی
-      ۱۰۰ لینک را در چند دقیقه بسازی و در CSV نگه داری.
+      <b>آنلاین هم می‌شود قطع کرد:</b> در همین صفحه دکمهٔ <b>باطل</b> کنار هر مشتری، فقط برای خودت
+      خط را با <code>"active": false</code> در کلیپ‌بورد می‌گذارد تا سریع در users.json بچسبانی.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">چه چیزی تضمین می‌شود</h2>
+    <div class="ok">
+      <b>می‌دهد:</b> هیچ لینکی از گیت‌هاب به مشتری نشان داده نمی‌شود (فقط یک код مثل
+      <code class="mono">JM-7F3A-2C91</code>) · هر کد فقط با اجازهٔ تو کار می‌کند · باطل‌کردن
+      واقعاً کار می‌کند (اپ کد باطل را رد می‌کند و قطع می‌شود) · تاریخ انقضا هم هست.
     </div>
     <div class="warn">
-      <b>نمی‌دهد:</b> اگر مشتری لینکش را به دیگری بدهد، آن یکی هم می‌تواند استفاده کند (تا تاریخ انقضا).
-      و کسی که اپ را باز کند می‌تواند تنظیمات گوشی را عوض کند. یعنی این روش «کنترل نرم» است نه «قفل سخت».
-      برای قفل سخت به یک سرور کوچک نیاز است (که خودت گفتی نمی‌خواهی)؛ ولی برای فروش اشتراک،
-      تاریخ انقضا ۹۵٪ مشکل را حل می‌کند.
-    </div>
-    <div class="info">
-      <b>برای «تمدید»:</b> یک لینک تازه با همان اسم و تاریخ جدید بساز و بفرست؛ مشتری همان را در کادر
-      می‌چسباند و SAVE می‌کند. برای «قطع کردن»: تاریخ گذشته بفرست یا اصلا لینک نده — اپ خودش بعد از
-      تاریخ انقضا وصل نمی‌شود.
+      <b>نمی‌دهد:</b> اگر مشتری گوشی را آفلاین نگه دارد یا نسخهٔ قدیمی اپ را حفظ کند، تا وقتی آنلاین
+      نشده باطل‌شدن را نمی‌بیند (اپ تا ۷ روز «آخرین جواب سالم» را نگه می‌دارد تا در قطعی گیت‌هاب
+      مشتری بی‌گناه قطع نشود). برای کنترل صد‌درصد و شمارش دستگاه، سرور لازم است.
     </div>
   </div>
 
@@ -129,126 +143,191 @@
 
 <script>
 (function () {
-  var KEY = 'jungleman_issued_v1';
+  var KEY = 'jungleman_codes_v2';
   var $ = function (id) { return document.getElementById(id); };
   var rows = [];
   try { rows = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { rows = []; }
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) {} }
-
-  function slug(s) {
-    s = (s || '').toString().trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
-    return s ? s.slice(0, 10) : 'user';
-  }
   function rand(n) {
-    var a = 'abcdefghijkmnpqrstuvwxyz23456789', out = '';
+    var a = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', out = '';
     for (var i = 0; i < n; i++) out += a[Math.floor(Math.random() * a.length)];
     return out;
   }
-  function iso(d) {
-    return d.toISOString().slice(0, 10);
+
+  // ---- tiny SHA-256 (works offline, no crypto.subtle needed) ----
+  function sha256(ascii) {
+    function rightRotate(v, n) { return (v >>> n) | (v << (32 - n)); }
+    var mathPow = Math.pow, maxWord = mathPow(2, 32), result = '',
+        words = [], asciiBitLength = ascii.length * 8, hash = sha256.h = sha256.h || [],
+        k = sha256.k = sha256.k || [], primeCounter = k.length;
+    for (var candidate = 2; primeCounter < 64; candidate++) {
+      var isPrime = true;
+      for (var factor = 2; factor * factor <= candidate; factor++) {
+        if (candidate % factor === 0) { isPrime = false; break; }
+      }
+      if (isPrime) {
+        if (primeCounter < 8) hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        primeCounter++;
+      }
+    }
+    ascii += '\x80';
+    while (ascii.length % 64 - 56) ascii += '\x00';
+    for (var i = 0; i < ascii.length; i++) {
+      var j = ascii.charCodeAt(i);
+      if (j >> 8) return '';
+      words[i >> 2] |= j << ((3 - i) % 4) * 8;
+    }
+    words[words.length] = ((asciiBitLength / maxWord) | 0);
+    words[words.length] = (asciiBitLength);
+    for (var block = 0; block < words.length;) {
+      var w = words.slice(block, block += 16), oldHash = hash;
+      hash = hash.slice(0, 8);
+      for (var r = 0; r < 64; r++) {
+        var w15 = w[r - 15], w2 = w[r - 2];
+        var a = hash[0], e = hash[4];
+        var temp1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+          ((e & hash[5]) ^ ((~e) & hash[6])) + k[r] +
+          (w[r] = (r < 16) ? w[r] : (
+            w[r - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[r - 7] +
+            (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+          ) | 0);
+        var temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+          ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash = [(temp1 + temp2) | 0].concat(hash);
+        hash[4] = (hash[4] + temp1) | 0;
+      }
+      for (var n = 0; n < 8; n++) hash[n] = (hash[n] + oldHash[n]) | 0;
+    }
+    for (var m = 0; m < 8; m++) {
+      for (var b = 3; b >= 0; b--) {
+        var byte2 = (hash[m] >> (b * 8)) & 255;
+        result += ((byte2 < 16) ? '0' : '') + byte2.toString(16);
+      }
+    }
+    return result;
   }
+  function normCode(c) {
+    var raw = c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    var body = raw.indexOf('JM') === 0 ? raw.slice(2) : raw;
+    if (body.length >= 12) return 'JM-' + body.slice(0, 4) + '-' + body.slice(4, 8) + '-' + body.slice(8, 12);
+    if (body.length === 8) return 'JM-' + body.slice(0, 4) + '-' + body.slice(4);
+    return c.toUpperCase();
+  }
+  function iso(d) { return d.toISOString().slice(0, 10); }
   function addDays(n) {
-    var d = new Date();
-    d.setUTCHours(12, 0, 0, 0);
-    d.setUTCDate(d.getUTCDate() + Number(n));
-    return d;
+    var d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + Number(n)); return d;
   }
-  function faNum(n) {
-    return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; });
-  }
+  function faNum(n) { return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; }); }
   function daysBetween(expIso) {
     var now = new Date(); now.setUTCHours(12, 0, 0, 0);
-    var e = new Date(expIso + 'T12:00:00Z');
-    return Math.round((e - now) / 86400000) + 1;
+    return Math.round((new Date(expIso + 'T12:00:00Z') - now) / 86400000) + 1;
   }
-
-  function link(base, key, exp) {
-    return base.replace(/#.*$/, '') + '#k=' + encodeURIComponent(key) + '&e=' + exp;
-  }
-
   function copy(text, btn) {
-    var done = function () { if (btn) { var o = btn.textContent; btn.textContent = 'کپی شد ✓'; setTimeout(function () { btn.textContent = o; }, 1200); } };
+    var done = function () { if (btn) { var o = btn.textContent; btn.textContent = 'کپی شد ✓';
+      setTimeout(function () { btn.textContent = o; }, 1200); } };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, function () { fallback(); });
-    } else fallback();
-    function fallback() {
+      navigator.clipboard.writeText(text).then(done, fb);
+    } else fb();
+    function fb() {
       var t = document.createElement('textarea');
-      t.value = text; document.body.appendChild(t); t.select();
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
       try { document.execCommand('copy'); } catch (e) {}
       document.body.removeChild(t); done();
     }
   }
+  function jsonLine(r) {
+    return '  { "h": "' + r.h + '", "exp": "' + r.exp + '", "active": ' +
+      (r.active ? 'true' : 'false') + ', "name": "' + r.name + '" }';
+  }
+  function message(r) {
+    return 'اشتراک JungleMan\n\n' +
+      '۱) فایل APK را نصب کن.\n' +
+      '۲) اپ را باز کن و بالا-چپ ☰ را بزن.\n' +
+      '۳) این کد را در کادر Auto-update URL بچسبان:\n\n' +
+      '   ' + r.code + '\n\n' +
+      '۴) SAVE → UPDATE → FAST → CONNECT.\n' +
+      'اعتبار: تا ' + r.exp + ' (' + faNum(daysBetween(r.exp)) + ' روز).\n';
+  }
 
   function render() {
     $('count').textContent = faNum(rows.length);
-    var html = '';
-    if (!rows.length) {
-      html = '<p class="sub" style="margin:6px 0">هنوز لینکی نساخته‌ای.</p>';
-    } else {
-      html = '<table><tr><th>مشتری</th><th>کلید</th><th>انقضا</th><th>روز مانده</th><th></th></tr>';
-      rows.slice().reverse().forEach(function (r) {
-        var left = daysBetween(r.exp);
-        var chip = left < 0 ? '<span class="chip red">تمام شده</span>'
-                            : '<span class="chip green">' + faNum(left) + ' روز</span>';
-        html += '<tr><td>' + r.name + '</td><td><code class="mono">' + r.key + '</code></td>' +
-                '<td><code class="mono">' + r.exp + '</code></td><td>' + chip + '</td>' +
-                '<td><button class="ghost tiny" data-copy="' + r.key + '">کپی لینک</button></td></tr>';
-      });
-      html += '</table>';
-    }
     var box = $('list');
-    box.innerHTML = html;
-    Array.prototype.forEach.call(box.querySelectorAll('[data-copy]'), function (b) {
+    if (!rows.length) { box.innerHTML = '<p class="sub" style="margin:6px 0">هنوز کدی نساخته‌ای.</p>'; return; }
+    var html = '<table><tr><th>مشتری</th><th>کد</th><th>انقضا</th><th>وضعیت</th><th></th></tr>';
+    rows.slice().reverse().forEach(function (r) {
+      var left = daysBetween(r.exp);
+      var chip = !r.active ? '<span class="chip red">باطل</span>'
+        : (left < 0 ? '<span class="chip red">تمام شده</span>'
+                    : '<span class="chip green">' + faNum(left) + ' روز</span>');
+      html += '<tr><td>' + r.name + '</td><td><code class="mono">' + r.code + '</code></td>' +
+        '<td><code class="mono">' + r.exp + '</code></td><td>' + chip + '</td>' +
+        '<td><button class="ghost tiny" data-act="code" data-k="' + r.code + '">کپی کد</button> ' +
+        '<button class="ghost tiny" data-act="json" data-k="' + r.code + '">خط users.json</button> ' +
+        '<button class="ghost tiny" data-act="kill" data-k="' + r.code + '">باطل</button></td></tr>';
+    });
+    box.innerHTML = html + '</table>';
+    Array.prototype.forEach.call(box.querySelectorAll('[data-act]'), function (b) {
       b.onclick = function () {
-        var key = b.getAttribute('data-copy');
-        var r = rows.filter(function (x) { return x.key === key; })[0];
-        copy(r.link, b);
+        var code = b.getAttribute('data-k');
+        var r = rows.filter(function (x) { return x.code === code; })[0];
+        var act = b.getAttribute('data-act');
+        if (act === 'code') copy(r.code, b);
+        else if (act === 'json') copy(jsonLine(r), b);
+        else {
+          r.active = false; save(); render();
+          copy(jsonLine(r), null);
+          alert('خط «باطل» در کلیپ‌بورد است. آن را در users.json جایگزین خط قبلی کن و collect-configs را Run بزن.');
+        }
       };
     });
   }
 
-  function message(r) {
-    return 'فیلترشکن JungleMan — اشتراک شما\n\n' +
-      '۱) فایل APK را نصب کن.\n' +
-      '۲) اپ را باز کن.\n' +
-      '۳) بالا-چپ ☰ را بزن، در کادر Auto-update URL این لینک را بچسبان:\n\n' +
-      r.link + '\n\n' +
-      '۴) SAVE بزن، بعد UPDATE، بعد FAST و در آخر CONNECT.\n' +
-      'اعتبار اشتراک: تا ' + r.exp + ' (' + faNum(daysBetween(r.exp)) + ' روز).\n';
-  }
-
   $('gen').onclick = function () {
-    var base = $('base').value.trim();
     var name = $('name').value.trim() || 'user';
     var days = Number($('days').value || 90);
-    if (!/^https?:\/\//i.test(base)) { alert('آدرس پایه درست نیست.'); return; }
-    var key = slug(name) + '-' + rand(4);
+    if (rows.some(function (r) { return r.name === name && r.active; }) &&
+        !confirm('برای این اسم یک کد فعال دیگر هم هست. باز هم بسازم؟')) return;
+    var code = 'JM-' + rand(4) + '-' + rand(4) + '-' + rand(4);
+    var hash = sha256(normCode(code));
     var exp = iso(addDays(days));
-    var r = { name: name, key: key, exp: exp, link: link(base, key, exp), at: iso(new Date()) };
+    var r = { name: name, code: code, h: hash, exp: exp, active: true, at: iso(new Date()) };
     rows.push(r); save(); render();
-    $('msg').innerHTML = '<code class="mono">' + r.link + '</code>';
-    $('out').innerHTML = '<div class="ok"><b>لینک ساخته شد ← ' + r.name + '</b>' +
-      '<div class="linkbox"><code class="mono">' + r.link + '</code></div>' +
-      '<button class="ghost tiny" id="cp1" style="margin-top:8px">کپی لینک</button>' +
-      ' <button class="ghost tiny" id="cp2">کپی پیام مشتری</button>' +
-      '</div>';
-    $('cp1').onclick = function () { copy(r.link, $('cp1')); };
+    $('msg').innerHTML = '<code class="mono">' + r.code + '</code>';
+    $('out').innerHTML =
+      '<div class="ok"><b>کد ساخته شد برای ' + r.name + '</b>' +
+      '<div class="codebig">' + r.code + '</div>' +
+      '<div class="sub">این را برای مشتری بفرست (هیچ اشاره‌ای به گیت‌هاب ندارد).</div>' +
+      '<button class="ghost tiny" id="cp1">کپی کد</button> ' +
+      '<button class="ghost tiny" id="cp2">کپی پیام مشتری</button>' +
+      '<div class="sub" style="margin-top:14px">و این خط را در <code class="mono">users.json</code> بچسبان:</div>' +
+      '<pre id="jl">' + jsonLine(r) + '</pre>' +
+      '<button class="ghost tiny" id="cp3">کپی خط users.json</button></div>';
+    $('cp1').onclick = function () { copy(r.code, $('cp1')); };
     $('cp2').onclick = function () { copy(message(r), $('cp2')); };
+    $('cp3').onclick = function () { copy(jsonLine(r), $('cp3')); };
     $('name').value = '';
   };
 
   $('copymsg').onclick = function () {
     var r = rows[rows.length - 1];
-    if (!r) { alert('اول یک لینک بساز.'); return; }
+    if (!r) { alert('اول یک کد بساز.'); return; }
     copy(message(r), $('copymsg'));
+  };
+
+  $('json').onclick = function () {
+    if (!rows.length) { alert('لیست خالی است.'); return; }
+    var body = rows.map(jsonLine).join(',\n');
+    copy('{\n "keys_enforced": true,\n "keys": [\n' + body + '\n ]\n}', $('json'));
   };
 
   $('csv').onclick = function () {
     if (!rows.length) { alert('لیست خالی است.'); return; }
-    var lines = ['name,key,expires,link'];
+    var lines = ['name,code,expires,active'];
     rows.forEach(function (r) {
-      lines.push([r.name, r.key, r.exp, r.link].map(function (v) {
+      lines.push([r.name, r.code, r.exp, r.active ? 'yes' : 'no'].map(function (v) {
         return '"' + String(v).replace(/"/g, '""') + '"';
       }).join(','));
     });
@@ -260,13 +339,13 @@
   };
 
   $('wipe').onclick = function () {
-    if (!confirm('همهٔ لینک‌های این مرورگر پاک شوند؟ (CSV گرفته‌ای؟)')) return;
+    if (!confirm('همهٔ کدهای این مرورگر پاک شوند؟ (CSV گرفته‌ای؟)')) return;
     rows = []; save(); render(); $('out').innerHTML = '';
   };
 
   render();
   var last = rows[rows.length - 1];
-  if (last) $('msg').innerHTML = '<code class="mono">' + last.link + '</code>';
+  if (last) $('msg').innerHTML = '<code class="mono">' + last.code + '</code>';
 })();
 </script>
 </body>

@@ -1,0 +1,11 @@
+{
+ "keys_enforced": true,
+ "keys": [
+  {
+   "h": "42d83d9055bf9cc1f0473941263695f105de733ded1321d3a233b4fe2708f472",
+   "exp": "2099-12-31",
+   "active": true,
+   "name": "owner"
+  }
+ ]
+}

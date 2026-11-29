@@ -21,6 +21,31 @@ from app.tester import test_all                    # noqa: E402
 from app.parser import parse_link                  # noqa: E402
 
 
+def load_keys(path):
+    """users.json -> [{k, exp, active, name}].  Missing file = no enforcement."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:
+        return [], False
+    enforced = bool(raw.get("keys_enforced", True))
+    out = []
+    for item in raw.get("keys", []):
+        # "h" is the SHA-256 of the code: the public repo never contains a code
+        h = str(item.get("h") or "").strip().lower()
+        k = str(item.get("k") or item.get("code") or "").strip().upper()
+        if not h and not k:
+            continue
+        out.append({
+            "h": h,
+            "k": k,                      # legacy plain codes still work
+            "exp": str(item.get("exp") or "").strip(),
+            "active": bool(item.get("active", True)),
+            "name": str(item.get("name") or "")[:24],
+        })
+    return out, enforced
+
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=200, help="max links to publish")
@@ -94,7 +119,12 @@ def main():
     tiers = {}
     for c in published:
         tiers[c.tier] = tiers.get(c.tier, 0) + 1
+    # ---- subscriptions: copy the seller's users.json into the published stats
+    # so the app can check a code in one request (allowed / expired / revoked).
+    keys, enforced = load_keys(ROOT / "users.json")
     stats = {
+        "keys_enforced": enforced,
+        "keys": keys,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "candidates": len(configs),
         "alive": len(alive),

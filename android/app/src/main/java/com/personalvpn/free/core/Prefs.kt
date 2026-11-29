@@ -34,6 +34,12 @@ object Prefs {
     fun setSub(ctx: Context, key: String, exp: String) =
         sp(ctx).edit().putString("sub_key", key).putString("sub_exp", exp).apply()
 
+    // ---- last answer from the seller's allow-list: ok / revoked / expired
+    fun planState(ctx: Context): String = sp(ctx).getString("plan_state", "").orEmpty()
+    fun setPlanState(ctx: Context, v: String) =
+        sp(ctx).edit().putString("plan_state", v).putLong("plan_checked", System.currentTimeMillis()).apply()
+    fun planChecked(ctx: Context): Long = sp(ctx).getLong("plan_checked", 0L)
+
     // ---- stick to the server that works instead of hopping every minute
     fun sticky(ctx: Context): Boolean = sp(ctx).getBoolean("sticky", true)
     fun setSticky(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("sticky", v).apply()
