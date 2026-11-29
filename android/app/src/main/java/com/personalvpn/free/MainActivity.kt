@@ -250,6 +250,7 @@ class MainActivity : AppCompatActivity() {
                 if (links.isNotEmpty()) {
                     Sources.save(filesDir, links)
                     Prefs.setLastRefresh(this@MainActivity, System.currentTimeMillis())
+                    Prefs.setDnsStage(this@MainActivity, 0)   // fresh list = start from the best DNS
                     Core.log("${links.size} configs saved")
                     toast("${links.size} configs ready")
                     loadCandidates()
@@ -296,8 +297,10 @@ class MainActivity : AppCompatActivity() {
     private fun render(s: CoreState) {
         val online = s.running && s.message.startsWith("Online")
         statusText.text = when {
-            s.busy -> "Connecting…"
+            s.busy -> "Working…"
             online -> "Online ✓"
+            s.running && s.message.startsWith("No server") -> "No server"
+            s.running && s.message.contains("DNS") -> "DNS problem"
             s.running -> "No traffic"
             else -> s.message
         }

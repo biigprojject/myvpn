@@ -16,6 +16,9 @@ object ConfigBuilder {
 
     const val MIXED_PORT = 2080
     const val TAG_OWN = "own"
+    const val TAG_DNS_LOCAL = "dns-local"
+    const val TAG_DNS_REMOTE = "dns-remote"
+    const val DNS_STAGES = 3
     const val TAG_MAIN = "main"
     const val TAG_AUTO = "auto"
     private const val TEST_URL = "http://cp.cloudflare.com/generate_204"
@@ -50,12 +53,26 @@ object ConfigBuilder {
         return copy
     }
 
-    private fun dns(finalTag: String): JSONObject = JSONObject()
-        .put("servers", JSONArray()
-            .put(JSONObject().put("type", "local").put("tag", "dns-local"))
-            .put(JSONObject().put("type", "https").put("tag", "dns-remote")
-                .put("server", "1.1.1.1").put("path", "/dns-query").put("detour", finalTag)))
-        .put("final", "dns-remote")
+    /**
+     * Name resolution, in three escalating stages.  Stage 0 encrypts DNS and
+     * sends it through the tunnel (best: no poisoning).  Stage 1 does the same
+     * over the phone's own network.  Stage 2 simply asks the phone's resolver.
+     * The service walks the ladder until names resolve again.
+     */
+    private fun dns(finalTag: String, stage: Int): JSONObject {
+        val servers = JSONArray()
+        servers.put(JSONObject().put("type", "local").put("tag", TAG_DNS_LOCAL))
+        if (stage <= 1) {
+            val remote = JSONObject()
+                .put("type", "https").put("tag", TAG_DNS_REMOTE)
+                .put("server", "1.1.1.1").put("path", "/dns-query")
+            if (stage == 0) remote.put("detour", finalTag)
+            servers.put(remote)
+        }
+        return JSONObject()
+            .put("servers", servers)
+            .put("final", if (stage <= 1) TAG_DNS_REMOTE else TAG_DNS_LOCAL)
+    }
 
     private fun inbounds(): JSONArray = JSONArray()
         // TUN: everything on the phone goes through us
@@ -63,19 +80,21 @@ object ConfigBuilder {
             .put("type", "tun").put("tag", "tun-in")
             .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
             .put("mtu", 9000).put("auto_route", true).put("strict_route", false)
-            .put("stack", "gvisor"))
+            .put("stack", "gvisor")
+            .put("endpoint_independent_nat", true)
+            .put("udp_timeout", "5m"))
         // local mixed port: health probe, exit-IP readout, and other apps
         .put(JSONObject()
             .put("type", "mixed").put("tag", "mixed-in")
             .put("listen", "127.0.0.1").put("listen_port", MIXED_PORT))
 
-    private fun wrap(outbounds: JSONArray, finalTag: String): String = JSONObject()
+    private fun wrap(outbounds: JSONArray, finalTag: String, stage: Int): String = JSONObject()
         .put("log", JSONObject().put("level", "info").put("timestamp", true))
-        .put("dns", dns(finalTag))
+        .put("dns", dns(finalTag, stage))
         .put("inbounds", inbounds())
         .put("outbounds", outbounds)
         .put("route", JSONObject()
-            .put("default_domain_resolver", "dns-local")
+            .put("default_domain_resolver", TAG_DNS_LOCAL)
             .put("auto_detect_interface", true)
             .put("rules", JSONArray()
                 .put(JSONObject().put("action", "sniff"))
@@ -102,22 +121,23 @@ object ConfigBuilder {
         ownLink: String?,
         candidates: List<String>,
         pinnedIndex: Int = 0,
-        aggressive: Boolean = false
+        aggressive: Boolean = false,
+        dnsStage: Int = 0
     ): String {
         val own = ownLink?.takeIf { it.isNotBlank() }?.let { tagged(TAG_OWN, it) }
 
         if (mode == MODE_STABLE) {
             val link = candidates.getOrNull(pinnedIndex) ?: candidates.firstOrNull()
-                ?: return emptySafe(own)
-            val pinned = tagged("p0", link) ?: return emptySafe(own)
+                ?: return emptySafe(own, dnsStage)
+            val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage)
             val list = JSONArray()
             if (own != null) list.put(own)
             list.put(pinned)
             list.put(JSONObject().put("type", "direct").put("tag", "direct"))
-            return wrap(list, if (own != null) TAG_OWN else "p0")
+            return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage)
         }
 
-        if (mode == MODE_EMERGENCY) return buildEmergency(own, candidates, aggressive)
+        if (mode == MODE_EMERGENCY) return buildEmergency(own, candidates, aggressive, dnsStage)
 
         // ---- fast
         val outbounds = JSONArray()
@@ -133,7 +153,7 @@ object ConfigBuilder {
                 members.put(tag)
             }
         }
-        if (members.length() == 0) return emptySafe(own)
+        if (members.length() == 0) return emptySafe(own, dnsStage)
 
         outbounds.put(urltest(members, 25))
         val selMembers = JSONArray()
@@ -141,10 +161,10 @@ object ConfigBuilder {
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(outbounds, TAG_MAIN)
+        return wrap(outbounds, TAG_MAIN, dnsStage)
     }
 
-    private fun buildEmergency(own: JSONObject?, candidates: List<String>, aggressive: Boolean): String {
+    private fun buildEmergency(own: JSONObject?, candidates: List<String>, aggressive: Boolean, dnsStage: Int): String {
         val outbounds = JSONArray()
         val members = JSONArray()
 
@@ -169,7 +189,7 @@ object ConfigBuilder {
             outbounds.put(chained(obA, detour, "chain$i"))
             members.put("chain$i")
         }
-        if (members.length() == 0) return emptySafe(own)
+        if (members.length() == 0) return emptySafe(own, dnsStage)
 
         outbounds.put(urltest(members, 100))
         val selMembers = JSONArray()
@@ -177,14 +197,14 @@ object ConfigBuilder {
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(outbounds, TAG_MAIN)
+        return wrap(outbounds, TAG_MAIN, dnsStage)
     }
 
     /** Nothing to route with: still produce a valid config (direct only). */
-    private fun emptySafe(own: JSONObject?): String {
+    private fun emptySafe(own: JSONObject?, stage: Int = 0): String {
         val list = JSONArray()
         if (own != null) list.put(own)
         list.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(list, if (own != null) TAG_OWN else "direct")
+        return wrap(list, if (own != null) TAG_OWN else "direct", stage)
     }
 }

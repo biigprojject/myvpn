@@ -55,6 +55,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
     @Volatile private var ownDelay: Int = 0
     @Volatile private var currentDelay: Long = 0L
     @Volatile private var scanning = false
+    @Volatile private var dnsStage = 0
+    @Volatile private var currentTags: List<String> = emptyList()
+    private val delays = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     // fast: skip the servers that just failed
     private val excluded = mutableSetOf<Int>()
@@ -123,7 +126,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
             Core.update { it.copy(mode = mode) }
             Core.log("mode $mode — ${picked.size} options${if (own != null) " + own server" else ""}")
-            val config = ConfigBuilder.build(mode, own, picked, pinnedIndex, aggressive)
+            dnsStage = Prefs.dnsStage(this).coerceIn(0, ConfigBuilder.DNS_STAGES - 1)
+            val config = ConfigBuilder.build(mode, own, picked, pinnedIndex, aggressive, dnsStage)
 
             val s = Libbox.newCommandServer(this, platform)
             s.start()
@@ -133,8 +137,10 @@ class PvVpnService : VpnService(), CommandServerHandler {
             starting = false
             Core.update { it.copy(running = true, busy = true, message = "Checking the tunnel…") }
             updateNotification("Checking…")
+            currentTags = candidateTags(picked.size, own != null)
+            delays.clear()
             startWatchdog()
-            verifyTunnel(candidateTags(picked.size, own != null))
+            verifyTunnel()
         } catch (e: Exception) {
             Log.e(TAG, "start failed", e)
             Core.log("Connect failed: ${e.message}")
@@ -198,6 +204,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
                             while (items.hasNext()) {
                                 val item = items.next() ?: continue
                                 val d = item.urlTestDelay
+                                if (d > 0) delays[item.tag] = d
                                 if (item.tag == ConfigBuilder.TAG_OWN) own = d
                                 if (item.tag == g.selected) current = d
                                 if (d > 0 && (best == 0 || d < best)) best = d
@@ -253,25 +260,28 @@ class PvVpnService : VpnService(), CommandServerHandler {
     }
 
     /**
-     * Free configs die every few minutes and a server that answers from a
-     * data-centre is often blocked on a phone.  So: try them one by one,
-     * through the tunnel, and keep the first one that really carries a
-     * request.  Reloading the whole core for every attempt took ~8s per
-     * server; switching the selector takes ~1s.
+     * Free configs die every few minutes and a server that answers from a data
+     * centre is often blocked on a phone.  urltest already measured every
+     * server, so the ones with a real delay are tried first, then the rest.
+     * Only the servers that survive a full TLS handshake through the tunnel are
+     * kept.  Switching the selector costs ~200ms; reloading the whole core cost
+     * ~8s, which is why the old build felt like it was thrashing.
      */
-    private suspend fun findWorkingServer(tags: List<String>): String? {
-        val shortlist = tags.take(12)
+    private suspend fun pickServer(): String? {
+        val tags = orderedTags()
+        if (tags.isEmpty()) return null
         scanning = true
+        Core.log("scanning ${tags.size} servers…")
         try {
-            for ((i, tag) in shortlist.withIndex()) {
+            for ((i, tag) in tags.withIndex()) {
                 if (stopping) return null
                 runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }
-                delay(250)
-                if (Net.probe(timeoutMs = 4_000)) {
-                    Core.log("works: $tag (${i + 1}/${shortlist.size})")
+                delay(150)
+                if (Net.tlsProbe(4_000)) {
+                    Core.log("✓ $tag (${i + 1}/${tags.size}, ${delays[tag] ?: 0}ms)")
                     return tag
                 }
-                Core.log("dead: $tag (${i + 1}/${shortlist.size})")
+                if (i < 8) Core.log("✗ $tag (${i + 1}/${tags.size})")
             }
         } finally {
             scanning = false
@@ -279,45 +289,62 @@ class PvVpnService : VpnService(), CommandServerHandler {
         return null
     }
 
-    /** ONLINE is only reported after a real request has travelled the tunnel. */
-    private fun verifyTunnel(tags: List<String>) {
+    private fun orderedTags(): List<String> {
+        val alive = currentTags.filter { (delays[it] ?: 0) > 0 }.sortedBy { delays[it] ?: Int.MAX_VALUE }
+        val rest = currentTags.filter { (delays[it] ?: 0) <= 0 }
+        return alive + rest
+    }
+
+    /**
+     * ONLINE is only reported after a TLS handshake and a name lookup have both
+     * travelled the tunnel.  If names are the only broken part, the DNS ladder
+     * is climbed and the core is reloaded once per step.
+     */
+    private fun verifyTunnel() {
         scope.launch {
             delay(1_500)
-            var tag: String? = null
-            var tcp = false
-            var dns = false
+            if (Net.tlsProbe() && Net.tunnelDnsProbe()) { online(null); return@launch }
 
-            if (Net.probe()) {
-                dns = true
-                tcp = true
-            } else if (Net.probeTcp()) {
-                tcp = true            // relay works, name resolution does not
-            } else {
-                tag = findWorkingServer(tags)
-                if (tag != null) {
-                    tcp = true
-                    dns = Net.probe()
-                }
+            delay(1_200)                                  // let urltest finish
+            val tag = pickServer()
+            if (tag == null) {
+                fail("No server works — tap FULL TEST")
+                return@launch
             }
-
-            val label = when {
-                dns -> when (mode) {
-                    ConfigBuilder.MODE_STABLE -> "Online — locked to one server"
-                    ConfigBuilder.MODE_EMERGENCY -> "Online — emergency mode"
-                    else -> "Online"
-                }
-                tcp -> "Tunnel up — DNS failing"
-                else -> "No server works — tap FULL TEST"
+            if (Net.tunnelDnsProbe()) {
+                online(tag)
+                return@launch
             }
-            Core.update { it.copy(busy = false, message = label) }
-            updateNotification(label)
-            if (tcp && dns) {
-                Core.log("check: tunnel + DNS fine${if (tag != null) " ($tag)" else ""}")
+            // the pipe works, names do not: climb the DNS ladder
+            if (dnsStage < ConfigBuilder.DNS_STAGES - 1) {
+                dnsStage += 1
+                Prefs.setDnsStage(this@PvVpnService, dnsStage)
+                Core.log("DNS ladder → stage $dnsStage")
+                Core.update { it.copy(busy = true, message = "Trying another DNS…") }
+                reloadCore()
             } else {
+                fail("Tunnel up — DNS failing")
                 Core.log("self test:")
                 Net.selfTest().forEach { Core.log(it) }
             }
         }
+    }
+
+    private fun online(tag: String?) {
+        val label = when (mode) {
+            ConfigBuilder.MODE_STABLE -> "Online — locked to one server"
+            ConfigBuilder.MODE_EMERGENCY -> "Online — emergency mode"
+            else -> "Online"
+        }
+        Core.update { it.copy(busy = false, message = label) }
+        updateNotification(label)
+        Core.log("online${if (tag != null) " via $tag" else ""} · dns stage $dnsStage")
+    }
+
+    private fun fail(label: String) {
+        Core.update { it.copy(busy = false, message = label) }
+        updateNotification(label)
+        Core.log(label)
     }
 
     // ---------------------------------------------------------------- watchdog
@@ -332,9 +359,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 delay(if (currentMode == ConfigBuilder.MODE_FAST) 4_000 else 6_000)
                 if (scanning) continue
                 tick++
-                val aliveIp = Net.probeTcp()
-                val alive = aliveIp || Net.probe()
-                if (!aliveIp && alive) Core.log("tunnel works, DNS is the problem")
+                val alive = Net.relayProbe(5_000)
 
                 if (alive) {
                     fails = 0
@@ -356,14 +381,15 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
                 when (currentMode) {
                     ConfigBuilder.MODE_FAST -> {
-                        // drop the server that just died and rebuild instantly
+                        // drop the server that just died and switch to a live one
                         val tag = autoSelected
                         if (tag.startsWith("s")) {
                             tag.removePrefix("s").toIntOrNull()?.let { excluded.add(it) }
+                            delays.remove(tag)
                         }
                         if (excluded.size >= 30) excluded.clear()
-                        Core.log("fast switch to next server…")
-                        reloadCore()
+                        Core.log("server died — switching…")
+                        if (pickServer() == null) reloadCore()
                     }
                     ConfigBuilder.MODE_STABLE -> {
                         Core.log("pinned server did not answer; re-dialing the same one (IP stays)")

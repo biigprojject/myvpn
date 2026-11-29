@@ -19,6 +19,11 @@ DEFAULT_SOURCES = [
     "https://raw.githubusercontent.com/sevcator/5ubscrpt10n/main/protocols/ss.txt",
     "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Splitted-By-Protocol/vless.txt",
     "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Splitted-By-Protocol/vmess.txt",
+    # big public aggregators (base64 subscriptions, verified reachable)
+    "https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/server.txt",
+    "https://raw.githubusercontent.com/ripaojiedian/freenode/main/sub",
+    "https://raw.githubusercontent.com/mahdibland/ShadowsocksAggregator/master/Eternity",
+    "https://raw.githubusercontent.com/freefq/free/master/v2",
 ]
 
 
@@ -28,7 +33,7 @@ def fetch_url(url, timeout=25):
         return r.read().decode("utf-8", "ignore")
 
 
-def fetch_all(sources=None, timeout=25, on_log=None, per_source_cap=200, total_cap=600):
+def fetch_all(sources=None, timeout=25, on_log=None, per_source_cap=300, total_cap=1000):
     sources = sources or DEFAULT_SOURCES
     merged = []
     for url in sources:

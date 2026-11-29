@@ -28,6 +28,10 @@ object Prefs {
     fun aggressive(ctx: Context): Boolean = sp(ctx).getBoolean("aggressive", false)
     fun setAggressive(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("aggressive", v).apply()
 
+    // ---- which DNS ladder step last worked (0 = DoH through the tunnel)
+    fun dnsStage(ctx: Context): Int = sp(ctx).getInt("dns_stage", 0)
+    fun setDnsStage(ctx: Context, v: Int) = sp(ctx).edit().putInt("dns_stage", v).apply()
+
     // ---- bookkeeping
     fun lastRefresh(ctx: Context): Long = sp(ctx).getLong("last_refresh", 0L)
     fun setLastRefresh(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_refresh", v).apply()

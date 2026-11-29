@@ -5,36 +5,111 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.Socket
 import java.net.URL
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
+import java.security.cert.X509Certificate
 
 /**
  * Network helpers.
  *
- * There are two different health questions and they must not be mixed up:
- *  - probeTcp()  can a packet travel through the tunnel? (talks to an IP, no DNS)
- *  - probe()     does the tunnel plus name resolution work? (needs DNS)
- * Mixing them made a broken resolver look like a dead server.
+ * The important rule here: a probe must never depend on the phone's own name
+ * resolution.  When the VPN is up the system resolver is often hijacked into a
+ * tunnel that is not answering yet, and then every *working* server would look
+ * dead.  So the probes below either use an IP literal or ask the proxy itself
+ * to resolve the name (InetSocketAddress.createUnresolved).
+ *
+ *  relayProbe()      can a TCP connection reach the far side at all?
+ *  tlsProbe()        ... and can a real TLS handshake complete there?
+ *  tunnelDnsProbe()  can the far side resolve a name for us?  (tunnel DNS)
+ *  resolverOk()      can this phone resolve names without the tunnel?
  */
 object Net {
 
-    private const val TRACE = "http://1.1.1.1/cdn-cgi/trace"
+    private const val TRACE_IP = "1.1.1.1"
+    private const val TLS_HOST = "1.1.1.1"
+    private const val NAME_HOST = "example.com"
     private const val NO_CONTENT = "http://cp.cloudflare.com/generate_204"
 
     fun localProxy(): Proxy =
         Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", ConfigBuilder.MIXED_PORT))
 
+    // ---------------------------------------------------------------- sockets
+    private fun connectViaProxy(host: String, port: Int, resolveLocally: Boolean, timeoutMs: Int): Socket {
+        val socket = Socket(localProxy())
+        socket.soTimeout = timeoutMs
+        socket.tcpNoDelay = true
+        val target = if (resolveLocally) InetSocketAddress(host, port)
+        else InetSocketAddress.createUnresolved(host, port)
+        socket.connect(target, timeoutMs)
+        return socket
+    }
+
+    /** A plain TCP connection through the tunnel (port 443, no DNS needed). */
+    fun relayProbe(timeoutMs: Int = 5_000): Boolean = try {
+        connectViaProxy(TLS_HOST, 443, true, timeoutMs).close()
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    private val trustAll: TrustManager = object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
+        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+    }
+
+    /**
+     * A full TLS handshake to the far side.  This is the real "does this server
+     * carry traffic" test: it needs the relay, the remote egress and a working
+     * end-to-end TCP stream.  Certificates are not checked on purpose — we are
+     * testing the pipe, not the identity.
+     */
+    fun tlsProbe(timeoutMs: Int = 5_000): Boolean = try {
+        val raw = connectViaProxy(TLS_HOST, 443, true, timeoutMs)
+        val ctx = SSLContext.getInstance("TLS")
+        ctx.init(null, arrayOf(trustAll), java.security.SecureRandom())
+        val tls = ctx.socketFactory.createSocket(raw, TLS_HOST, 443, true) as SSLSocket
+        tls.soTimeout = timeoutMs
+        tls.startHandshake()
+        val ok = tls.session != null
+        tls.close()
+        ok
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Lets the *proxy* resolve a name — proves the tunnel's DNS works. */
+    fun tunnelDnsProbe(timeoutMs: Int = 6_000): Boolean = try {
+        connectViaProxy(NAME_HOST, 443, false, timeoutMs).close()
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** The phone's own resolver, with no tunnel involved. */
+    fun resolverOk(): Boolean = try {
+        InetAddress.getAllByName(NAME_HOST).isNotEmpty()
+    } catch (e: Exception) {
+        false
+    }
+
+    // ---------------------------------------------------------------- http
     private fun open(url: String, timeoutMs: Int, viaProxy: Boolean): HttpURLConnection {
         val conn = if (viaProxy) URL(url).openConnection(localProxy()) as HttpURLConnection
         else URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
-        conn.instanceFollowRedirects = true
-        conn.setRequestProperty("User-Agent", "JungleMan/1.5")
+        conn.instanceFollowRedirects = false
+        conn.setRequestProperty("User-Agent", "JungleMan/1.7")
         return conn
     }
 
-    /** "HTTP 200 140ms" or "ERR UnknownHostException …" — never throws. */
-    fun fetch(url: String, viaProxy: Boolean, timeoutMs: Int = 6000): String {
+    /** "HTTP 204 140ms" or "ERR UnknownHostException 12ms" — never throws. */
+    fun fetch(url: String, viaProxy: Boolean, timeoutMs: Int = 6_000): String {
         val t0 = System.currentTimeMillis()
         return try {
             val conn = open(url, timeoutMs, viaProxy)
@@ -46,32 +121,24 @@ object Net {
         }
     }
 
-    private fun ok(text: String): Boolean {
-        val code = text.removePrefix("HTTP ").takeWhile { it.isDigit() }.toIntOrNull() ?: return false
-        return code in 200..399
-    }
+    /** Kept for the health checks: tunnel + DNS, the way an app would feel it. */
+    fun probe(timeoutMs: Int = 6_000): Boolean = tlsProbe(timeoutMs) && tunnelDnsProbe(timeoutMs)
 
-    /**
-     * Tunnel liveness, IP only — no DNS involved.  Any HTTP status counts:
-     * the point here is that a request reached the far side and came back.
-     */
-    fun probeTcp(timeoutMs: Int = 6000): Boolean =
-        fetch(TRACE, true, timeoutMs).startsWith("HTTP ")
-
-    /** Tunnel + name resolution. */
-    fun probe(timeoutMs: Int = 6000): Boolean = ok(fetch(NO_CONTENT, true, timeoutMs))
-
-    /** Exit IP as the outside world sees it (through the tunnel). */
-    fun exitIp(timeoutMs: Int = 8000): String? = try {
-        val conn = open("http://api.ipify.org", timeoutMs, true)
-        val text = conn.inputStream.bufferedReader().use { it.readText() }.trim()
-        conn.disconnect()
-        if (text.matches(Regex("[0-9a-fA-F.:]+"))) text else null
+    /** Exit IP as the outside world sees it.  The proxy resolves the name. */
+    fun exitIp(timeoutMs: Int = 8_000): String? = try {
+        val s = connectViaProxy("api.ipify.org", 80, false, timeoutMs)
+        s.getOutputStream().write(
+            "GET / HTTP/1.1\r\nHost: api.ipify.org\r\nConnection: close\r\nUser-Agent: JungleMan\r\n\r\n"
+                .toByteArray()
+        )
+        val text = s.getInputStream().readBytes().toString(Charsets.UTF_8)
+        s.close()
+        Regex("\\r\\n\\r\\n([0-9a-fA-F.:]+)").find(text)?.groupValues?.get(1)
     } catch (e: Exception) {
         null
     }
 
-    /** Plain GET, no proxy — for fetching subscriptions before the tunnel is up. */
+    /** Plain GET, no proxy — used to fetch the subscription before connecting. */
     fun getText(url: String, timeoutMs: Int = 20000): String {
         val conn = open(url, timeoutMs, false)
         return try {
@@ -83,26 +150,13 @@ object Net {
         }
     }
 
-    private fun resolver(): String {
-        val t0 = System.currentTimeMillis()
-        return try {
-            val list = InetAddress.getAllByName("example.com")
-            "${list.size} online ${System.currentTimeMillis() - t0}ms"
-        } catch (e: Exception) {
-            "ERR ${e.javaClass.simpleName}"
-        }
-    }
-
-    /**
-     * Six short lines that say exactly where the chain breaks. The app writes
-     * them into the LOG panel, so a screenshot is enough to diagnose it.
-     */
+    /** Six short lines that say exactly where the chain breaks. */
     fun selfTest(): List<String> = listOf(
-        "1 phone internet  " + fetch(TRACE, false),
-        "2 phone DNS       " + fetch(NO_CONTENT, false),
-        "3 tunnel IP       " + fetch(TRACE, true),
-        "4 tunnel DNS      " + fetch(NO_CONTENT, true),
-        "5 resolver        " + resolver(),
-        "6 exit IP         " + (exitIp() ?: "none")
+        "1 phone net   " + fetch("http://$TRACE_IP/", false),
+        "2 phone DNS   " + if (resolverOk()) "ok" else "FAILED",
+        "3 relay       " + if (relayProbe()) "ok" else "FAILED",
+        "4 TLS         " + if (tlsProbe()) "ok" else "FAILED",
+        "5 tunnel DNS  " + if (tunnelDnsProbe()) "ok" else "FAILED",
+        "6 exit IP     " + (exitIp() ?: "none")
     )
 }
