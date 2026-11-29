@@ -280,7 +280,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
         try {
             for ((i, tag) in tags.withIndex()) {
                 if (stopping) return null
-                val pinned = runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }.getOrNull() == true
+                // selectOutbound returns Unit, so success (not a value) is what counts
+                val pinned = runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }.isSuccess &&
+                    client != null
                 if (!pinned && i == 0) Core.log("cannot pin servers — selector has no members")
                 delay(150)
                 if (Net.tlsProbe(4_000)) {
