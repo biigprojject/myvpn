@@ -1,10 +1,11 @@
 name: build-apk
 
-# Builds the Android APK on GitHub's servers — nothing is installed on your
-# computer. Download the finished APK from the "Artifacts" section of the run.
+# Builds the Android APK on GitHub's servers and publishes it as a GitHub
+# Release, which is what the app itself downloads when it offers an update.
 #
-# Why this exists: a full Android Studio install needs ~8 GB of free disk.
-# This needs zero. Press "Run workflow" and wait ~10 minutes.
+# Two rules that make "customer never uninstalls" work:
+#   1. every build is signed with the SAME key (stored in repo secrets)
+#   2. the APK is published at a stable address (releases/latest)
 
 on:
   workflow_dispatch:
@@ -14,7 +15,7 @@ on:
       - ".github/workflows/build-apk.yml"
 
 permissions:
-  contents: read
+  contents: write          # needed to create the Release
 
 concurrency:
   group: build-apk
@@ -47,6 +48,19 @@ jobs:
           echo "$LIBBOX_SHA256  android/app/libs/libbox.aar" | sha256sum -c -
           ls -lh android/app/libs/libbox.aar
 
+      - name: Unlock the signing key
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/jungleman-release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/jungleman-release.jks" >> "$GITHUB_ENV"
+            echo "signing key ready"
+          else
+            echo "::warning::KEYSTORE_BASE64 is missing - this APK will NOT install over the previous one"
+          fi
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+
       - name: Make sure SDK 34 is installed
         run: |
           SDKMANAGER="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/cmdline-tools/latest/bin/sdkmanager"
@@ -54,7 +68,7 @@ jobs:
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
             "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
           else
-            echo "sdkmanager not found — assuming the runner image already has SDK 34"
+            echo "sdkmanager not found - assuming the runner image already has SDK 34"
           fi
 
       - uses: gradle/actions/setup-gradle@v4
@@ -63,6 +77,10 @@ jobs:
 
       - name: Build release APK
         working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Show result
@@ -72,6 +90,20 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           ls -lh android/app/build/outputs/apk/release/ >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish as a Release (this is what the app downloads)
+        run: |
+          set -euo pipefail
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts | head -1)
+          SRC=android/app/build/outputs/apk/release/app-release.apk
+          cp "$SRC" "jungleman-$VER.apk"
+          echo "publishing v$VER"
+          gh release create "v$VER" "jungleman-$VER.apk" \
+            --title "JungleMan $VER" \
+            --notes "Automatic update. Install over the old version - nothing is lost." \
+          || gh release upload "v$VER" "jungleman-$VER.apk" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
         with:
