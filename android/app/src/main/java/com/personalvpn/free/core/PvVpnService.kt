@@ -62,6 +62,12 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     // fast: skip the servers that just failed
     private val excluded = mutableSetOf<Int>()
+
+    /** when the last server scan started; keeps the watchdog from spinning */
+    @Volatile private var lastScanAt = 0L
+
+    /** one list download at a time */
+    @Volatile private var refreshing = false
     // emergency: rotate the order on every retry
     private var emergencyShift = 0
     private var pinnedIndex = 0
@@ -273,7 +279,20 @@ class PvVpnService : VpnService(), CommandServerHandler {
      */
     private suspend fun pickServer(): String? {
         if (mode == ConfigBuilder.MODE_STABLE) return null
-        val tags = orderedTags()
+        lastScanAt = System.currentTimeMillis()
+        // A refused connection on 127.0.0.1 means the core is still booting.
+        // Counting that as "server dead" blacklisted the whole list in a loop.
+        var ready = false
+        for (i in 0 until 24) {
+            if (stopping) return null
+            if (Net.proxyReady()) { ready = true; break }
+            delay(250)
+        }
+        if (!ready) {
+            Core.log("core is not listening yet — waiting instead of blaming servers")
+            return null
+        }
+        val tags = orderedTags().take(12)
         if (tags.isEmpty()) return null
         scanning = true
         Core.log("scanning ${tags.size} servers…")
@@ -290,6 +309,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
                     return tag
                 }
                 if (i < 8) Core.log("✗ $tag (${i + 1}/${tags.size})")
+                if (i == 0 && Net.lastError.isNotBlank()) Core.log("probe says: ${Net.lastError}")
+                if (i == 0 && tags.size > 1 && !Net.proxyReady()) {
+                    Core.log("core went away mid-scan — will retry")
+                    return null
+                }
             }
         } finally {
             scanning = false
@@ -374,19 +398,20 @@ class PvVpnService : VpnService(), CommandServerHandler {
      * it every 15 minutes anyway.
      */
     private fun autoRefreshAndRetry() {
-        val url = Prefs.updateUrl(this)
-        if (url.isBlank()) {
-            fail("No server works — tap FULL TEST")
-            return
-        }
+        // Never leave the app with nothing to try: the bot publishes a
+        // pre-tested, latency-sorted list every 15 minutes.
+        val url = Prefs.updateUrl(this).ifBlank { DEFAULT_LIST_URL }
+        if (refreshing) return
         if (System.currentTimeMillis() - Prefs.lastRefresh(this) < 4 * 60_000) {
             fail("No server works — tap FULL TEST")
             return
         }
+        refreshing = true
         scope.launch {
             Core.log("nothing works — pulling a fresh list…")
             val links = runCatching { Sources.fetchBest(url) { Core.log(it) } }.getOrNull()
             if (links.isNullOrEmpty()) {
+                refreshing = false
                 fail("No server works — tap FULL TEST")
                 return@launch
             }
@@ -394,6 +419,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
             Prefs.setLastRefresh(this@PvVpnService, System.currentTimeMillis())
             Prefs.setDnsStage(this@PvVpnService, 0)
             Core.log("${links.size} fresh configs — retrying")
+            excluded.clear()
+            delays.clear()
+            refreshing = false
             reloadCore()
         }
     }
@@ -446,6 +474,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 }
                 if (fails < if (currentMode == ConfigBuilder.MODE_STABLE) 3 else 2) continue
                 fails = 0
+                if (System.currentTimeMillis() - lastScanAt < 6_000) continue
 
                 when (currentMode) {
                     ConfigBuilder.MODE_FAST -> {
@@ -457,7 +486,13 @@ class PvVpnService : VpnService(), CommandServerHandler {
                         }
                         if (excluded.size >= 30) excluded.clear()
                         Core.log("server died — switching…")
-                        if (pickServer() == null) reloadCore()
+                        if (pickServer() == null) {
+                            if (!Net.proxyReady()) reloadCore()
+                            else {
+                                fail("No live server right now — searching again…")
+                                autoRefreshAndRetry()
+                            }
+                        }
                     }
                     ConfigBuilder.MODE_STABLE -> {
                         Core.log("pinned server did not answer; re-dialing the same one (IP stays)")
@@ -607,7 +642,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
         tunPfd = null
         val pfd = builder.establish() ?: throw IllegalStateException("could not build the VPN interface")
         tunPfd = pfd
-        Core.log("tun ready · dns=$dnsCount routes=$routeCount v4=$has4 v6=$has6")
+        // the default routes are ours, not the core's: count what is really installed
+        val realRoutes = if (options.autoRoute) routeCount + 1 + (if (has6) 1 else 0) else routeCount
+        Core.log("tun ready · dns=$dnsCount routes=$realRoutes v4=$has4 v6=$has6")
         return pfd.fd
     }
 
@@ -660,6 +697,10 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     companion object {
         const val ACTION_STOP = "com.personalvpn.free.STOP"
+
+        /** the collector's ready-made list, used when nothing else is set */
+        const val DEFAULT_LIST_URL =
+            "https://raw.githubusercontent.com/biologyism/myvpn/data/best.txt"
 
         /** true while the service is up; the Quick Settings tile reads this */
         @Volatile var alive = false

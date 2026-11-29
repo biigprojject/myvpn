@@ -41,9 +41,32 @@ object Net {
     fun localProxy(): Proxy =
         Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", ConfigBuilder.MIXED_PORT))
 
+    /**
+     * The same port, spoken as SOCKS5.  java.net.Socket can only tunnel through
+     * a SOCKS proxy: handing it an HTTP proxy throws IllegalArgumentException
+     * instantly, which made every server look dead (fixed in 2.1).
+     * The sing-box "mixed" inbound answers SOCKS5 and HTTP on one port.
+     */
+    private fun socksProxy(): Proxy =
+        Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", ConfigBuilder.MIXED_PORT))
+
+    /** Last probe failure, shown in the log so a screenshot explains everything. */
+    @Volatile var lastError: String = ""
+        private set
+
+    /** Is sing-box accepting connections?  A closed port is not a dead server. */
+    fun proxyReady(timeoutMs: Int = 300): Boolean = try {
+        Socket().use {
+            it.connect(InetSocketAddress("127.0.0.1", ConfigBuilder.MIXED_PORT), timeoutMs)
+            true
+        }
+    } catch (e: Exception) {
+        false
+    }
+
     // ---------------------------------------------------------------- sockets
     private fun connectViaProxy(host: String, port: Int, resolveLocally: Boolean, timeoutMs: Int): Socket {
-        val socket = Socket(localProxy())
+        val socket = Socket(socksProxy())
         socket.soTimeout = timeoutMs
         socket.tcpNoDelay = true
         val target = if (resolveLocally) InetSocketAddress(host, port)
@@ -83,6 +106,7 @@ object Net {
                 tls.close()
                 if (ok) return true
             } catch (e: Exception) {
+                lastError = e.javaClass.simpleName + (e.message?.let { ": ${it.take(60)}" } ?: "")
                 // try the next host
             }
         }

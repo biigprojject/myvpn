@@ -67,12 +67,8 @@ object Sources {
                     continue
                 }
                 val text = maybeBase64(raw)
-                var links = text.lineSequence()
-                    .map { it.trim() }
-                    .filter { it.contains("://") && LinkParser.toOutbound(it, "t") != null }
-                    .toList()
+                var links = pickBest(text)
                 val found = links.size
-                if (links.size > PER_SOURCE_CAP) links = links.shuffled().take(PER_SOURCE_CAP)
                 log("${url.substringAfterLast('/')}: $found configs")
                 merged += links
             } catch (e: Exception) {
@@ -91,6 +87,35 @@ object Sources {
         }
         val list = deduped
         return if (list.size > TOTAL_CAP) list.shuffled().take(TOTAL_CAP) else list
+    }
+
+    /**
+     * A big dump holds 400k links and most of them are plain vmess over tcp,
+     * which the mobile networks here cut within seconds.  Parsing all of them
+     * costs seconds and memory, so keep the two families that actually survive
+     * (Reality first, then TLS), and only fall back to a random sample when a
+     * source has nothing better to offer.
+     */
+    private fun pickBest(text: String): List<String> {
+        val lines = text.lineSequence().map { it.trim() }.filter { it.contains("://") }.toList()
+        if (lines.isEmpty()) return emptyList()
+        val reality = ArrayList<String>(PER_SOURCE_CAP)
+        val tls = ArrayList<String>(PER_SOURCE_CAP)
+        for (l in lines) {
+            val low = l.lowercase()
+            if (low.contains("reality")) {
+                if (reality.size < PER_SOURCE_CAP) reality += l
+            } else if (low.contains("security=tls") || low.contains("\"tls\":\"tls\"")) {
+                if (tls.size < PER_SOURCE_CAP) tls += l
+            }
+            if (reality.size >= PER_SOURCE_CAP && tls.size >= PER_SOURCE_CAP) break
+        }
+        val chosen = if (reality.isEmpty() && tls.isEmpty()) {
+            if (lines.size > 3000) lines.shuffled().take(3000) else lines
+        } else {
+            (reality + tls).shuffled()
+        }
+        return chosen.filter { LinkParser.toOutbound(it, "t") != null }.take(PER_SOURCE_CAP)
     }
 
     /**
