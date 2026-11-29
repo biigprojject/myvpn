@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="#0E1116">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textColor="#E8EDF4"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/countText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="#8A97A8"
+            android:textSize="12sp" />
+
+        <!-- ============ mode selector ============ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="۱) حالت را انتخاب کن"
+            android:textColor="#8A97A8"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/modeFast"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="⚡ سریع" />
+
+            <Button
+                android:id="@+id/modeStable"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="🔒 امن" />
+
+            <Button
+                android:id="@+id/modeEmergency"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="🛡 اضطراری" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/modeHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#6B7789"
+            android:textSize="11sp" />
+
+        <!-- stable: which server is locked -->
+        <LinearLayout
+            android:id="@+id/stableRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="سرور قفل‌شده (آی‌پی ثابت می‌ماند):"
+                android:textColor="#8A97A8"
+                android:textSize="12sp" />
+
+            <Spinner
+                android:id="@+id/pinSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <!-- ============ status card ============ -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="#161B22"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="آماده"
+                android:textColor="#4ADE80"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/detailText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="monospace"
+                android:textColor="#B6C2D2"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/connectBtn"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp"
+            android:text="اتصال"
+            android:textSize="16sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/refreshBtn"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:text="به‌روزرسانی" />
+
+            <Button
+                android:id="@+id/refreshSourcesBtn"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="تست کامل" />
+        </LinearLayout>
+
+        <!-- ============ settings ============ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:text="تنظیمات"
+            android:textColor="#E8EDF4"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="سرور شخصی (اختیاری) — اگر داشته باشی، همیشه اول آن انتخاب می‌شود:"
+            android:textColor="#8A97A8"
+            android:textSize="11sp" />
+
+        <EditText
+            android:id="@+id/ownLinkField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="#161B22"
+            android:gravity="top|start"
+            android:hint="vless://..."
+            android:inputType="textMultiLine|textNoSuggestions"
+            android:minLines="2"
+            android:padding="10dp"
+            android:textColor="#E8EDF4"
+            android:textColorHint="#4A5568"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="آدرس به‌روزرسانی خودکار (best.txt از گیت‌هاب خودت):"
+            android:textColor="#8A97A8"
+            android:textSize="11sp" />
+
+        <EditText
+            android:id="@+id/updateUrlField"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="#161B22"
+            android:hint="https://raw.githubusercontent.com/USER/REPO/data/best.txt"
+            android:inputType="textUri"
+            android:padding="10dp"
+            android:textColor="#E8EDF4"
+            android:textColorHint="#4A5568"
+            android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/aggressiveBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="اضطراری: فرگمنت تهاجمی (TCP segment)"
+            android:textColor="#B6C2D2"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/saveBtn"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:text="ذخیره تنظیمات" />
+
+        <!-- ============ log ============ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="گزارش"
+            android:textColor="#8A97A8"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/logText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="#0B0E13"
+            android:fontFamily="monospace"
+            android:padding="10dp"
+            android:textColor="#7C8AA0"
+            android:textSize="10sp" />
+
+    </LinearLayout>
+</ScrollView>

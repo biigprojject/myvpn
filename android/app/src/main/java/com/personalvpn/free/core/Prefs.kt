@@ -1,0 +1,34 @@
+package com.personalvpn.free.core
+
+import android.content.Context
+
+/** Small SharedPreferences wrapper for everything that must survive restarts. */
+object Prefs {
+    private const val NAME = "personal_vpn"
+
+    private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    // ---- own server
+    fun ownLink(ctx: Context): String = sp(ctx).getString("own_link", "").orEmpty()
+    fun setOwnLink(ctx: Context, link: String) = sp(ctx).edit().putString("own_link", link.trim()).apply()
+
+    // ---- update bundle published by the GitHub Action
+    fun updateUrl(ctx: Context): String = sp(ctx).getString("update_url", "").orEmpty()
+    fun setUpdateUrl(ctx: Context, url: String) = sp(ctx).edit().putString("update_url", url.trim()).apply()
+
+    // ---- mode
+    fun mode(ctx: Context): String = sp(ctx).getString("mode", ConfigBuilder.MODE_FAST) ?: ConfigBuilder.MODE_FAST
+    fun setMode(ctx: Context, mode: String) = sp(ctx).edit().putString("mode", mode).apply()
+
+    // ---- stable mode: which candidate is pinned
+    fun pinnedIndex(ctx: Context): Int = sp(ctx).getInt("pinned_index", 0)
+    fun setPinnedIndex(ctx: Context, i: Int) = sp(ctx).edit().putInt("pinned_index", i).apply()
+
+    // ---- emergency: harder fragmentation
+    fun aggressive(ctx: Context): Boolean = sp(ctx).getBoolean("aggressive", false)
+    fun setAggressive(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("aggressive", v).apply()
+
+    // ---- bookkeeping
+    fun lastRefresh(ctx: Context): Long = sp(ctx).getLong("last_refresh", 0L)
+    fun setLastRefresh(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_refresh", v).apply()
+}

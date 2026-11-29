@@ -1,0 +1,461 @@
+package com.personalvpn.free.core
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.IpPrefix
+import android.net.VpnService
+import android.os.Build
+import android.util.Log
+import io.nekohasekai.libbox.CommandClient
+import io.nekohasekai.libbox.CommandClientHandler
+import io.nekohasekai.libbox.CommandClientOptions
+import io.nekohasekai.libbox.CommandServer
+import io.nekohasekai.libbox.CommandServerHandler
+import io.nekohasekai.libbox.ConnectionEvents
+import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.LogIterator
+import io.nekohasekai.libbox.OutboundGroupItemIterator
+import io.nekohasekai.libbox.OutboundGroupIterator
+import io.nekohasekai.libbox.OverrideOptions
+import io.nekohasekai.libbox.RoutePrefix
+import io.nekohasekai.libbox.SetupOptions
+import io.nekohasekai.libbox.StatusMessage
+import io.nekohasekai.libbox.StringIterator
+import io.nekohasekai.libbox.SystemProxyStatus
+import io.nekohasekai.libbox.TunOptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.net.InetAddress
+
+class PvVpnService : VpnService(), CommandServerHandler {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var platform: BoxPlatform
+    private var server: CommandServer? = null
+    private var client: CommandClient? = null
+    private var loopJob: Job? = null
+    private var starting = false
+
+    @Volatile private var startingSecond = false
+    @Volatile private var stopping = false
+    @Volatile private var mode: String = ConfigBuilder.MODE_FAST
+    @Volatile private var mainSelected: String = ""
+    @Volatile private var autoSelected: String = ""
+    @Volatile private var ownDelay: Int = 0
+    @Volatile private var currentDelay: Long = 0L
+
+    // fast: skip the servers that just failed
+    private val excluded = mutableSetOf<Int>()
+    // emergency: rotate the order on every retry
+    private var emergencyShift = 0
+    private var pinnedIndex = 0
+
+    override fun onCreate() {
+        super.onCreate()
+        platform = BoxPlatform(this).apply {
+            protector = { fd -> protect(fd) }
+            tunOpener = { options -> makeTun(options) }
+        }
+        runCatching {
+            Libbox.setup(
+                SetupOptions().apply {
+                    basePath = filesDir.absolutePath
+                    workingPath = filesDir.absolutePath
+                    tempPath = cacheDir.absolutePath
+                    fixAndroidStack = true
+                    debug = false
+                    logMaxLines = 300
+                    appVersion = "2.0"
+                }
+            )
+            Core.log("هستهٔ sing-box ${Libbox.version()} آماده است")
+        }.onFailure { Core.log("setup هسته شکست خورد: ${it.message}") }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopping = true
+            scope.launch { teardown(); stopSelf() }
+            return START_NOT_STICKY
+        }
+        startForeground(NOTIF_ID, buildNotification("در حال اتصال…"))
+        if (!starting && server == null) {
+            starting = true
+            stopping = false
+            Core.update { it.copy(busy = true, message = "در حال اتصال…") }
+            scope.launch { startCore() }
+        }
+        return START_NOT_STICKY
+    }
+
+    // ---------------------------------------------------------------- core start
+    private suspend fun startCore() {
+        try {
+            mode = Prefs.mode(this)
+            pinnedIndex = Prefs.pinnedIndex(this)
+            val aggressive = Prefs.aggressive(this)
+            val own = Prefs.ownLink(this).ifBlank { null }
+            val all = Sources.loadLinks(filesDir)
+
+            val picked = when (mode) {
+                ConfigBuilder.MODE_STABLE -> listOfNotNull(all.getOrNull(pinnedIndex))
+                ConfigBuilder.MODE_EMERGENCY -> rotate(all, emergencyShift)
+                else -> all.withIndex().filterNot { it.index in excluded }.map { it.value }
+            }.take(40)
+
+            if (own == null && picked.isEmpty()) {
+                Core.update { it.copy(busy = false, message = "هیچ کانفیگی نیست — «به‌روزرسانی» را بزن") }
+                stopSelf()
+                return
+            }
+
+            Core.update { it.copy(mode = mode) }
+            Core.log("حالت $mode — ${picked.size} گزینه${if (own != null) " + سرور شخصی" else ""}")
+            val config = ConfigBuilder.build(mode, own, picked, pinnedIndex, aggressive)
+
+            val s = Libbox.newCommandServer(this, platform)
+            s.start()
+            server = s
+            s.startOrReloadService(config, OverrideOptions())
+            attachStatus()
+            Core.update {
+                it.copy(
+                    running = true, busy = false, message = when (mode) {
+                        ConfigBuilder.MODE_STABLE -> "متصل — قفل روی یک سرور"
+                        ConfigBuilder.MODE_EMERGENCY -> "متصل — حالت اضطراری"
+                        else -> "متصل"
+                    }
+                )
+            }
+            starting = false
+            updateNotification("متصل")
+            startWatchdog()
+        } catch (e: Exception) {
+            Log.e(TAG, "start failed", e)
+            Core.log("شکست در اتصال: ${e.message}")
+            Core.update { it.copy(running = false, busy = false, message = "شکست: ${e.message}") }
+            teardown()
+        }
+    }
+
+    /** reloads the core with the current settings (used by failover) */
+    private fun reloadCore() {
+        if (startingSecond) return
+        startingSecond = true
+        scope.launch {
+            try {
+                runCatching { client?.disconnect() }
+                client = null
+                loopJob?.cancel()
+                loopJob = null
+                runCatching { server?.closeService() }
+                runCatching { server?.close() }
+                server = null
+                delay(300)
+                startCore()
+            } finally {
+                startingSecond = false
+            }
+        }
+    }
+
+    private fun rotate(list: List<String>, shift: Int): List<String> {
+        if (list.isEmpty()) return list
+        val n = shift % list.size
+        val (head, tail) = list.partition { list.indexOf(it) >= n }
+        return tail + head
+    }
+
+    // ---------------------------------------------------------------- status
+    private fun attachStatus() {
+        val handler = object : CommandClientHandler {
+            override fun writeStatus(message: StatusMessage) {
+                Core.update {
+                    it.copy(
+                        upSpeed = message.uplink, downSpeed = message.downlink,
+                        totalUp = message.uplinkTotal, totalDown = message.downlinkTotal
+                    )
+                }
+            }
+
+            override fun writeGroups(groups: OutboundGroupIterator?) {
+                val it = groups ?: return
+                while (it.hasNext()) {
+                    val g = it.next() ?: continue
+                    when (g.tag) {
+                        ConfigBuilder.TAG_MAIN -> mainSelected = g.selected
+                        ConfigBuilder.TAG_AUTO -> {
+                            autoSelected = g.selected
+                            val items = g.items ?: continue
+                            var best = 0
+                            var own = 0
+                            var current = 0
+                            while (items.hasNext()) {
+                                val item = items.next() ?: continue
+                                val d = item.urlTestDelay
+                                if (item.tag == ConfigBuilder.TAG_OWN) own = d
+                                if (item.tag == g.selected) current = d
+                                if (d > 0 && (best == 0 || d < best)) best = d
+                            }
+                            ownDelay = own
+                            currentDelay = (if (current > 0) current else best).toLong()
+                            Core.update { it.copy(delayMs = currentDelay, outbound = g.selected) }
+                        }
+                    }
+                }
+            }
+
+            override fun clearLogs() {}
+            override fun connected() {}
+            override fun disconnected(error: String?) {
+                Core.log("ارتباط هسته قطع شد: ${error.orEmpty()}")
+            }
+            override fun initializeClashMode(modeList: StringIterator?, current: String?) {}
+            override fun setDefaultLogLevel(level: Int) {}
+            override fun updateClashMode(newMode: String?) {}
+            override fun writeConnectionEvents(events: ConnectionEvents?) {}
+            override fun writeLogs(logs: LogIterator?) {
+                while (logs != null && logs.hasNext()) {
+                    val l = logs.next() ?: continue
+                    if (l.level >= 4) Core.log(l.message)
+                }
+            }
+            override fun writeOutbounds(items: OutboundGroupItemIterator?) {}
+        }
+
+        val options = CommandClientOptions().apply {
+            addCommand(Libbox.CommandStatus)
+            addCommand(Libbox.CommandGroup)
+            statusInterval = 1_000_000_000L
+        }
+        val c = Libbox.newCommandClient(handler, options)
+        repeat(10) {
+            if (runCatching { c.connect() }.isSuccess) {
+                client = c
+                return
+            }
+            Thread.sleep(200)
+        }
+        Core.log("اتصال به سوکت وضعیت ناموفق بود")
+    }
+
+    // ---------------------------------------------------------------- watchdog
+    private fun startWatchdog() {
+        loopJob?.cancel()
+        loopJob = scope.launch {
+            var fails = 0
+            var okStreak = 0
+            var tick = 0
+            val currentMode = mode
+            while (isActive && !stopping) {
+                delay(if (currentMode == ConfigBuilder.MODE_FAST) 4_000 else 6_000)
+                tick++
+                val alive = Net.probe()
+
+                if (alive) {
+                    fails = 0
+                    okStreak++
+                    if (okStreak == 5 && currentMode == ConfigBuilder.MODE_FAST) excluded.clear()
+                    if (tick % 5 == 0) Net.exitIp()?.let { ip -> Core.update { it.copy(exitIp = ip) } }
+                    if (mainSelected == ConfigBuilder.TAG_AUTO && ownDelay > 0 &&
+                        Prefs.ownLink(this@PvVpnService).isNotBlank()
+                    ) {
+                        runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, ConfigBuilder.TAG_OWN) }
+                    }
+                    continue
+                }
+
+                fails++
+                okStreak = 0
+                if (fails < if (currentMode == ConfigBuilder.MODE_STABLE) 3 else 2) continue
+                fails = 0
+
+                when (currentMode) {
+                    ConfigBuilder.MODE_FAST -> {
+                        // drop the server that just died and rebuild instantly
+                        val tag = autoSelected
+                        if (tag.startsWith("s")) {
+                            tag.removePrefix("s").toIntOrNull()?.let { excluded.add(it) }
+                        }
+                        if (excluded.size >= 30) excluded.clear()
+                        Core.log("سوییچ سریع به سرور بعدی…")
+                        reloadCore()
+                    }
+                    ConfigBuilder.MODE_STABLE -> {
+                        Core.log("سرور ثابت جواب نداد؛ دوباره به همان وصل می‌شوم (آی‌پی ثابت می‌ماند)")
+                        reloadCore()
+                    }
+                    else -> {
+                        emergencyShift += 3
+                        Core.log("چرخش مسیر اضطراری…")
+                        reloadCore()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun teardown() {
+        stopping = true
+        loopJob?.cancel()
+        loopJob = null
+        runCatching { client?.disconnect() }
+        client = null
+        runCatching { server?.closeService() }
+        runCatching { server?.close() }
+        server = null
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        Core.update { it.copy(running = false, busy = false, message = "قطع شد", upSpeed = 0, downSpeed = 0) }
+    }
+
+    fun stopEverything() {
+        scope.launch { teardown(); stopSelf() }
+    }
+
+    override fun onRevoke() {
+        Core.log("مجوز VPN گرفته شد")
+        stopEverything()
+    }
+
+    override fun onDestroy() {
+        teardown()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- TUN
+    private fun makeTun(options: TunOptions): Int {
+        if (prepare(this) != null) throw IllegalStateException("مجوز VPN نداریم")
+        val builder = Builder()
+            .setSession("JungleMan")
+            .setMtu(options.mtu)
+            .setMetered(false)
+
+        val v4 = options.inet4Address
+        while (v4.hasNext()) v4.next()?.let { builder.addAddress(it.address(), it.prefix()) }
+        val v6 = options.inet6Address
+        while (v6.hasNext()) v6.next()?.let { builder.addAddress(it.address(), it.prefix()) }
+
+        if (options.autoRoute) {
+            if (options.dnsMode.value != Libbox.DNSModeDisabled) {
+                val dns = options.dnsServerAddress
+                while (dns.hasNext()) dns.next()?.let { builder.addDnsServer(it) }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val r4 = options.inet4RouteAddress
+                if (r4.hasNext()) {
+                    while (r4.hasNext()) r4.next()?.let { builder.addRoute(it.toIpPrefix()) }
+                } else if (options.inet4Address.hasNext()) {
+                    builder.addRoute("0.0.0.0", 0)
+                }
+                val r6 = options.inet6RouteAddress
+                if (r6.hasNext()) {
+                    while (r6.hasNext()) r6.next()?.let { builder.addRoute(it.toIpPrefix()) }
+                } else if (options.inet6Address.hasNext()) {
+                    builder.addRoute("::", 0)
+                }
+                val x4 = options.inet4RouteExcludeAddress
+                while (x4.hasNext()) x4.next()?.let { builder.excludeRoute(it.toIpPrefix()) }
+                val x6 = options.inet6RouteExcludeAddress
+                while (x6.hasNext()) x6.next()?.let { builder.excludeRoute(it.toIpPrefix()) }
+            } else {
+                val r4 = options.inet4RouteRange
+                while (r4.hasNext()) r4.next()?.let { builder.addRoute(it.address(), it.prefix()) }
+                val r6 = options.inet6RouteRange
+                while (r6.hasNext()) r6.next()?.let { builder.addRoute(it.address(), it.prefix()) }
+            }
+
+            val include = options.includePackage
+            if (include.hasNext()) {
+                while (include.hasNext()) {
+                    runCatching { builder.addAllowedApplication(include.next()) }
+                        .onFailure { if (it !is PackageManager.NameNotFoundException) throw it }
+                }
+            } else {
+                val exclude = options.excludePackage
+                while (exclude.hasNext()) {
+                    runCatching { builder.addDisallowedApplication(exclude.next()) }
+                        .onFailure { if (it !is PackageManager.NameNotFoundException) throw it }
+                }
+            }
+        }
+
+        val pfd = builder.establish() ?: throw IllegalStateException("ساخت رابط VPN ناموفق بود")
+        return pfd.fd
+    }
+
+    // only reached on Android 13+, where Builder.addRoute takes an IpPrefix
+    private fun RoutePrefix.toIpPrefix() = IpPrefix(InetAddress.getByName(address()), prefix())
+
+    // ---------------------------------------------------------------- notification
+    private fun buildNotification(text: String): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "وضعیت VPN", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, Class.forName("com.personalvpn.free.MainActivity"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+            Notification.Builder(this, CHANNEL_ID) else @Suppress("DEPRECATION") Notification.Builder(this)
+        return builder
+            .setContentTitle("JungleMan")
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun updateNotification(text: String) {
+        runCatching {
+            (getSystemService(NotificationManager::class.java)).notify(NOTIF_ID, buildNotification(text))
+        }
+    }
+
+    // ---------------------------------------------------------------- CommandServerHandler
+    override fun serviceStop() {
+        Core.log("هسته درخواست توقف داد")
+        stopEverything()
+    }
+
+    override fun serviceReload() {}
+    override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
+    override fun setSystemProxyEnabled(enabled: Boolean) {}
+    override fun triggerNativeCrash() {}
+    override fun writeDebugMessage(message: String?) { if (message != null) Log.d(TAG, message) }
+    override fun connectSSHAgent(): Int = -1
+
+    companion object {
+        const val ACTION_STOP = "com.personalvpn.free.STOP"
+        private const val TAG = "PvVpnService"
+        private const val CHANNEL_ID = "vpn_status"
+        private const val NOTIF_ID = 1001
+        private const val STOP_FOREGROUND_REMOVE = 1
+
+        fun start(ctx: android.content.Context) {
+            val i = Intent(ctx, PvVpnService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i)
+            else ctx.startService(i)
+        }
+
+        fun stop(ctx: android.content.Context) {
+            ctx.startService(Intent(ctx, PvVpnService::class.java).setAction(ACTION_STOP))
+        }
+    }
+}

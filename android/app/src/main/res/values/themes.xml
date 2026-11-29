@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PersonalVPN" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#F07848</item>
+        <item name="colorOnPrimary">#1B0D06</item>
+        <item name="android:statusBarColor">#0E1116</item>
+        <item name="android:navigationBarColor">#0E1116</item>
+        <item name="android:windowBackground">#0E1116</item>
+    </style>
+</resources>
