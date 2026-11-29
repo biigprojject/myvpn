@@ -1,249 +1,364 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/drawer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true"
-    android:background="#0E1116">
+    android:background="@drawable/clay_bg">
 
-    <LinearLayout
+    <!-- ======================================================= main screen -->
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="18dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textColor="#E8EDF4"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/countText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="#8A97A8"
-            android:textSize="12sp" />
-
-        <!-- ============ mode selector ============ -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="۱) حالت را انتخاب کن"
-            android:textColor="#8A97A8"
-            android:textSize="13sp" />
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/modeFast"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="⚡ سریع" />
-
-            <Button
-                android:id="@+id/modeStable"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="🔒 امن" />
-
-            <Button
-                android:id="@+id/modeEmergency"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="🛡 اضطراری" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/modeHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="#6B7789"
-            android:textSize="11sp" />
-
-        <!-- stable: which server is locked -->
-        <LinearLayout
-            android:id="@+id/stableRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:orientation="vertical"
-            android:visibility="gone">
+            android:paddingStart="26dp"
+            android:paddingTop="28dp"
+            android:paddingEnd="26dp"
+            android:paddingBottom="46dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="سرور قفل‌شده (آی‌پی ثابت می‌ماند):"
-                android:textColor="#8A97A8"
-                android:textSize="12sp" />
-
-            <Spinner
-                android:id="@+id/pinSpinner"
+            <!-- brand line -->
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="4dp" />
-        </LinearLayout>
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-        <!-- ============ status card ============ -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="#161B22"
-            android:orientation="vertical"
-            android:padding="16dp">
+                <ImageButton
+                    android:id="@+id/menuBtn"
+                    android:layout_width="46dp"
+                    android:layout_height="46dp"
+                    android:background="@drawable/icon_btn"
+                    android:contentDescription="menu"
+                    android:elevation="6dp"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_menu" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.3"
+                    android:text="@string/app_name"
+                    android:textColor="@color/ink_soft"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/countText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:letterSpacing="0.02"
+                    android:textColor="@color/muted"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <!-- the clay puck -->
+            <LinearLayout
+                android:layout_width="214dp"
+                android:layout_height="214dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="40dp"
+                android:background="@drawable/clay_orb"
+                android:elevation="18dp"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@mipmap/ic_launcher_round" />
+
+                <TextView
+                    android:id="@+id/statusText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:letterSpacing="0.16"
+                    android:text="STANDBY"
+                    android:textColor="@color/ink"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- connect -->
+            <TextView
+                android:id="@+id/connectBtn"
+                android:layout_width="match_parent"
+                android:layout_height="74dp"
+                android:layout_marginTop="40dp"
+                android:background="@drawable/clay_btn_on"
+                android:clickable="true"
+                android:elevation="14dp"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:letterSpacing="0.14"
+                android:text="CONNECT"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <!-- modes -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/modeFast"
+                    style="@style/JClayChip"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:elevation="6dp"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:text="FAST" />
+
+                <TextView
+                    android:id="@+id/modeStable"
+                    style="@style/JClayChip"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:elevation="6dp"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:text="STABLE" />
+
+                <TextView
+                    android:id="@+id/modeEmergency"
+                    style="@style/JClayChip"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:elevation="6dp"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:text="EMERGENCY" />
+            </LinearLayout>
+
+            <!-- actions -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/refreshBtn"
+                    style="@style/JClayChip"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1"
+                    android:elevation="6dp"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:text="UPDATE" />
+
+                <TextView
+                    android:id="@+id/refreshSourcesBtn"
+                    style="@style/JClayChip"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:elevation="6dp"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:text="FULL TEST" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/statusText"
-                android:layout_width="wrap_content"
+                android:id="@+id/modeHint"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="آماده"
-                android:textColor="#4ADE80"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="20dp"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:textColor="@color/muted"
+                android:textSize="11.5sp" />
 
             <TextView
                 android:id="@+id/detailText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="14dp"
                 android:fontFamily="monospace"
-                android:textColor="#B6C2D2"
-                android:textSize="13sp" />
+                android:gravity="center"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/ink_soft"
+                android:textSize="10.5sp" />
         </LinearLayout>
+    </ScrollView>
 
-        <Button
-            android:id="@+id/connectBtn"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="14dp"
-            android:text="اتصال"
-            android:textSize="16sp" />
+    <!-- ======================================================= drawer menu -->
+    <ScrollView
+        android:id="@+id/panel"
+        android:layout_width="322dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="@drawable/drawer_panel"
+        android:elevation="22dp"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:paddingStart="24dp"
+            android:paddingTop="30dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="40dp">
 
-            <Button
-                android:id="@+id/refreshBtn"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:text="به‌روزرسانی" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/refreshSourcesBtn"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="تست کامل" />
+                <TextView
+                    style="@style/JTextSection"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="SETTINGS" />
+
+                <ImageButton
+                    android:id="@+id/closeBtn"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/icon_btn"
+                    android:contentDescription="close"
+                    android:elevation="4dp"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_close" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/JTextLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:text="Personal server — optional" />
+
+            <EditText
+                android:id="@+id/ownLinkField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/clay_input"
+                android:gravity="top|start"
+                android:hint="vless://…"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textNoSuggestions"
+                android:minLines="2"
+                android:padding="13dp"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/hint"
+                android:textSize="11.5sp" />
+
+            <TextView
+                style="@style/JTextLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Auto-update URL (best.txt)" />
+
+            <EditText
+                android:id="@+id/updateUrlField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/clay_input"
+                android:hint="https://raw.githubusercontent.com/…/best.txt"
+                android:importantForAutofill="no"
+                android:inputType="textUri"
+                android:padding="13dp"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/hint"
+                android:textSize="11.5sp" />
+
+            <!-- stable mode: which server is locked -->
+            <LinearLayout
+                android:id="@+id/stableRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/JTextLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Locked server — IP stays fixed" />
+
+                <Spinner
+                    android:id="@+id/pinSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/clay_input" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/aggressiveBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:buttonTint="@color/orange"
+                android:paddingStart="0dp"
+                android:text="Aggressive fragment (TCP segment)"
+                android:textColor="@color/ink_soft"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:id="@+id/saveBtn"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/clay_chip"
+                android:clickable="true"
+                android:elevation="5dp"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:letterSpacing="0.12"
+                android:text="SAVE"
+                android:textColor="@color/ink"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <!-- log lives here too, off the main screen -->
+            <TextView
+                style="@style/JTextSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="30dp"
+                android:text="LOG" />
+
+            <TextView
+                android:id="@+id/logText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/clay_log"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="3dp"
+                android:minHeight="72dp"
+                android:padding="13dp"
+                android:textColor="@color/muted"
+                android:textSize="10sp" />
         </LinearLayout>
+    </ScrollView>
 
-        <!-- ============ settings ============ -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:text="تنظیمات"
-            android:textColor="#E8EDF4"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="سرور شخصی (اختیاری) — اگر داشته باشی، همیشه اول آن انتخاب می‌شود:"
-            android:textColor="#8A97A8"
-            android:textSize="11sp" />
-
-        <EditText
-            android:id="@+id/ownLinkField"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="#161B22"
-            android:gravity="top|start"
-            android:hint="vless://..."
-            android:inputType="textMultiLine|textNoSuggestions"
-            android:minLines="2"
-            android:padding="10dp"
-            android:textColor="#E8EDF4"
-            android:textColorHint="#4A5568"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="آدرس به‌روزرسانی خودکار (best.txt از گیت‌هاب خودت):"
-            android:textColor="#8A97A8"
-            android:textSize="11sp" />
-
-        <EditText
-            android:id="@+id/updateUrlField"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="#161B22"
-            android:hint="https://raw.githubusercontent.com/USER/REPO/data/best.txt"
-            android:inputType="textUri"
-            android:padding="10dp"
-            android:textColor="#E8EDF4"
-            android:textColorHint="#4A5568"
-            android:textSize="12sp" />
-
-        <CheckBox
-            android:id="@+id/aggressiveBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="اضطراری: فرگمنت تهاجمی (TCP segment)"
-            android:textColor="#B6C2D2"
-            android:textSize="12sp" />
-
-        <Button
-            android:id="@+id/saveBtn"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="8dp"
-            android:text="ذخیره تنظیمات" />
-
-        <!-- ============ log ============ -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="گزارش"
-            android:textColor="#8A97A8"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/logText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="#0B0E13"
-            android:fontFamily="monospace"
-            android:padding="10dp"
-            android:textColor="#7C8AA0"
-            android:textSize="10sp" />
-
-    </LinearLayout>
-</ScrollView>
+</androidx.drawerlayout.widget.DrawerLayout>

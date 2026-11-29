@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class CoreState(
     val running: Boolean = false,
     val busy: Boolean = false,
-    val message: String = "آماده",
+    val message: String = "Ready",
     val mode: String = ConfigBuilder.MODE_FAST,
     val outbound: String = "",
     val protocol: String = "",

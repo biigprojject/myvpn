@@ -78,8 +78,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
                     appVersion = "2.0"
                 }
             )
-            Core.log("هستهٔ sing-box ${Libbox.version()} آماده است")
-        }.onFailure { Core.log("setup هسته شکست خورد: ${it.message}") }
+            Core.log("sing-box core ${Libbox.version()} ready")
+        }.onFailure { Core.log("core setup failed: ${it.message}") }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -88,11 +88,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             scope.launch { teardown(); stopSelf() }
             return START_NOT_STICKY
         }
-        startForeground(NOTIF_ID, buildNotification("در حال اتصال…"))
+        startForeground(NOTIF_ID, buildNotification("Connecting…"))
         if (!starting && server == null) {
             starting = true
             stopping = false
-            Core.update { it.copy(busy = true, message = "در حال اتصال…") }
+            Core.update { it.copy(busy = true, message = "Connecting…") }
             scope.launch { startCore() }
         }
         return START_NOT_STICKY
@@ -114,13 +114,13 @@ class PvVpnService : VpnService(), CommandServerHandler {
             }.take(40)
 
             if (own == null && picked.isEmpty()) {
-                Core.update { it.copy(busy = false, message = "هیچ کانفیگی نیست — «به‌روزرسانی» را بزن") }
+                Core.update { it.copy(busy = false, message = "No configs — tap UPDATE") }
                 stopSelf()
                 return
             }
 
             Core.update { it.copy(mode = mode) }
-            Core.log("حالت $mode — ${picked.size} گزینه${if (own != null) " + سرور شخصی" else ""}")
+            Core.log("mode $mode — ${picked.size} options${if (own != null) " + own server" else ""}")
             val config = ConfigBuilder.build(mode, own, picked, pinnedIndex, aggressive)
 
             val s = Libbox.newCommandServer(this, platform)
@@ -131,19 +131,19 @@ class PvVpnService : VpnService(), CommandServerHandler {
             Core.update {
                 it.copy(
                     running = true, busy = false, message = when (mode) {
-                        ConfigBuilder.MODE_STABLE -> "متصل — قفل روی یک سرور"
-                        ConfigBuilder.MODE_EMERGENCY -> "متصل — حالت اضطراری"
-                        else -> "متصل"
+                        ConfigBuilder.MODE_STABLE -> "Online — locked to one server"
+                        ConfigBuilder.MODE_EMERGENCY -> "Online — emergency mode"
+                        else -> "Online"
                     }
                 )
             }
             starting = false
-            updateNotification("متصل")
+            updateNotification("Online")
             startWatchdog()
         } catch (e: Exception) {
             Log.e(TAG, "start failed", e)
-            Core.log("شکست در اتصال: ${e.message}")
-            Core.update { it.copy(running = false, busy = false, message = "شکست: ${e.message}") }
+            Core.log("Connect failed: ${e.message}")
+            Core.update { it.copy(running = false, busy = false, message = "Failed: ${e.message}") }
             teardown()
         }
     }
@@ -218,7 +218,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
             override fun clearLogs() {}
             override fun connected() {}
             override fun disconnected(error: String?) {
-                Core.log("ارتباط هسته قطع شد: ${error.orEmpty()}")
+                Core.log("core link lost: ${error.orEmpty()}")
             }
             override fun initializeClashMode(modeList: StringIterator?, current: String?) {}
             override fun setDefaultLogLevel(level: Int) {}
@@ -246,7 +246,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
             }
             Thread.sleep(200)
         }
-        Core.log("اتصال به سوکت وضعیت ناموفق بود")
+        Core.log("status socket connect failed")
     }
 
     // ---------------------------------------------------------------- watchdog
@@ -288,16 +288,16 @@ class PvVpnService : VpnService(), CommandServerHandler {
                             tag.removePrefix("s").toIntOrNull()?.let { excluded.add(it) }
                         }
                         if (excluded.size >= 30) excluded.clear()
-                        Core.log("سوییچ سریع به سرور بعدی…")
+                        Core.log("fast switch to next server…")
                         reloadCore()
                     }
                     ConfigBuilder.MODE_STABLE -> {
-                        Core.log("سرور ثابت جواب نداد؛ دوباره به همان وصل می‌شوم (آی‌پی ثابت می‌ماند)")
+                        Core.log("pinned server did not answer; re-dialing the same one (IP stays)")
                         reloadCore()
                     }
                     else -> {
                         emergencyShift += 3
-                        Core.log("چرخش مسیر اضطراری…")
+                        Core.log("rotating emergency path…")
                         reloadCore()
                     }
                 }
@@ -315,7 +315,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
         runCatching { server?.close() }
         server = null
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-        Core.update { it.copy(running = false, busy = false, message = "قطع شد", upSpeed = 0, downSpeed = 0) }
+        Core.update { it.copy(running = false, busy = false, message = "Disconnected", upSpeed = 0, downSpeed = 0) }
     }
 
     fun stopEverything() {
@@ -323,7 +323,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
     }
 
     override fun onRevoke() {
-        Core.log("مجوز VPN گرفته شد")
+        Core.log("VPN permission granted")
         stopEverything()
     }
 
@@ -335,7 +335,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     // ---------------------------------------------------------------- TUN
     private fun makeTun(options: TunOptions): Int {
-        if (prepare(this) != null) throw IllegalStateException("مجوز VPN نداریم")
+        if (prepare(this) != null) throw IllegalStateException("no VPN permission")
         val builder = Builder()
             .setSession("JungleMan")
             .setMtu(options.mtu)
@@ -390,7 +390,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
             }
         }
 
-        val pfd = builder.establish() ?: throw IllegalStateException("ساخت رابط VPN ناموفق بود")
+        val pfd = builder.establish() ?: throw IllegalStateException("could not build the VPN interface")
         return pfd.fd
     }
 
@@ -402,7 +402,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "وضعیت VPN", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, "VPN status", NotificationManager.IMPORTANCE_LOW)
             )
         }
         val open = PendingIntent.getActivity(
@@ -430,7 +430,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     // ---------------------------------------------------------------- CommandServerHandler
     override fun serviceStop() {
-        Core.log("هسته درخواست توقف داد")
+        Core.log("core asked to stop")
         stopEverything()
     }
 

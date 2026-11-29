@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="JTextSection">
+        <item name="android:textSize">10.5sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.18</item>
+        <item name="android:textColor">@color/muted</item>
+    </style>
+
+    <style name="JTextLabel">
+        <item name="android:textSize">11.5sp</item>
+        <item name="android:textColor">@color/ink_soft</item>
+    </style>
+
+    <style name="JClayChip">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/clay_chip</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+</resources>

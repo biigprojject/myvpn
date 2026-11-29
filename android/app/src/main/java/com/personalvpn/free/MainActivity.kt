@@ -11,10 +11,12 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.appcompat.app.AppCompatActivity
 import com.personalvpn.free.core.ConfigBuilder
 import com.personalvpn.free.core.Core
@@ -51,6 +53,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modeEmergency: Button
     private lateinit var stableRow: View
     private lateinit var pinSpinner: Spinner
+    private lateinit var drawer: DrawerLayout
+    private lateinit var menuBtn: ImageButton
+    private lateinit var closeBtn: ImageButton
 
     private var refreshing = false
     private var candidates: List<String> = emptyList()
@@ -58,7 +63,7 @@ class MainActivity : AppCompatActivity() {
     private var collectJob: Job? = null
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) PvVpnService.start(this) else toast("بدون مجوز VPN نمی‌شود وصل شد")
+        if (r.resultCode == RESULT_OK) PvVpnService.start(this) else toast("VPN permission denied")
     }
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -83,6 +88,11 @@ class MainActivity : AppCompatActivity() {
         modeEmergency = findViewById(R.id.modeEmergency)
         stableRow = findViewById(R.id.stableRow)
         pinSpinner = findViewById(R.id.pinSpinner)
+        drawer = findViewById(R.id.drawer)
+        menuBtn = findViewById(R.id.menuBtn)
+        closeBtn = findViewById(R.id.closeBtn)
+        menuBtn.setOnClickListener { drawer.openDrawer(android.view.Gravity.START) }
+        closeBtn.setOnClickListener { drawer.closeDrawers() }
 
         ownLinkField.setText(Prefs.ownLink(this))
         updateUrlField.setText(Prefs.updateUrl(this))
@@ -104,8 +114,9 @@ class MainActivity : AppCompatActivity() {
             Prefs.setUpdateUrl(this, updateUrlField.text.toString())
             Prefs.setAggressive(this, aggressiveBox.isChecked)
             Prefs.setPinnedIndex(this, pinSpinner.selectedItemPosition.coerceAtLeast(0))
-            toast("ذخیره شد")
-            if (Core.state.value.running) toast("برای اعمال، قطع و وصل کن")
+            toast("Saved")
+            if (Core.state.value.running) toast("Reconnect to apply")
+            drawer.closeDrawers()
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -120,7 +131,7 @@ class MainActivity : AppCompatActivity() {
         Prefs.setMode(this, mode)
         renderMode(mode)
         if (Core.state.value.running) {
-            toast("حالت عوض شد — اتصال دوباره برقرار می‌شود")
+            toast("Mode changed — reconnecting")
             PvVpnService.stop(this)
             uiScope.launch {
                 kotlinx.coroutines.delay(600)
@@ -138,21 +149,21 @@ class MainActivity : AppCompatActivity() {
         stableRow.visibility = if (stable) View.VISIBLE else View.GONE
         modeHint.text = when (mode) {
             ConfigBuilder.MODE_STABLE ->
-                "روی یک سرور قفل می‌شوی؛ اگر قطع شود به همان برمی‌گردد و آی‌پی‌ات عوض نمی‌شود."
+                "Locked to one server. If it drops it re-dials the same one, so your IP never changes."
             ConfigBuilder.MODE_EMERGENCY ->
-                "فرگمنت TLS + مسیرهای دوپله‌ای برای فیلترینگ شدید. کندتر است ولی باز می‌شود."
+                "TLS fragmentation + two-hop paths for heavy filtering. Slower, but it gets through."
             else ->
-                "سریع‌ترین سرور سالم به‌صورت خودکار انتخاب می‌شود و با هر قطعی بی‌صدا عوض می‌شود."
+                "Picks the fastest healthy server and switches silently when one dies."
         }
         if (Core.state.value.running && Core.state.value.mode != mode) {
-            connectBtn.text = "قطع اتصال"
+            connectBtn.text = "DISCONNECT"
         }
     }
 
     // ---------------------------------------------------------------- connect
     private fun connect() {
         if (candidates.isEmpty() && Prefs.ownLink(this).isBlank()) {
-            toast("اول کانفیگ‌ها را به‌روزرسانی کن")
+            toast("Refresh the configs first")
             return
         }
         Prefs.setPinnedIndex(this, pinSpinner.selectedItemPosition.coerceAtLeast(0))
@@ -169,7 +180,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (labels.isEmpty()) {
             pinSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item,
-                listOf("— هیچ کانفیگی نیست —"))
+                listOf("— no configs —"))
         } else {
             pinSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
                 .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
@@ -181,7 +192,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshFromBundle() {
         val url = updateUrlField.text.toString().trim()
         if (url.isEmpty()) {
-            toast("آدرس به‌روزرسانی خالی است؛ «تست کامل» را بزن")
+            toast("Update URL is empty — tap FULL TEST")
             return
         }
         runRefresh { Sources.fetchBest(url) { Core.log(it) } }
@@ -202,14 +213,14 @@ class MainActivity : AppCompatActivity() {
                 if (links.isNotEmpty()) {
                     Sources.save(filesDir, links)
                     Prefs.setLastRefresh(this@MainActivity, System.currentTimeMillis())
-                    Core.log("${links.size} کانفیگ ذخیره شد")
-                    toast("${links.size} کانفیگ آماده است")
+                    Core.log("${links.size} configs saved")
+                    toast("${links.size} configs ready")
                     loadCandidates()
                 } else {
-                    toast("چیزی دریافت نشد")
+                    toast("Nothing received")
                 }
             } catch (e: Exception) {
-                Core.log("خطا: ${e.message}")
+                Core.log("Error: ${e.message}")
             } finally {
                 refreshing = false
                 refreshBtn.isEnabled = true
@@ -221,9 +232,9 @@ class MainActivity : AppCompatActivity() {
     private fun showCount() {
         val n = Sources.load(filesDir).size
         val last = Prefs.lastRefresh(this)
-        countText.text = if (n == 0) "هنوز کانفیگی ذخیره نشده"
-        else "$n کانفیگ ذخیره‌شده" + if (last > 0)
-            " • آخرین به‌روزرسانی " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+        countText.text = if (n == 0) "No configs saved yet"
+        else "$n configs saved" + if (last > 0)
+            " • updated " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
                 .format(java.util.Date(last))
         else ""
     }
@@ -247,28 +258,40 @@ class MainActivity : AppCompatActivity() {
 
     private fun render(s: CoreState) {
         statusText.text = when {
-            s.busy -> "در حال اتصال…"
-            s.running -> "متصل ✓"
+            s.busy -> "Connecting…"
+            s.running -> "Online ✓"
             else -> s.message
         }
-        connectBtn.text = if (s.running) "قطع اتصال" else "اتصال"
+        connectBtn.text = if (s.running) "DISCONNECT" else "CONNECT"
+
+        // clay colours follow the state: amber = working, green = online, ink = idle
+        statusText.setTextColor(
+            when {
+                s.busy -> 0xFFC7801E.toInt()
+                s.running -> 0xFF2FA968.toInt()
+                else -> 0xFF5A4C42.toInt()
+            }
+        )
+        connectBtn.setBackgroundResource(
+            if (s.running) R.drawable.clay_btn_off else R.drawable.clay_btn_on
+        )
 
         val sb = StringBuilder()
         if (s.running) {
-            sb.append("حالت: ").append(
+            sb.append("Mode: ").append(
                 when (s.mode) {
-                    ConfigBuilder.MODE_STABLE -> "امن / آی‌پی ثابت"
-                    ConfigBuilder.MODE_EMERGENCY -> "اضطراری"
-                    else -> "سریع"
+                    ConfigBuilder.MODE_STABLE -> "Stable / fixed IP"
+                    ConfigBuilder.MODE_EMERGENCY -> "Emergency"
+                    else -> "Fast"
                 }
             ).append("\n")
-            if (s.outbound.isNotEmpty()) sb.append("مسیر: ").append(s.outbound)
+            if (s.outbound.isNotEmpty()) sb.append("Route: ").append(s.outbound)
             if (s.delayMs > 0) sb.append("  (").append(s.delayMs).append("ms)")
             sb.append("\n")
-            if (s.exitIp.isNotEmpty()) sb.append("آی‌پی خروجی: ").append(s.exitIp).append("\n")
-            sb.append("سرعت: ↓").append(human(s.downSpeed)).append("/s  ↑").append(human(s.upSpeed)).append("/s\n")
-            sb.append("مجموع: ↓").append(human(s.totalDown)).append("  ↑").append(human(s.totalUp))
-            sb.append("\nپروکسی محلی: 127.0.0.1:").append(ConfigBuilder.MIXED_PORT)
+            if (s.exitIp.isNotEmpty()) sb.append("Exit IP: ").append(s.exitIp).append("\n")
+            sb.append("Speed: ↓").append(human(s.downSpeed)).append("/s  ↑").append(human(s.upSpeed)).append("/s\n")
+            sb.append("Total: ↓").append(human(s.totalDown)).append("  ↑").append(human(s.totalUp))
+            sb.append("\nLocal proxy: 127.0.0.1:").append(ConfigBuilder.MIXED_PORT)
         } else {
             sb.append(s.message)
         }

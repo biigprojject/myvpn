@@ -63,7 +63,7 @@ object Sources {
             try {
                 val raw = httpText(url)
                 if (raw.isEmpty()) {
-                    log("منبع خالی بود: ${url.substringAfterLast('/')}")
+                    log("empty source: ${url.substringAfterLast('/')}")
                     continue
                 }
                 val text = maybeBase64(raw)
@@ -73,10 +73,10 @@ object Sources {
                     .toList()
                 val found = links.size
                 if (links.size > PER_SOURCE_CAP) links = links.shuffled().take(PER_SOURCE_CAP)
-                log("${url.substringAfterLast('/')}: $found کانفیگ")
+                log("${url.substringAfterLast('/')}: $found configs")
                 merged += links
             } catch (e: Exception) {
-                log("خطا: ${url.substringAfterLast('/')} (${e.javaClass.simpleName})")
+                log("Error: ${url.substringAfterLast('/')} (${e.javaClass.simpleName})")
             }
         }
         val seen = HashSet<String>()
@@ -105,10 +105,10 @@ object Sources {
                 .map { it.trim() }
                 .filter { it.contains("://") && LinkParser.toOutbound(it, "t") != null }
                 .toList()
-            log("${links.size} کانفیگ آماده از سرور دریافت شد")
+            log("${links.size} configs fetched")
             links
         } catch (e: Exception) {
-            log("دریافت لیست آماده ناموفق: ${e.javaClass.simpleName}")
+            log("fetch failed: ${e.javaClass.simpleName}")
             emptyList()
         }
     }

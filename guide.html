@@ -155,6 +155,22 @@
   details>summary{cursor:pointer; padding:12px 15px; font-weight:bold; font-size:14px; color:var(--muted)}
   details[open]>summary{color:var(--text); border-bottom:1px solid var(--line); margin-bottom:10px}
   details .inner{padding:2px 15px 12px}
+
+  /* ---------- continue-from-here steps ---------- */
+  .bigstep{display:flex; gap:14px; padding:16px 0; border-top:1px solid #222D3B}
+  .bigstep:first-of-type{border-top:none}
+  .bn{flex:0 0 40px; height:40px; border-radius:13px; display:grid; place-items:center;
+      background:linear-gradient(135deg,#2A5A3A,#1F3A2B); color:#B9F0C9; font-weight:bold;
+      font-size:19px; border:1px solid #3A6A46; margin-top:2px}
+  .bb{flex:1; min-width:0}
+  .bb .bt{font-size:17px; font-weight:bold; color:#F1F6FC; margin:0 0 6px}
+  .bb p{margin:6px 0; font-size:14.5px}
+  .bigbtn{display:inline-block; margin:6px 0 10px; padding:11px 20px; border-radius:12px;
+          background:linear-gradient(135deg,#2E7D4F,#1F6B42); color:#fff; text-decoration:none;
+          font-weight:bold; font-size:14.5px; border:1px solid #3E9A63; transition:.15s}
+  .bigbtn:hover{background:linear-gradient(135deg,#36945C,#24804E); transform:translateY(-1px)}
+  ol.tiny{margin:6px 0; padding-inline-start:22px}
+  ol.tiny li{font-size:14.5px; margin:5px 0}
 </style>
 </head>
 <body>
@@ -185,11 +201,127 @@
     </div>
   </div>
 
+  <!-- ================= NOW: continue from here ================= -->
+  <div class="sec" id="now" style="border-color:#2A4A34; background:linear-gradient(180deg,#131C16,#141A22)">
+    <div class="sec-head">
+      <div class="sec-num">🚀</div>
+      <h2>از همین لحظه — ۴ کار مانده</h2>
+    </div>
+    <div class="sec-time">۲۵ دقیقه · من خودم وضعیت مخزنت را چک کردم (درست است)</div>
+
+    <div class="box ok">
+      <span class="t">✅ تا اینجا انجام شده — لازم نیست تکرار کنی</span>
+      مخزن <code>biologyism/myvpn</code> ساخته شد &nbsp;·&nbsp; به ربات اجازهٔ نوشتن دادی &nbsp;·&nbsp;
+      ربات لیست اجرا شد و <b>۲۸ کانفیگ سالم</b> از ۳۲۰ کاندید پیدا کرد (بهترین: ۱۸ مگابیت) &nbsp;·&nbsp;
+      آدرس لیست زنده است &nbsp;·&nbsp; یک APK ساختی و روی گوشی نصب کردی.
+    </div>
+
+    <div class="box info">
+      <span class="t">چرا دوباره APK لازم داری</span>
+      اپ را از پایه عوض کردیم: ظاهر <b>خمیری سه‌بعدی</b>، <b>منوی ☰</b> برای تنظیمات، و متن‌های
+      <b>انگلیسی</b>. این‌ها داخل فایل‌های پروژه‌ات هستند ولی هنوز در گیت‌هاب آپلود نشده‌اند —
+      تا آپلود نکنی، APK همان نسخهٔ قدیمی می‌ماند.
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۱</div>
+      <div class="bb">
+        <p class="bt">پروژهٔ جدید را آپلود کن (۳ دقیقه)</p>
+        <p>پوشهٔ <code>personal-vpn</code> را در ویندوز باز کن ← <span class="kbd">Ctrl</span> +
+          <span class="kbd">A</span> ← همه را بکش و در این صفحه رها کن:</p>
+        <a class="bigbtn" href="https://github.com/biologyism/myvpn/upload/main" target="_blank">باز کردن صفحهٔ آپلود</a>
+        <p>صبر کن تا همهٔ فایل‌ها بالا بروند ← پایین صفحه <b>Commit changes</b>.</p>
+        <p class="small">لازم نیست چیزی را پاک کنی؛ فایل‌های هم‌نام خودشان به‌روز می‌شوند.</p>
+        <label class="check"><input type="checkbox" class="ck"> فایل‌های جدید را آپلود کردم</label>
+      </div>
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۲</div>
+      <div class="bb">
+        <p class="bt">APK تازه را بردار (۳ دقیقه انتظار)</p>
+        <p>آپلود که تمام شد، ربات خودش شروع می‌کند (چون فایل‌های <code>android</code> عوض شده‌اند).
+          این دکمه را بزن:</p>
+        <a class="bigbtn" href="https://github.com/biologyism/myvpn/actions/workflows/build-apk.yml" target="_blank">صفحهٔ ساخت APK</a>
+        <p>بالاترین ردیف را ببین: اگر <b>زرد</b> است صبر کن؛ اگر <b>سبز</b> شد رویش بزن ←
+          پایین صفحه <b>Artifacts</b> ← <b>JungleMan-apk</b> ← دانلود ← راست‌کلیک ←
+          <b>Extract All</b> ← فایل <code>app-release.apk</code>.</p>
+        <div class="box warn" style="margin:10px 0">
+          <span class="t">اگر ردیف سبزی نبود</span>
+          یعنی آپلود نصفه مانده یا رباتی اجرا نشده. در همان صفحه، دکمهٔ
+          <b>Run workflow</b> (سمت راست) ← دوباره <b>Run workflow</b> را بزن.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> app-release.apk جدید را دارم</label>
+      </div>
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۳</div>
+      <div class="bb">
+        <p class="bt">اپ قدیمی را پاک کن، نو را نصب کن (فقط این یک بار)</p>
+        <p>روی گوشی: آیکون <b>JungleMan</b> را نگه دار ← <b>Uninstall</b>. بعد
+          <code>app-release.apk</code> را به گوشی بفرست (تلگرام ← Saved Messages) ← بازش کن ← <b>Install</b>.</p>
+        <div class="box info" style="margin:10px 0">
+          <span class="t">چرا پاک کردن لازم است</span>
+          APK قبلی با یک کلید امضا ساخته شد و این یکی با کلید دیگری؛ اندروید اجازه نمی‌دهد روی هم نصب شوند.
+          <b>فقط همین یک بار.</b> از این به بعد همهٔ APKها یک کلید دارند و روی هم آپدیت می‌شوند.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> نسخهٔ جدید نصب شد</label>
+      </div>
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۴</div>
+      <div class="bb">
+        <p class="bt">داخل اپ: ۵ لمس تا ONLINE</p>
+        <p>اپ را باز کن. پیش‌فرض: دایره <b>STANDBY</b>، دکمهٔ <b>CONNECT</b>، سه دکمهٔ حالت.</p>
+        <ol class="tiny">
+          <li>بالا-چپ، دکمهٔ <b>☰</b> را بزن ← منو از کنار می‌آید.</li>
+          <li>در کادر <b>Auto-update URL</b> این آدرس را بچسبان (دکمهٔ کپی پایین):</li>
+        </ol>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>https://raw.githubusercontent.com/biologyism/myvpn/data/best.txt</pre>
+        </div>
+        <ol class="tiny" start="3">
+          <li>دکمهٔ <b>SAVE</b> ← منو خودش بسته می‌شود.</li>
+          <li>دکمهٔ <b>UPDATE</b> ← چند ثانیه صبر ← بالای صفحه می‌نویسد <b>28 configs saved</b>.</li>
+          <li>حالت <b>FAST</b> ← دکمهٔ <b>CONNECT</b> ← اگر اندروید پرسید، <b>OK</b>.</li>
+        </ol>
+        <div class="box ok" style="margin:10px 0">
+          <span class="t">این را دیدی؟ کارت تمام است</span>
+          داخل دایره نوشته <b>ONLINE</b> (سبز) و دکمه شده <b>DISCONNECT</b> (قرمز).
+          حالا در مرورگر گوشی <b>youtube.com</b> را باز کن.
+        </div>
+        <div class="box info" style="margin:10px 0">
+          <span class="t">ترجمهٔ دکمه‌ها</span>
+          <b>CONNECT</b> = اتصال · <b>DISCONNECT</b> = قطع · <b>UPDATE</b> = به‌روزرسانی لیست ·
+          <b>FULL TEST</b> = تست کامل · <b>FAST / STABLE / EMERGENCY</b> = سریع / امن / اضطراری ·
+          <b>SAVE</b> = ذخیره
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> روی گوشی ONLINE شدم ✅</label>
+      </div>
+    </div>
+
+    <div class="box ok" style="margin-top:20px">
+      <span class="t">🎉 کار گوشی تمام است.</span>
+      بعداً هر وقت خواستی:
+      <br>• <b>اپ ویندوز</b> ← بخش <a href="#windows">۲</a> (نصب پایتون + دوبار کلیک)
+      <br>• <b>دادن به ۲۵ نفر</b> ← بخش <a href="#share">۶</a>
+      <br>• <b>اگر جایی گیر کردی</b> ← بخش <a href="#fix">۷</a>
+      <br>• <b>لیست کانفیگ‌ها</b>: ربات هر ۱۵ دقیقه خودش تازه‌اش می‌کند — کاری لازم نیست.
+    </div>
+  </div>
+
+  <details>
+    <summary>بخش‌های دیگر: ساختنِ از صفر (اگر روزی خواستی دوباره از اول بسازی یا به کسی یاد بدهی)</summary>
+    <div class="inner">
+
   <!-- ============ USERNAME + FAST TRACK ============ -->
   <div class="ghbox" id="fast">
     <label>۱) اسم کاربری گیت‌هابت را اینجا بنویس — فقط همین یک کار</label>
     <div class="row">
-      <input id="ghUser" placeholder="ali-vpn" autocomplete="off" spellcheck="false">
+      <input id="ghUser" data-default="biologyism" placeholder="biologyism" value="biologyism" autocomplete="off" spellcheck="false">
     </div>
     <div class="hint">همین که تایپ کنی، همهٔ لینک‌های پایین خودشان پر می‌شوند؛ دیگر لازم نیست هیچ آدرسی را دستی بسازی.
       (اگر خالی بگذاری، به‌جای اسمت نوشته شده <code>USERNAME</code>.)</div>
@@ -200,7 +332,7 @@
       <div class="sec-num">⚡</div>
       <h2>راه سریع — ۵ کلیک تا فیلترشکن</h2>
     </div>
-    <div class="sec-time">۱۵ دقیقه کار + ۱۰ دقیقه انتظار · هیچ برنامه‌ای روی لپ‌تاپ نصب نمی‌شود</div>
+    <div class="sec-time">۱۵ دقیقه کار + ۵ دقیقه انتظار · هیچ برنامه‌ای روی لپ‌تاپ نصب نمی‌شود</div>
 
     <div class="box ok">
       <span class="t">قبل از هر چیز: سه چیز را بدان</span>
@@ -249,10 +381,189 @@
       <span class="n">۵</span>
       <span>
         <span class="ttl">فایل نصب اندروید را بساز</span>
-        <span class="sub"><b>Run workflow</b> ← ۸ تا ۱۲ دقیقه صبر ← بعد APK را از بخش <b>Artifacts</b> بردار. گیت‌هاب خودش می‌سازد؛ روی لپ‌تاپ تو هیچ‌چیز نصب نمی‌شود.</span>
+        <span class="sub"><b>Run workflow</b> ← ۲ تا ۵ دقیقه صبر ← بعد APK را از بخش <b>Artifacts</b> بردار. گیت‌هاب خودش می‌سازد؛ روی لپ‌تاپ تو هیچ‌چیز نصب نمی‌شود.</span>
         <span class="url" data-tpl="https://github.com/{u}/myvpn/actions/workflows/build-apk.yml"></span>
       </span>
     </a>
+
+    <div class="box bad">
+      <span class="t">مهم‌ترین تلهٔ کل راهنما — پوشهٔ .github</span>
+      مرورگر موقع کشیدن‌ورها کردن آپلود، فایل‌ها و پوشه‌هایی که اسمشان با نقطه شروع می‌شود
+      (<code>.github</code> و <code>.gitignore</code>) را <b>بی‌صدا رد می‌کند</b>.
+      نشانه‌اش: بعد از آپلود، در لیست فایل‌های مخزن نه <code>.github</code> را می‌بینی نه
+      <code>.gitignore</code> را — و تب Actions خالی می‌ماند و هیچ رباتی کار نمی‌کند.
+      <br><b>راه‌حل ۳۰ ثانیه‌ای:</b> در ویندوز پوشهٔ پروژه را باز کن ← تب <b>View</b> ←
+      <b>Show</b> ← <b>Hidden items</b> را تیک بزن ← حالا پوشهٔ <code>.github</code> پیدا می‌شود ←
+      همین یک پوشه را بکش و در صفحهٔ <code>…/upload/main</code> رها کن ← <b>Commit changes</b>.
+      بقیهٔ فایل‌ها از قبل سر جایشان هستند.
+    </div>
+
+    <details>
+      <summary>اگر پوشهٔ .github آپلود نشد — محتوای آماده برای کپی (دکمهٔ کپی کار می‌کند)</summary>
+      <div class="inner">
+        <p class="small">در گیت‌هاب: <b>Add file</b> ← <b>Create new file</b> ← اسم دقیق را بنویس ←
+          محتوا را بچسبان ← <b>Commit changes</b>. برای هر دو فایل جدا انجام بده.</p>
+      <h3 style="margin-top:18px">فایل اول — ساخت APK اندروید</h3>
+      <p class="small">اسم فایل در گیت‌هاب: <code>.github/workflows/build-apk.yml</code></p>
+      <div class="code">
+        <button class="copy">کپی</button>
+        <pre>name: build-apk
+
+# Builds the Android APK on GitHub's servers — nothing is installed on your
+# computer. Download the finished APK from the "Artifacts" section of the run.
+#
+# Why this exists: a full Android Studio install needs ~8 GB of free disk.
+# This needs zero. Press "Run workflow" and wait ~10 minutes.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+env:
+  LIBBOX_VERSION: "1.14.4-fix.1"
+  LIBBOX_URL: "https://github.com/benisonchan/sing-box-jitpack/releases/download/1.14.4-fix.1/libbox.aar"
+  LIBBOX_SHA256: "75942ac94de2ae2e888034a4ec67ccbdfd11fee5eba4437f5158d7408de10509"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download and verify libbox.aar
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/libs
+          curl -L --fail --retry 3 --retry-delay 5 \
+            "$LIBBOX_URL" -o android/app/libs/libbox.aar
+          echo "$LIBBOX_SHA256  android/app/libs/libbox.aar" | sha256sum -c -
+          ls -lh android/app/libs/libbox.aar
+
+      - name: Make sure SDK 34 is installed
+        run: |
+          SDKMANAGER="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses &gt; /dev/null 2&gt;&amp;1 || true
+            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" &gt; /dev/null 2&gt;&amp;1 || true
+          else
+            echo "sdkmanager not found — assuming the runner image already has SDK 34"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Show result
+        run: |
+          ls -lh android/app/build/outputs/apk/release/
+          echo "### APK" &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          ls -lh android/app/build/outputs/apk/release/ &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JungleMan-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 90
+</pre>
+      </div>
+      <h3 style="margin-top:18px">فایل دوم — ربات جمع‌آوری کانفیگ</h3>
+      <p class="small">اسم فایل در گیت‌هاب: <code>.github/workflows/collect.yml</code></p>
+      <div class="code">
+        <button class="copy">کپی</button>
+        <pre>name: collect-configs
+
+# Public repo -&gt; GitHub Actions minutes are free and unlimited, so this can run
+# as often as you like. It refreshes a deep-tested, ranked list of free configs.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "how many links to publish"
+        default: "200"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect and deep-test
+        run: |
+          python tools/collect.py \
+            --limit "${{ github.event.inputs.limit || 200 }}" \
+            --workers 16 \
+            --deep 30 \
+            --out data
+        env:
+          PYTHONUNBUFFERED: "1"
+
+      - name: Show summary
+        run: |
+          echo "### Fresh configs" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo '```json' &gt;&gt; $GITHUB_STEP_SUMMARY
+          cat data/stats.json &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo '```' &gt;&gt; $GITHUB_STEP_SUMMARY
+          head -c 300 data/best.txt &gt;&gt; $GITHUB_STEP_SUMMARY || true
+
+      # Publish to an orphan `data` branch so the main branch stays clean and
+      # the history of this branch stays one commit deep (no repo bloat).
+      - name: Publish to data branch
+        run: |
+          rm -rf /tmp/publish
+          mkdir -p /tmp/publish
+          cp data/best.txt data/best.json data/stats.json /tmp/publish/
+          cd /tmp/publish
+          git init -q
+          git checkout -qb data
+          git add -A
+          git -c user.name="vpn-collector" -c user.email="bot@users.noreply.github.com" \
+              commit -qm "configs $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -f \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" \
+            data
+</pre>
+      </div>
+      </div>
+    </details>
 
     <div class="box info">
       <span class="t">بعد از این ۵ کلیک</span>
@@ -282,8 +593,13 @@
     </details>
   </div>
 
+
+    </div>
+  </details>
+
   <div class="toc">
-    <a href="#fast">⚡ راه سریع</a>
+    <a href="#now">🚀 از همین‌جا شروع کن</a>
+    <a href="#fast">⚡ از صفر: ۵ کلیک</a>
     <a href="#need">۰) چه چیزهایی لازم داری</a>
     <a href="#github">۱) ربات گیت‌هاب</a>
     <a href="#windows">۲) اپ ویندوز</a>
@@ -624,7 +940,7 @@
       <div class="sec-num">۳</div>
       <h2>اپ اندروید — بدون نصب هیچ برنامه‌ای</h2>
     </div>
-    <div class="sec-time">۱۰ دقیقه کار + ۱۰ دقیقه انتظار</div>
+    <div class="sec-time">۱۰ دقیقه کار + ۵ دقیقه انتظار</div>
 
     <div class="box ok">
       <span class="t">این بخش را ۱۰۰٪ از داخل مرورگر انجام می‌دهی</span>
@@ -656,7 +972,7 @@
     <div class="step">
       <div class="step-num">۲</div>
       <div class="step-body">
-        <p><b>فایل نصبت را بردار.</b> بعد از <b>۸ تا ۱۲ دقیقه</b> ردیف <b>سبز</b> می‌شود.
+        <p><b>فایل نصبت را بردار.</b> بعد از <b>۲ تا ۵ دقیقه</b> ردیف <b>سبز</b> می‌شود.
           رویش کلیک کن ← پایین صفحه بخش <b>Artifacts</b> ← روی
           <b>JungleMan-apk</b> کلیک کن ← یک فایل <b>zip</b> دانلود می‌شود
           <span class="small">(حدود ۱۵ تا ۲۵ مگابایت)</span> ← از zip درش بیاور.</p>
@@ -818,18 +1134,19 @@
     <div class="step">
       <div class="step-num">۶</div>
       <div class="step-body">
-        <p><b>در اپ تنظیم کن و وصل شو:</b></p>
+        <p><b>در اپ تنظیم کن و وصل شو:</b> (نوشته‌های اپ انگلیسی است)</p>
         <ol>
-          <li>در کادر <b>آدرس به‌روزرسانی خودکار</b> همان آدرس <code>best.txt</code> را بچسبان.</li>
-          <li><b>ذخیره تنظیمات</b>.</li>
-          <li>دکمهٔ <b>به‌روزرسانی</b> ← چند ثانیه صبر کن ← بالای صفحه تعداد کانفیگ‌ها را می‌بینی.</li>
-          <li>حالت <b>⚡ سریع</b> انتخاب باشد ← <b>اتصال</b>.</li>
+          <li>دکمهٔ <b>☰</b> بالا-چپ را بزن تا منوی تنظیمات باز شود.</li>
+          <li>در کادر <b>Auto-update URL</b> همان آدرس <code>best.txt</code> را بچسبان.</li>
+          <li><b>SAVE</b> (منو خودش بسته می‌شود).</li>
+          <li>دکمهٔ <b>UPDATE</b> ← چند ثانیه صبر کن ← بالای صفحه تعداد کانفیگ‌ها را می‌بینی.</li>
+          <li>حالت <b>FAST</b> انتخاب باشد ← <b>CONNECT</b>.</li>
           <li>اگر اندروید پرسید «فیلترشکن می‌خواهد وصل شود» ← <b>OK</b>.</li>
         </ol>
         <div class="box ok">
           <span class="t">چه می‌بینی</span>
-          «متصل ✓» + آی‌پی خروجی + سرعت دانلود/آپلود + خط
-          <code>پروکسی محلی: 127.0.0.1:2080</code>
+          داخل دایره <b>ONLINE</b> + آی‌پی خروجی + سرعت دانلود/آپلود + خط
+          <code>Local proxy: 127.0.0.1:2080</code>
         </div>
         <label class="check"><input type="checkbox" class="ck"> روی گوشی وصل شد ✅</label>
       </div>
@@ -1369,7 +1686,10 @@ python tools/make_icons.py logo.png</pre>
   }
 
   if (input) {
-    try { input.value = localStorage.getItem(KEY) || ''; } catch (e) {}
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved === null) saved = input.getAttribute('data-default') || '';
+    input.value = saved;
     fill(input.value);
     input.addEventListener('input', function () {
       fill(input.value);

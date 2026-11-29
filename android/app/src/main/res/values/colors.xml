@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="clay_bg">#EDE5D9</color>
+    <color name="clay_bg2">#E4D9C8</color>
+    <color name="clay">#FAF5EE</color>
+    <color name="clay2">#EFE6D8</color>
+    <color name="ink">#2B2320</color>
+    <color name="ink_soft">#5A4C42</color>
+    <color name="muted">#8A7B6C</color>
+    <color name="hint">#A89A88</color>
+    <color name="orange">#F07848</color>
+    <color name="orange_lite">#FFA379</color>
+    <color name="orange_deep">#CE5A26</color>
+    <color name="green">#2FA968</color>
+    <color name="red">#DB5546</color>
+    <color name="line">#DFD2C0</color>
+</resources>
