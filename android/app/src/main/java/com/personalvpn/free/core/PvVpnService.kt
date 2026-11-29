@@ -66,6 +66,10 @@ class PvVpnService : VpnService(), CommandServerHandler {
     /** when the last server scan started; keeps the watchdog from spinning */
     @Volatile private var lastScanAt = 0L
 
+    /** the server we are deliberately staying on, and since when */
+    @Volatile private var pinnedTag = ""
+    @Volatile private var pinnedAt = 0L
+
     /** one list download at a time */
     @Volatile private var refreshing = false
     // emergency: rotate the order on every retry
@@ -327,7 +331,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
         else emptyList()
         val alive = currentTags.filter { (delays[it] ?: 0) > 0 }.sortedBy { delays[it] ?: Int.MAX_VALUE }
         val rest = currentTags.filter { (delays[it] ?: 0) <= 0 }
-        return (known + alive + rest).distinct()
+        val preferred = listOf(pinnedTag, Prefs.lastTag(this))
+            .filter { it.isNotBlank() && it in currentTags }
+        return (preferred + known + alive + rest).distinct()
     }
 
     /** Remembers the servers that proved themselves, so the next connect is instant. */
@@ -347,7 +353,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
     private fun verifyTunnel() {
         scope.launch {
             delay(1_500)
-            if (Net.tlsProbe() && Net.tunnelDnsProbe()) { online(null); return@launch }
+            if (Net.tlsProbe() && Net.tunnelDnsProbe()) {
+                // autoSelected is the server that really carried this probe
+                online(autoSelected.ifBlank { null })
+                return@launch
+            }
 
             // urltest measures all 27 servers in parallel; waiting for its
             // numbers turns a 40s blind scan into a 2s pick
@@ -381,7 +391,23 @@ class PvVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun online(tag: String?) {
-        if (tag != null) rememberGood(tag)
+        if (tag != null) {
+            rememberGood(tag)
+            // The whole point of "sticky": once a server has carried real traffic
+            // we select THAT server, not the urltest group, so sing-box stops
+            // re-ranking every minute and the IP stays put.
+            if (Prefs.sticky(this)) {
+                val ok = runCatching {
+                    client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag)
+                }.isSuccess
+                if (ok) {
+                    pinnedTag = tag
+                    pinnedAt = System.currentTimeMillis()
+                    Prefs.setLastTag(this, tag)
+                    Core.log("staying on $tag — it moves only if it dies")
+                }
+            }
+        }
         val label = when (mode) {
             ConfigBuilder.MODE_STABLE -> "Online — locked to one server"
             ConfigBuilder.MODE_EMERGENCY -> "Online — emergency mode"
@@ -450,7 +476,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
                     fails = 0
                     okStreak++
                     if (tick % 8 == 0) upgradeIfFaster()
-                    if (okStreak == 5 && currentMode == ConfigBuilder.MODE_FAST) excluded.clear()
+                    if (okStreak == 5 && currentMode == ConfigBuilder.MODE_FAST &&
+                        !Prefs.sticky(this@PvVpnService)
+                    ) excluded.clear()
                     if (okStreak >= 15 && ConfigBuilder.fragBoost > 0) {
                         ConfigBuilder.fragBoost = 0          // this network is fine again
                         Core.log("fragmentation back to normal")
@@ -472,7 +500,16 @@ class PvVpnService : VpnService(), CommandServerHandler {
                     ConfigBuilder.fragBoost++
                     Core.log("handshakes dying - fragment boost ${ConfigBuilder.fragBoost}")
                 }
-                if (fails < if (currentMode == ConfigBuilder.MODE_STABLE) 3 else 2) continue
+                val needed = if (currentMode == ConfigBuilder.MODE_STABLE) 3
+                    else if (Prefs.sticky(this@PvVpnService)) 3 else 2
+                if (fails < needed) continue
+                // never abandon a server we just attached to: mobile networks
+                // drop single packets all the time, that is not a dead server
+                val dwell = System.currentTimeMillis() - pinnedAt
+                if (Prefs.sticky(this@PvVpnService) && pinnedAt > 0 && dwell < 45_000) {
+                    Core.log("no answer ${dwell / 1000}s — holding on to $pinnedTag")
+                    continue
+                }
                 fails = 0
                 if (System.currentTimeMillis() - lastScanAt < 6_000) continue
 
@@ -485,13 +522,19 @@ class PvVpnService : VpnService(), CommandServerHandler {
                             delays.remove(tag)
                         }
                         if (excluded.size >= 30) excluded.clear()
-                        Core.log("server died — switching…")
-                        if (pickServer() == null) {
-                            if (!Net.proxyReady()) reloadCore()
-                            else {
+                        if (pinnedTag.isNotBlank()) {
+                            Core.log("$pinnedTag is gone — moving to the next best server")
+                            pinnedTag = ""
+                            pinnedAt = 0
+                        } else {
+                            Core.log("server died — switching…")
+                        }
+                        when (val next = pickServer()) {
+                            null -> if (!Net.proxyReady()) reloadCore() else {
                                 fail("No live server right now — searching again…")
                                 autoRefreshAndRetry()
                             }
+                            else -> online(next)      // pin the new server for good
                         }
                     }
                     ConfigBuilder.MODE_STABLE -> {
@@ -515,6 +558,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
      */
     private fun upgradeIfFaster() {
         if (scanning || stopping) return
+        if (Prefs.sticky(this)) return      // user asked to stay put until it dies
         val current = autoSelected.ifEmpty { mainSelected }
         val currentDelay = delays[current] ?: 0
         val best = delays.entries

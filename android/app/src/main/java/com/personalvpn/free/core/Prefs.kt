@@ -28,6 +28,14 @@ object Prefs {
     fun aggressive(ctx: Context): Boolean = sp(ctx).getBoolean("aggressive", false)
     fun setAggressive(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("aggressive", v).apply()
 
+    // ---- stick to the server that works instead of hopping every minute
+    fun sticky(ctx: Context): Boolean = sp(ctx).getBoolean("sticky", true)
+    fun setSticky(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("sticky", v).apply()
+
+    /** the server that was carrying traffic last time, tried first on reconnect */
+    fun lastTag(ctx: Context): String = sp(ctx).getString("last_tag", "").orEmpty()
+    fun setLastTag(ctx: Context, t: String) = sp(ctx).edit().putString("last_tag", t).apply()
+
     // ---- which DNS ladder step last worked (0 = DoH through the tunnel)
     fun dnsStage(ctx: Context): Int = sp(ctx).getInt("dns_stage", 0)
     fun setDnsStage(ctx: Context, v: Int) = sp(ctx).edit().putInt("dns_stage", v).apply()

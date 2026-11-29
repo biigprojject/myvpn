@@ -389,7 +389,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="26dp"
                 android:letterSpacing="0.06"
-                android:text="JungleMan 2.2 — clay"
+                android:text="JungleMan 2.3 — clay"
                 android:textColor="@color/hint"
                 android:textSize="10sp" />
 
