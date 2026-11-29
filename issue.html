@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JungleMan — ساخت لینک برای مشتری</title>
+<style>
+  :root{
+    --bg:#EDE5D9; --card:#F7F2E9; --line:#DFD2C0; --ink:#2B2320; --soft:#5A4C42;
+    --muted:#8A7B6C; --orange:#F07848; --orange2:#FFA379; --green:#2FA968; --red:#DB5546;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;line-height:1.9}
+  .wrap{max-width:860px;margin:0 auto;padding:22px 16px 80px}
+  h1{font-size:23px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 16px;
+        box-shadow:0 6px 0 #E2D6C4, 0 12px 24px rgba(43,35,32,.06)}
+  label{display:block;font-size:12.5px;color:var(--soft);font-weight:bold;margin:12px 0 6px}
+  input,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#FFFDF8;
+        color:var(--ink);font:inherit;font-size:14.5px;outline:none}
+  input:focus,select:focus{border-color:var(--orange2);box-shadow:0 0 0 3px rgba(240,120,72,.14)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > *{flex:1;min-width:150px}
+  button{font:inherit;font-weight:bold;border-radius:14px;border:none;cursor:pointer;padding:13px 18px}
+  .primary{background:linear-gradient(180deg,var(--orange2),var(--orange));color:#2B2320;
+           box-shadow:0 5px 0 #CE5A26, 0 10px 20px rgba(240,120,72,.28);flex:0 0 auto}
+  .primary:active{transform:translateY(3px);box-shadow:0 2px 0 #CE5A26}
+  .ghost{background:#FFFDF8;border:1px solid var(--line);color:var(--soft);box-shadow:0 4px 0 #E2D6C4}
+  .ghost:active{transform:translateY(2px);box-shadow:0 2px 0 #E2D6C4}
+  .tiny{font-size:12px;padding:8px 12px;border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+  th{color:var(--muted);font-size:11.5px;font-weight:normal}
+  code,.mono{font-family:"Courier New",monospace;direction:ltr;display:inline-block;word-break:break-all}
+  .linkbox{background:#FFFDF8;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12px}
+  .ok{background:#EAF6EF;border:1px solid #BFE3CC;color:#1F6B42;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
+  .warn{background:#FDF1EC;border:1px solid #F3C8B7;color:#8A4126;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
+  .info{background:#EEF3FB;border:1px solid #C9D8EF;color:#2A4A72;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
+  .chip{display:inline-block;font-size:11.5px;padding:3px 10px;border-radius:99px;background:#EFE7DA;color:var(--soft)}
+  .chip.green{background:#DDF1E5;color:#1F6B42}
+  .chip.red{background:#FBE0DA;color:#9C3527}
+  h2{font-size:16px;margin:22px 0 6px}
+  .num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#EFE7DA;
+       color:var(--soft);font-size:12px;margin-left:6px}
+  .steps li{margin:8px 0;font-size:13.5px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>ساخت لینک اشتراک برای مشتری</h1>
+  <p class="sub">این صفحه آفلاین کار می‌کند؛ هیچ چیزی به اینترنت نمی‌فرستد. فقط لینک می‌سازد و تاریخ انقضا را داخل خودِ لینک می‌گذارد.</p>
+
+  <div class="card">
+    <label>آدرس پایهٔ لیست (همان که ربات می‌سازد)</label>
+    <input id="base" value="https://raw.githubusercontent.com/biologyism/myvpn/data/best.txt" spellcheck="false">
+
+    <div class="row">
+      <div>
+        <label>اسم یا شمارهٔ مشتری</label>
+        <input id="name" placeholder="مثلا ali یا 0912xxxxxxx" spellcheck="false">
+      </div>
+      <div>
+        <label>مدت اشتراک</label>
+        <select id="days">
+          <option value="30">۳۰ روز</option>
+          <option value="90" selected>۹۰ روز</option>
+          <option value="180">۱۸۰ روز</option>
+          <option value="365">۳۶۵ روز</option>
+          <option value="7">۷ روز (تست)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="gen">ساختن لینک</button>
+      <button class="ghost" id="csv">خروجی CSV</button>
+      <button class="ghost" id="wipe">پاک کردن لیست</button>
+    </div>
+
+    <div id="out"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">مشتری‌های ساخته‌شده <span class="chip" id="count">۰</span></h2>
+    <p class="sub" style="margin:0">این لیست فقط در همین مرورگر ذخیره می‌شود. اگر مرورگر را پاک کنی از بین می‌رود، پس هر چند وقت یک‌بار CSV بگیر.</p>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">روش کار با مشتری — ۴ قدم</h2>
+    <ol class="steps">
+      <li><span class="num">۱</span> لینک را با دکمهٔ «کپی» بردار.</li>
+      <li><span class="num">۲</span> پیام آمادهٔ زیر را همراه لینک برایش بفرست (تلگرام/واتساپ).</li>
+      <li><span class="num">۳</span> مشتری: APK را نصب می‌کند ← اپ را باز می‌کند ← <b>☰</b> ← لینک را در
+          کادر <b>Auto-update URL</b> می‌چسباند ← <b>SAVE</b> ← <b>UPDATE</b> ← <b>FAST</b> ← <b>CONNECT</b>.</li>
+      <li><span class="num">۴</span> در LOG اپ می‌بیند: <code class="mono">plan ali-3f9c · expires 2027-02-27 · 90 days left</code>
+          — همان‌جا معلوم است اشتراکش تا کِی است.</li>
+    </ol>
+    <div class="info">
+      <b>پیام آماده برای مشتری</b>
+      <div class="linkbox" id="msg">اول یک لینک بساز تا پیام هم آماده شود.</div>
+      <button class="ghost tiny" id="copymsg" style="margin-top:8px">کپی پیام</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">چه چیزی این روش می‌دهد و چه چیزی نمی‌دهد</h2>
+    <div class="ok">
+      <b>می‌دهد:</b> هر مشتری لینک خودش را دارد · تاریخ انقضا داخل لینک است و اپ خودش بعد از آن تاریخ
+      <b>وصل نمی‌شود</b> و پیام «Subscription ended» می‌دهد · بدون هیچ سرور و هزینهٔ ماهانه · می‌توانی
+      ۱۰۰ لینک را در چند دقیقه بسازی و در CSV نگه داری.
+    </div>
+    <div class="warn">
+      <b>نمی‌دهد:</b> اگر مشتری لینکش را به دیگری بدهد، آن یکی هم می‌تواند استفاده کند (تا تاریخ انقضا).
+      و کسی که اپ را باز کند می‌تواند تنظیمات گوشی را عوض کند. یعنی این روش «کنترل نرم» است نه «قفل سخت».
+      برای قفل سخت به یک سرور کوچک نیاز است (که خودت گفتی نمی‌خواهی)؛ ولی برای فروش اشتراک،
+      تاریخ انقضا ۹۵٪ مشکل را حل می‌کند.
+    </div>
+    <div class="info">
+      <b>برای «تمدید»:</b> یک لینک تازه با همان اسم و تاریخ جدید بساز و بفرست؛ مشتری همان را در کادر
+      می‌چسباند و SAVE می‌کند. برای «قطع کردن»: تاریخ گذشته بفرست یا اصلا لینک نده — اپ خودش بعد از
+      تاریخ انقضا وصل نمی‌شود.
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var KEY = 'jungleman_issued_v1';
+  var $ = function (id) { return document.getElementById(id); };
+  var rows = [];
+  try { rows = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { rows = []; }
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) {} }
+
+  function slug(s) {
+    s = (s || '').toString().trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return s ? s.slice(0, 10) : 'user';
+  }
+  function rand(n) {
+    var a = 'abcdefghijkmnpqrstuvwxyz23456789', out = '';
+    for (var i = 0; i < n; i++) out += a[Math.floor(Math.random() * a.length)];
+    return out;
+  }
+  function iso(d) {
+    return d.toISOString().slice(0, 10);
+  }
+  function addDays(n) {
+    var d = new Date();
+    d.setUTCHours(12, 0, 0, 0);
+    d.setUTCDate(d.getUTCDate() + Number(n));
+    return d;
+  }
+  function faNum(n) {
+    return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; });
+  }
+  function daysBetween(expIso) {
+    var now = new Date(); now.setUTCHours(12, 0, 0, 0);
+    var e = new Date(expIso + 'T12:00:00Z');
+    return Math.round((e - now) / 86400000) + 1;
+  }
+
+  function link(base, key, exp) {
+    return base.replace(/#.*$/, '') + '#k=' + encodeURIComponent(key) + '&e=' + exp;
+  }
+
+  function copy(text, btn) {
+    var done = function () { if (btn) { var o = btn.textContent; btn.textContent = 'کپی شد ✓'; setTimeout(function () { btn.textContent = o; }, 1200); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      var t = document.createElement('textarea');
+      t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(t); done();
+    }
+  }
+
+  function render() {
+    $('count').textContent = faNum(rows.length);
+    var html = '';
+    if (!rows.length) {
+      html = '<p class="sub" style="margin:6px 0">هنوز لینکی نساخته‌ای.</p>';
+    } else {
+      html = '<table><tr><th>مشتری</th><th>کلید</th><th>انقضا</th><th>روز مانده</th><th></th></tr>';
+      rows.slice().reverse().forEach(function (r) {
+        var left = daysBetween(r.exp);
+        var chip = left < 0 ? '<span class="chip red">تمام شده</span>'
+                            : '<span class="chip green">' + faNum(left) + ' روز</span>';
+        html += '<tr><td>' + r.name + '</td><td><code class="mono">' + r.key + '</code></td>' +
+                '<td><code class="mono">' + r.exp + '</code></td><td>' + chip + '</td>' +
+                '<td><button class="ghost tiny" data-copy="' + r.key + '">کپی لینک</button></td></tr>';
+      });
+      html += '</table>';
+    }
+    var box = $('list');
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-copy]'), function (b) {
+      b.onclick = function () {
+        var key = b.getAttribute('data-copy');
+        var r = rows.filter(function (x) { return x.key === key; })[0];
+        copy(r.link, b);
+      };
+    });
+  }
+
+  function message(r) {
+    return 'فیلترشکن JungleMan — اشتراک شما\n\n' +
+      '۱) فایل APK را نصب کن.\n' +
+      '۲) اپ را باز کن.\n' +
+      '۳) بالا-چپ ☰ را بزن، در کادر Auto-update URL این لینک را بچسبان:\n\n' +
+      r.link + '\n\n' +
+      '۴) SAVE بزن، بعد UPDATE، بعد FAST و در آخر CONNECT.\n' +
+      'اعتبار اشتراک: تا ' + r.exp + ' (' + faNum(daysBetween(r.exp)) + ' روز).\n';
+  }
+
+  $('gen').onclick = function () {
+    var base = $('base').value.trim();
+    var name = $('name').value.trim() || 'user';
+    var days = Number($('days').value || 90);
+    if (!/^https?:\/\//i.test(base)) { alert('آدرس پایه درست نیست.'); return; }
+    var key = slug(name) + '-' + rand(4);
+    var exp = iso(addDays(days));
+    var r = { name: name, key: key, exp: exp, link: link(base, key, exp), at: iso(new Date()) };
+    rows.push(r); save(); render();
+    $('msg').innerHTML = '<code class="mono">' + r.link + '</code>';
+    $('out').innerHTML = '<div class="ok"><b>لینک ساخته شد ← ' + r.name + '</b>' +
+      '<div class="linkbox"><code class="mono">' + r.link + '</code></div>' +
+      '<button class="ghost tiny" id="cp1" style="margin-top:8px">کپی لینک</button>' +
+      ' <button class="ghost tiny" id="cp2">کپی پیام مشتری</button>' +
+      '</div>';
+    $('cp1').onclick = function () { copy(r.link, $('cp1')); };
+    $('cp2').onclick = function () { copy(message(r), $('cp2')); };
+    $('name').value = '';
+  };
+
+  $('copymsg').onclick = function () {
+    var r = rows[rows.length - 1];
+    if (!r) { alert('اول یک لینک بساز.'); return; }
+    copy(message(r), $('copymsg'));
+  };
+
+  $('csv').onclick = function () {
+    if (!rows.length) { alert('لیست خالی است.'); return; }
+    var lines = ['name,key,expires,link'];
+    rows.forEach(function (r) {
+      lines.push([r.name, r.key, r.exp, r.link].map(function (v) {
+        return '"' + String(v).replace(/"/g, '""') + '"';
+      }).join(','));
+    });
+    var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'jungleman-customers.csv';
+    a.click();
+  };
+
+  $('wipe').onclick = function () {
+    if (!confirm('همهٔ لینک‌های این مرورگر پاک شوند؟ (CSV گرفته‌ای؟)')) return;
+    rows = []; save(); render(); $('out').innerHTML = '';
+  };
+
+  render();
+  var last = rows[rows.length - 1];
+  if (last) $('msg').innerHTML = '<code class="mono">' + last.link + '</code>';
+})();
+</script>
+</body>
+</html>

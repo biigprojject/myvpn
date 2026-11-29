@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,11 +13,30 @@ android {
         applicationId = "com.personalvpn.free"
         minSdk = 24
         targetSdk = 34
-        versionCode = 14
-        versionName = "2.3"
+        versionCode = 17
+        versionName = "2.5"
         ndk {
             // the shipped libbox.aar contains all four, keep the APK small
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    /**
+     * One signing key for ever.  Android only installs an update OVER the old
+     * copy when both APKs carry the same signature — that is what makes
+     * "customer never uninstalls" possible.  The key lives in GitHub secrets
+     * (KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD) and never
+     * in the repository.
+     */
+    signingConfigs {
+        create("release") {
+            val ks = System.getenv("KEYSTORE_FILE")
+            if (!ks.isNullOrBlank() && File(ks).exists()) {
+                storeFile = File(ks)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS") ?: "jungleman"
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
         }
     }
 
@@ -23,8 +44,10 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // lets `./gradlew assembleRelease` work without setting up signing
-            signingConfig = signingConfigs.getByName("debug")
+            // real key when the secrets are present, debug only as a local fallback
+            val ks = System.getenv("KEYSTORE_FILE")
+            signingConfig = if (!ks.isNullOrBlank() && File(ks).exists())
+                signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 

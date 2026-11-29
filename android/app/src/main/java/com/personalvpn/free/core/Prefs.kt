@@ -28,6 +28,12 @@ object Prefs {
     fun aggressive(ctx: Context): Boolean = sp(ctx).getBoolean("aggressive", false)
     fun setAggressive(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("aggressive", v).apply()
 
+    // ---- per-customer plan, taken from the link the seller sends (#k=..&e=..)
+    fun subKey(ctx: Context): String = sp(ctx).getString("sub_key", "").orEmpty()
+    fun subExp(ctx: Context): String = sp(ctx).getString("sub_exp", "").orEmpty()
+    fun setSub(ctx: Context, key: String, exp: String) =
+        sp(ctx).edit().putString("sub_key", key).putString("sub_exp", exp).apply()
+
     // ---- stick to the server that works instead of hopping every minute
     fun sticky(ctx: Context): Boolean = sp(ctx).getBoolean("sticky", true)
     fun setSticky(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("sticky", v).apply()

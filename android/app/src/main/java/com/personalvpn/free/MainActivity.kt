@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,6 +63,10 @@ class MainActivity : AppCompatActivity() {
 
     private var refreshing = false
     private var candidates: List<String> = emptyList()
+    /** filled by checkUpdate(): where the newest APK can be downloaded */
+    private var latestApkUrl = ""
+    private var latestVersion = ""
+
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var collectJob: Job? = null
 
@@ -141,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         refreshSourcesBtn.setOnClickListener { refreshFromSources() }
 
         saveBtn.setOnClickListener {
+            applyPlanFromUrl(updateUrlField.text.toString())
             Prefs.setOwnLink(this, ownLinkField.text.toString())
             Prefs.setUpdateUrl(this, updateUrlField.text.toString())
             Prefs.setAggressive(this, aggressiveBox.isChecked)
@@ -161,9 +167,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         shareLogBtn.setOnClickListener { shareLog() }
-        updateText.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(BUILD_URL)))
-        }
+        updateText.setOnClickListener { startUpdate() }
         checkUpdate()
         askBatteryExemption()
 
@@ -172,6 +176,26 @@ class MainActivity : AppCompatActivity() {
         ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
 
         showCount()
+
+        run {
+            val left = daysLeft()
+            if (left != Long.MAX_VALUE) {
+                Core.log(if (left < 0) "plan ended — contact the seller"
+                         else "plan active · $left days left")
+            }
+        }
+
+        // First launch on a friend's phone: nothing to connect to yet, and no
+        // taste for pasting URLs.  Pull the ready-made list by itself.
+        if (candidates.isEmpty() && Prefs.ownLink(this).isBlank()) {
+            uiScope.launch {
+                kotlinx.coroutines.delay(700)
+                if (candidates.isEmpty() && !refreshing) {
+                    Core.log("first run — fetching the ready list")
+                    refreshFromBundle()
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- modes
@@ -210,6 +234,11 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- connect
     private fun connect() {
+        if (daysLeft() < 0) {
+            toast("Subscription ended — contact the seller")
+            Core.log("plan expired (${Prefs.subKey(this)}) — not connecting")
+            return
+        }
         if (candidates.isEmpty() && Prefs.ownLink(this).isBlank()) {
             toast("Refresh the configs first")
             return
@@ -237,11 +266,59 @@ class MainActivity : AppCompatActivity() {
         showCount()
     }
 
+    /**
+     * A customer link looks like
+     *   .../data/best.txt#k=ali-3f9c&e=2027-02-27
+     * GitHub ignores everything after "#", the app reads it as the plan:
+     * k = customer key, e = last valid day.  A link without it (the seller's
+     * own) stays unlimited.
+     */
+    private fun applyPlanFromUrl(url: String) {
+        val frag = url.substringAfter('#', "")
+        if (frag.isBlank()) return
+        var key = ""
+        var exp = ""
+        for (part in frag.split('&')) {
+            val kv = part.split('=', limit = 2)
+            if (kv.size != 2) continue
+            when (kv[0].trim().lowercase()) {
+                "k", "key" -> key = kv[1].trim()
+                "e", "exp" -> exp = kv[1].trim()
+            }
+        }
+        if (key.isBlank() && exp.isBlank()) return
+        Prefs.setSub(this, key, exp)
+        val left = daysLeft()
+        Core.log(
+            "plan ${if (key.isBlank()) "(no key)" else key} · " +
+                if (exp.isBlank()) "no expiry" else "expires $exp · $left days left"
+        )
+        if (left < 0) toast("Subscription ended — contact the seller")
+    }
+
+    /** Days until the plan ends; Long.MAX_VALUE when there is none. */
+    private fun daysLeft(): Long {
+        val exp = Prefs.subExp(this)
+        if (exp.isBlank()) return Long.MAX_VALUE
+        return try {
+            val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+            val d = f.parse(exp) ?: return Long.MAX_VALUE
+            ((d.time - System.currentTimeMillis()) / 86_400_000L) + 1
+        } catch (t: Throwable) {
+            Long.MAX_VALUE
+        }
+    }
+
     private fun refreshFromBundle() {
-        val url = updateUrlField.text.toString().trim()
-        if (url.isEmpty()) {
-            toast("Update URL is empty — tap FULL TEST")
-            return
+        val typed = updateUrlField.text.toString().trim()
+        // Nothing typed?  Use the collector's published list, and remember it,
+        // so a brand-new install needs zero setup.
+        if (typed.isNotEmpty()) applyPlanFromUrl(typed)
+        val url = typed.ifBlank { PvVpnService.DEFAULT_LIST_URL }
+        if (typed.isEmpty()) {
+            updateUrlField.setText(url)
+            Prefs.setUpdateUrl(this, url)
         }
         runRefresh { Sources.fetchBest(url) { Core.log(it) } }
     }
@@ -386,22 +463,6 @@ class MainActivity : AppCompatActivity() {
         runCatching { startActivity(Intent.createChooser(send, "Share log")) }
     }
 
-    /** Tells the user when a newer APK has been published, without a store. */
-    private fun checkUpdate() {
-        uiScope.launch {
-            val raw = withContext(Dispatchers.IO) {
-                runCatching { Net.getText(VERSION_URL, 8_000) }.getOrNull()
-            } ?: return@launch
-            val latest = runCatching { org.json.JSONObject(raw).optString("versionName") }
-                .getOrNull().orEmpty()
-            val mine = versionName()
-            if (latest.isNotBlank() && mine.isNotBlank() && latest != mine) {
-                updateText.text = "Version $latest is out — tap to get it"
-                updateText.visibility = View.VISIBLE
-            }
-        }
-    }
-
     /**
      * Android kills background VPN services on aggressive battery savers
      * (Xiaomi, Samsung, Huawei...). Being exempt is the difference between
@@ -422,9 +483,147 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ------------------------------------------------------------ self update
+    /**
+     * Updates without a store and without asking the customer to uninstall:
+     * GitHub Releases holds the newest APK, the app compares versions, downloads
+     * it and hands it to the system installer.  Because every build is signed
+     * with the same key, Android replaces the old copy and keeps all settings.
+     */
+    private fun checkUpdate() {
+        uiScope.launch {
+            val rel = withContext(Dispatchers.IO) {
+                runCatching { fetchLatestRelease() }.getOrNull()
+            } ?: return@launch
+            val (url, version) = rel
+            if (url.isBlank() || version.isBlank()) return@launch
+            if (!isNewer(version, versionName())) return@launch
+            latestApkUrl = url
+            latestVersion = version
+            updateText.text = "Version $version is ready — tap to update"
+            updateText.visibility = View.VISIBLE
+            Core.log("update available: $version (you have ${versionName()})")
+        }
+    }
+
+    private fun fetchLatestRelease(): Pair<String, String> {
+        val raw = Net.getText(RELEASES_API, 10_000)
+        val o = org.json.JSONObject(raw)
+        val tag = o.optString("tag_name").removePrefix("v").removePrefix("V")
+        var url = ""
+        val assets = o.optJSONArray("assets")
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val a = assets.optJSONObject(i) ?: continue
+                if (a.optString("name").endsWith(".apk", true)) {
+                    url = a.optString("browser_download_url")
+                    break
+                }
+            }
+        }
+        return url to tag
+    }
+
+    /** 2.10 > 2.9 — plain string compare would get this wrong. */
+    private fun isNewer(remote: String, mine: String): Boolean {
+        fun parts(v: String) = v.split('.', '-', ' ').mapNotNull { it.toIntOrNull() }
+        val a = parts(remote)
+        val b = parts(mine)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    private fun startUpdate() {
+        val url = latestApkUrl
+        if (url.isBlank()) {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(BUILD_URL)))
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            toast("Allow JungleMan to install updates, then tap again")
+            runCatching {
+                startActivity(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        android.net.Uri.parse("package:$packageName")
+                    )
+                )
+            }
+            return
+        }
+        toast("Downloading $latestVersion…")
+        Core.log("downloading update $latestVersion")
+        val target = java.io.File(getExternalFilesDir(null), "jungleman-update.apk")
+        runCatching { if (target.exists()) target.delete() }
+        try {
+            val dm = getSystemService(android.app.DownloadManager::class.java)
+            val req = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+                .setTitle("JungleMan $latestVersion")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(
+                    android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationUri(android.net.Uri.fromFile(target))
+            val id = dm.enqueue(req)
+            uiScope.launch {
+                var waited = 0
+                while (waited < 600) {
+                    delay(1_000)
+                    waited++
+                    val c = dm.query(android.app.DownloadManager.Query().setFilterById(id)) ?: break
+                    var status = -1
+                    c.use { cur ->
+                        if (cur.moveToFirst()) {
+                            status = cur.getInt(
+                                cur.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS)
+                            )
+                        }
+                    }
+                    if (status == android.app.DownloadManager.STATUS_SUCCESSFUL) {
+                        openInstaller(target)
+                        return@launch
+                    }
+                    if (status == android.app.DownloadManager.STATUS_FAILED) {
+                        toast("Download failed — opening the browser")
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                        return@launch
+                    }
+                }
+                toast("Download is taking long — open the notification")
+            }
+        } catch (t: Throwable) {
+            toast("Could not start the download — opening the browser")
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+        }
+    }
+
+    private fun openInstaller(file: java.io.File) {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this, "com.personalvpn.free.files", file
+            )
+            val i = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+            Core.log("installer opened — tap Update")
+        } catch (t: Throwable) {
+            toast("Open the file from Files: ${file.name}")
+            Core.log("installer failed: ${t.javaClass.simpleName}")
+        }
+    }
+
     companion object {
         private const val VERSION_URL =
             "https://raw.githubusercontent.com/biologyism/myvpn/main/version.json"
+        private const val RELEASES_API =
+            "https://api.github.com/repos/biologyism/myvpn/releases/latest"
         private const val BUILD_URL =
             "https://github.com/biologyism/myvpn/actions/workflows/build-apk.yml"
     }
