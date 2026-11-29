@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JungleMan — راهنمای ساخت فیلترشکن شخصی</title>
+<style>
+  :root{
+    --bg:#0B0E13; --card:#141A22; --card2:#1A212B; --line:#243040;
+    --text:#E8EDF4; --muted:#93A1B3; --dim:#6B7789;
+    --green:#4ADE80; --blue:#38BDF8; --amber:#FBBF24; --red:#F87171; --purple:#C084FC;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:Tahoma,"Segoe UI",system-ui,-apple-system,sans-serif;
+    font-size:16px; line-height:1.9;
+  }
+  .wrap{max-width:980px; margin:0 auto; padding:0 18px 90px}
+
+  /* ---------- progress ---------- */
+  .pbar{position:sticky; top:0; z-index:50; background:rgba(11,14,19,.95);
+        backdrop-filter:blur(8px); border-bottom:1px solid var(--line); padding:8px 0}
+  .pbar-in{max-width:980px; margin:0 auto; padding:0 18px; display:flex; align-items:center; gap:12px}
+  .track{flex:1; height:8px; background:#1B2430; border-radius:99px; overflow:hidden}
+  .fill{height:100%; width:0; background:linear-gradient(90deg,var(--green),var(--blue)); transition:width .3s}
+  .pct{font-size:13px; color:var(--muted); min-width:96px; text-align:left}
+
+  /* ---------- hero ---------- */
+  .hero{display:flex; gap:22px; align-items:center; padding:38px 0 26px; flex-wrap:wrap}
+  .hero img{width:104px; height:104px; border-radius:24px; box-shadow:0 12px 30px rgba(74,222,128,.18)}
+  .hero h1{margin:0 0 6px; font-size:29px; line-height:1.35}
+  .hero p{margin:0; color:var(--muted); font-size:14.5px}
+  .badges{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px}
+  .badge{font-size:12px; padding:4px 11px; border-radius:99px; background:#16202B;
+         border:1px solid var(--line); color:var(--muted)}
+
+  /* ---------- toc ---------- */
+  .toc{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 30px}
+  .toc a{font-size:13px; color:var(--text); text-decoration:none; background:var(--card);
+         border:1px solid var(--line); padding:7px 13px; border-radius:10px; transition:.15s}
+  .toc a:hover{border-color:var(--green); color:var(--green)}
+
+  /* ---------- sections ---------- */
+  .sec{background:var(--card); border:1px solid var(--line); border-radius:18px;
+       padding:22px 22px 8px; margin:0 0 20px}
+  .sec-head{display:flex; align-items:center; gap:12px; margin-bottom:6px}
+  .sec-num{width:38px; height:38px; flex:0 0 38px; border-radius:12px; display:grid; place-items:center;
+           background:linear-gradient(135deg,#1F3A2B,#182B3A); color:var(--green);
+           font-weight:bold; font-size:17px; border:1px solid #2A4A34}
+  .sec h2{margin:0; font-size:21px}
+  .sec-time{font-size:12px; color:var(--dim); margin:2px 0 14px 50px}
+  h3{font-size:16.5px; margin:26px 0 8px; color:#D6E2F0}
+  p{margin:9px 0}
+  .lead{color:var(--muted); font-size:14.5px}
+
+  /* ---------- steps ---------- */
+  .step{display:flex; gap:13px; padding:13px 0; border-top:1px dashed #222D3B}
+  .step:first-of-type{border-top:none}
+  .step-num{flex:0 0 27px; height:27px; border-radius:50%; background:#1D2735; border:1px solid #2C3A4C;
+            display:grid; place-items:center; font-size:13px; color:var(--blue); font-weight:bold; margin-top:3px}
+  .step-body{flex:1; min-width:0}
+  .step-body b{color:#F1F6FC}
+  .check{margin:6px 0 0; display:inline-flex; align-items:center; gap:7px;
+         font-size:12.5px; color:var(--dim); cursor:pointer; user-select:none}
+  .check input{width:16px; height:16px; accent-color:var(--green); cursor:pointer}
+  .step.done .step-body>p:first-of-type{opacity:.55}
+
+  /* ---------- boxes ---------- */
+  .box{border-radius:12px; padding:12px 15px; margin:12px 0; font-size:14px; border:1px solid}
+  .box .t{font-weight:bold; display:block; margin-bottom:3px; font-size:13.5px}
+  .info{background:#12202E; border-color:#1E3A52; color:#BFD8EC}
+  .info .t{color:var(--blue)}
+  .ok{background:#12241A; border-color:#22452F; color:#C2E9CE}
+  .ok .t{color:var(--green)}
+  .warn{background:#2A2213; border-color:#4A3A18; color:#F0DEB4}
+  .warn .t{color:var(--amber)}
+  .bad{background:#2A1618; border-color:#4A2226; color:#F2C3C6}
+  .bad .t{color:var(--red)}
+
+  /* ---------- code ---------- */
+  .code{position:relative; margin:11px 0}
+  .code pre{margin:0; background:#0A0D12; border:1px solid #1E2A38; border-radius:11px;
+            padding:13px 14px; overflow-x:auto; direction:ltr; text-align:left;
+            font-family:Consolas,"Courier New",monospace; font-size:12.7px; line-height:1.75;
+            color:#B9E6C9; white-space:pre-wrap; word-break:break-all}
+  .copy + pre{padding-top:36px}
+  .copy{position:absolute; top:8px; left:8px; background:#1B2634; color:#9FB3C8; border:1px solid #2A3A4C;
+        border-radius:7px; font-size:11px; padding:3px 9px; cursor:pointer; font-family:inherit}
+  .copy:hover{color:var(--green); border-color:#31533E}
+  code{font-family:Consolas,"Courier New",monospace; font-size:.9em; background:#101820;
+       padding:1px 6px; border-radius:5px; color:#9FE8B8; direction:ltr; display:inline-block}
+
+  /* ---------- tables ---------- */
+  .tbl{width:100%; border-collapse:collapse; margin:12px 0; font-size:13.6px}
+  .tbl th,.tbl td{border:1px solid #22303F; padding:9px 11px; text-align:right; vertical-align:top}
+  .tbl th{background:#18222E; color:#CFE0EF; font-size:13px}
+  .tbl tr:nth-child(even) td{background:#121922}
+  .tbl code{font-size:12px}
+
+  /* ---------- cards grid ---------- */
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:12px; margin:14px 0}
+  .mini{background:var(--card2); border:1px solid var(--line); border-radius:13px; padding:14px}
+  .mini .ic{font-size:22px; line-height:1}
+  .mini b{display:block; margin:7px 0 3px; font-size:14.5px}
+  .mini span{color:var(--muted); font-size:13px}
+
+  /* ---------- mode cards ---------- */
+  .modes{display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; margin:14px 0}
+  .mode{background:var(--card2); border:1px solid var(--line); border-radius:13px; padding:15px}
+  .mode.f{border-color:#2A4A34} .mode.s{border-color:#2B3A56} .mode.e{border-color:#4A2F2F}
+  .mode h4{margin:0 0 6px; font-size:16px}
+  .mode p{margin:0; font-size:13.4px; color:var(--muted)}
+
+  details{background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:11px 15px; margin:10px 0}
+  details summary{cursor:pointer; font-weight:bold; font-size:14px; color:#D6E2F0}
+  details[open] summary{margin-bottom:8px}
+  details p,details li{font-size:13.6px; color:var(--muted)}
+
+  ul,ol{margin:8px 0; padding-right:22px}
+  li{margin:5px 0}
+  .small{font-size:12.7px; color:var(--dim)}
+  .kbd{background:#1D2735; border:1px solid #2C3A4C; border-bottom-width:2px; border-radius:5px;
+       padding:1px 7px; font-size:12.5px; font-family:Consolas,monospace; direction:ltr; display:inline-block}
+  .sep{height:1px; background:var(--line); margin:26px 0}
+  .final{background:linear-gradient(135deg,#12241A,#101B2A); border:1px solid #2A4A34;
+         border-radius:18px; padding:22px; margin-top:20px}
+  a{color:var(--blue)}
+  @media print{ .pbar,.copy{display:none} body{background:#fff;color:#000} }
+
+  /* ---------- fast track ---------- */
+  .ghbox{background:linear-gradient(135deg,#12241C,#12202E); border:1px solid #2A4A34;
+         border-radius:16px; padding:16px 18px; margin:4px 0 26px}
+  .ghbox label{display:block; font-size:14px; color:#C2E9CE; margin-bottom:9px; font-weight:bold}
+  .ghbox .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .ghbox input{direction:ltr; text-align:left; flex:1; min-width:220px; padding:12px 14px;
+               border-radius:11px; border:1px solid #2C3A4C; background:#0E141B; color:var(--text);
+               font-size:15px; font-family:Consolas,monospace}
+  .ghbox input:focus{outline:none; border-color:var(--green)}
+  .ghbox .hint{font-size:12.5px; color:var(--dim); margin-top:9px}
+  .ok-num{display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%;
+          background:var(--green); color:#08130C; font-size:12px; font-weight:bold}
+  .card{display:flex; gap:14px; align-items:flex-start; text-decoration:none; color:inherit;
+        background:var(--card2); border:1px solid var(--line); border-radius:14px;
+        padding:15px 17px; margin:11px 0; transition:.15s}
+  .card:hover{border-color:var(--green); transform:translateY(-1px)}
+  .card .n{flex:0 0 34px; height:34px; border-radius:10px; display:grid; place-items:center;
+           background:#1F3A2B; color:var(--green); font-weight:bold; font-size:16px; border:1px solid #2A4A34}
+  .card .ttl{font-weight:bold; font-size:15.5px; color:#F1F6FC; display:block; margin-bottom:2px}
+  .card .sub{font-size:13px; color:var(--muted); display:block}
+  .card .url{font-size:12.5px; color:var(--blue); direction:ltr; display:block; margin-top:6px;
+             font-family:Consolas,monospace; word-break:break-all}
+  details{margin:16px 0; border:1px solid var(--line); border-radius:12px; background:#101720}
+  details>summary{cursor:pointer; padding:12px 15px; font-weight:bold; font-size:14px; color:var(--muted)}
+  details[open]>summary{color:var(--text); border-bottom:1px solid var(--line); margin-bottom:10px}
+  details .inner{padding:2px 15px 12px}
+
+  /* ---------- continue-from-here steps ---------- */
+  .bigstep{display:flex; gap:14px; padding:16px 0; border-top:1px solid #222D3B}
+  .bigstep:first-of-type{border-top:none}
+  .bn{flex:0 0 40px; height:40px; border-radius:13px; display:grid; place-items:center;
+      background:linear-gradient(135deg,#2A5A3A,#1F3A2B); color:#B9F0C9; font-weight:bold;
+      font-size:19px; border:1px solid #3A6A46; margin-top:2px}
+  .bb{flex:1; min-width:0}
+  .bb .bt{font-size:17px; font-weight:bold; color:#F1F6FC; margin:0 0 6px}
+  .bb p{margin:6px 0; font-size:14.5px}
+  .bigbtn{display:inline-block; margin:6px 0 10px; padding:11px 20px; border-radius:12px;
+          background:linear-gradient(135deg,#2E7D4F,#1F6B42); color:#fff; text-decoration:none;
+          font-weight:bold; font-size:14.5px; border:1px solid #3E9A63; transition:.15s}
+  .bigbtn:hover{background:linear-gradient(135deg,#36945C,#24804E); transform:translateY(-1px)}
+  ol.tiny{margin:6px 0; padding-inline-start:22px}
+  ol.tiny li{font-size:14.5px; margin:5px 0}
+</style>
+</head>
+<body>
+
+<div class="pbar">
+  <div class="pbar-in">
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <div class="pct" id="pct">۰٪ انجام شد</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- ================= HERO ================= -->
+  <div class="hero">
+    <img src="data:image/png;base64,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" alt="لوگوی برنامه">
+    <div style="flex:1;min-width:260px">
+      <h1>JungleMan — راهنمای ساخت فیلترشکن شخصی</h1>
+      <p>از صفر تا جایی که خودت و ۲۵ نفر از دوستانت وصل می‌شوید. هر کاری که باید بکنی،
+         به ترتیب و با جزئیات نوشته شده — حتی اگر تا حالا هیچ برنامه‌ای نساخته باشی.</p>
+      <div class="badges">
+        <span class="badge">⚡ ۵ کلیک تا فایل نصب</span>
+        <span class="badge">🚫 بدون نصب Android Studio</span>
+        <span class="badge">💾 با ۵ گیگ خالی هم می‌شود</span>
+        <span class="badge">💸 هزینه: صفر</span>
+        <span class="badge">📱 اندروید ۷ به بالا</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= NOW: continue from here ================= -->
+  <div class="sec" id="now" style="border-color:#2A4A34; background:linear-gradient(180deg,#131C16,#141A22)">
+    <div class="sec-head">
+      <div class="sec-num">🚀</div>
+      <h2>از همین لحظه — ۴ کار مانده</h2>
+    </div>
+    <div class="sec-time">۲۰ دقیقه · زیپ نهایی نسخهٔ ۲.۳ آماده است</div>
+
+    <div class="box ok">
+      <span class="t">✅ تا اینجا انجام شده — تکرارش نکن</span>
+      مخزن <code>biologyism/myvpn</code> &nbsp;·&nbsp; اجازهٔ نوشتن ربات &nbsp;·&nbsp;
+      ربات <b>۲۸ کانفیگ سالم</b> پیدا کرد و آدرس لیست زنده است &nbsp;·&nbsp;
+      یک APK ساختی و روی گوشی نصب کردی.
+    </div>
+
+    <div class="box info">
+      <span class="t">در این نسخه (۲.۳) چه چیزی تازه است</span>
+      <b>سرور قفل می‌شود</b>: هر سروری که وصل شد، تا وقتی واقعاً نمیرد همان می‌ماند
+      (۴۵ ثانیه فاصلهٔ اجباری، ۳ تست ناموفق پشت‌سرهم، و هیچ جابه‌جایی «فقط چون یکی سریع‌تر است»)
+      &nbsp;·&nbsp;
+      <b>رفع باگ اصلی «هیچ سروری کار نمی‌کند»</b>: تست سلامت سرور روی اندروید همیشه شکست می‌خورد
+      (اندروید سوکت با پروکسی HTTP را قبول نمی‌کند) — حالا با SOCKS5 کار می‌کند &nbsp;·&nbsp;
+      اپ دیگر هنگام روشن‌شدن هسته، سرور سالم را «مرده» حساب نمی‌کند &nbsp;·&nbsp;
+      اگر لیست نداشتی، خودش از <b>best.txt</b> ربات لیست آماده می‌گیرد &nbsp;·&nbsp;
+      <b>دکمهٔ SHARE LOG</b> برای فرستادن لاگ با یک لمس &nbsp;·&nbsp; <b>اعلان نسخهٔ جدید</b> داخل منو
+      &nbsp;·&nbsp; <b>پرش خودکار به سرور سریع‌تر</b> وقتی یکی سریع‌تر شد &nbsp;·&nbsp;
+      ربات کانفیگ‌های <b>پشت کلادفلر</b> را بالاتر می‌آورد &nbsp;·&nbsp;
+      <b>تیل QUICK SETTINGS</b> برای روشن/خاموش یک‌لمسی از نوار اعلان &nbsp;·&nbsp;
+      درخواست <b>معافیت باتری</b> (جلوگیری از کشته‌شدن اپ) &nbsp;·&nbsp;
+      <b>تکه‌تکه‌کردن هوشمند</b> که وقتی اپراتور دستshake را می‌خورد خودش شدیدتر می‌شود &nbsp;·&nbsp;
+      حذف سرورهای <b>تکراری</b> از لیست best.txt &nbsp;·&nbsp;
+      و اگر <b>یک وی‌پی‌ان دیگر</b> تونل را بگیرد، اپ دروغ نمی‌گوید و پیام روشن می‌دهد &nbsp;·&nbsp;
+      <b>خودترمیمی</b>: اگر هیچ سروری جواب ندهد، اپ خودش لیست تازه را از ربات می‌گیرد و
+      دوباره تلاش می‌کند &nbsp;·&nbsp; <b>تعویض وای‌فای ↔ دیتا</b> دیگر اتصال را نمی‌کشد
+      &nbsp;·&nbsp; <b>اثر انگشت TLS</b> کانفیگ‌های ناشناس اصلاح می‌شود
+      &nbsp;·&nbsp;
+      <b>فرگمنت TLS در همهٔ حالت‌ها</b> (همان ترفندی که فیلترشکن‌های ایرانی برای رد شدن از
+      DPI استفاده می‌کنند) &nbsp;·&nbsp; <b>حافظهٔ سرورهای خوب</b>: دفعهٔ بعد که وصل می‌شوی،
+      همان سروری که قبلاً جواب داد اول امتحان می‌شود &nbsp;·&nbsp; انتخاب سرور با اعداد خود
+      sing-box (سریع، بدون اسکن کورکورانه) &nbsp;·&nbsp; ربات کانفیگ‌ها را بر اساس
+      <b>شانس رد شدن از فیلتر</b> هم رتبه می‌دهد.
+      <b>هر سرور با یک دست‌دادن واقعی TLS از روی گوشی سنجیده می‌شود</b> (نه فقط پینگ)
+      &nbsp;·&nbsp; <b>نردبان DNS سه‌پله‌ای</b>: اگر نام‌یابی از تونل کار نکند، خودش پلهٔ بعد
+      را امتحان می‌کند &nbsp;·&nbsp; ربات حالا <b>۹۰۰ کاندید</b> تست می‌کند (قبلاً ۳۲۰) و از
+      <b>۴ منبع بزرگ تازه</b> هم می‌خواند &nbsp;·&nbsp; سوییچ سرور در <b>۰٫۲ ثانیه</b>
+      (قبلاً ۸ ثانیه) &nbsp;·&nbsp; اپ از تونل بیرون است تا تست‌ها واقعی باشند.
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۱</div>
+      <div class="bb">
+        <p class="bt">زیپ را آپلود کن (۳ دقیقه)</p>
+        <p>اول زیپ <code>personal-vpn-github-upload.zip</code> را <b>Extract All</b> کن.
+          بعد در این صفحه، همهٔ فایل‌های داخل پوشه را بکش و رها کن:</p>
+        <a class="bigbtn" href="https://github.com/biologyism/myvpn/upload/main" target="_blank">باز کردن صفحهٔ آپلود</a>
+        <p><span class="kbd">Ctrl</span> + <span class="kbd">A</span> ← پایین صفحه
+          <b>Commit changes</b>.</p>
+        <p class="small">فایل‌های <code>.github</code> اگر آپلود نشدند مهم نیست — قبلاً روی
+          گیت‌هاب ساخته شده‌اند و همان‌جا می‌مانند.</p>
+        <label class="check"><input type="checkbox" class="ck"> فایل‌ها را آپلود کردم</label>
+      </div>
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۲</div>
+      <div class="bb">
+        <p class="bt">APK نسخهٔ ۱.۴ را بردار (۳ دقیقه انتظار)</p>
+        <a class="bigbtn" href="https://github.com/biologyism/myvpn/actions/workflows/build-apk.yml" target="_blank">صفحهٔ ساخت APK</a>
+        <p>بالاترین ردیف: <b>زرد</b> = در حال ساخت (صبر کن) · <b>سبز</b> = آماده ← رویش بزن ←
+          پایین صفحه <b>Artifacts</b> ← <b>JungleMan-apk</b> ← دانلود ←
+          <b>Extract All</b> ← فایل <code>app-release.apk</code>.</p>
+        <div class="box warn" style="margin:10px 0">
+          <span class="t">اگر ردیف سبزی نبود</span>
+          در همان صفحه، سمت راست <b>Run workflow</b> ← دوباره <b>Run workflow</b>.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> app-release.apk را دانلود کردم</label>
+      </div>
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۳</div>
+      <div class="bb">
+        <p class="bt">نصب کن و دو چیز را ببین</p>
+        <p><code>app-release.apk</code> را به گوشی بفرست (تلگرام ← Saved Messages) ← بازش کن ←
+          <b>Install</b>. این بار لازم نیست اپ قبلی را پاک کنی.</p>
+        <div class="box info" style="margin:10px 0">
+          <span class="t">دو چکی که می‌گوید نسخهٔ درست نصب شد</span>
+          ۱) آیکون اپ روی گوشی حالا <b>صورت سبز</b> است، نه لوگوی قبلی.<br>
+          ۲) در اپ <b>☰</b> را بزن و ته منو را ببین: باید بنویسد <code>JungleMan 2.3 — clay</code>.
+        </div>
+        <div class="box warn" style="margin:10px 0">
+          <span class="t">اگر گفت App not installed</span>
+          یعنی نسخهٔ قدیمی روی گوشی مانده. آیکون <b>JungleMan</b> را نگه دار ← <b>Uninstall</b> ←
+          دوباره نصب کن.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> آیکون سبز و نوشتهٔ 1.4 را دیدم</label>
+      </div>
+    </div>
+
+    <div class="bigstep">
+      <div class="bn">۴</div>
+      <div class="bb">
+        <p class="bt">داخل اپ: ۵ لمس تا ONLINE</p>
+        <ol class="tiny">
+          <li>بالا-چپ دکمهٔ <b>☰</b> ← منو از کنار می‌آید.</li>
+          <li>در کادر <b>Auto-update URL</b> این آدرس را بچسبان:</li>
+        </ol>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>https://raw.githubusercontent.com/biologyism/myvpn/data/best.txt</pre>
+        </div>
+        <ol class="tiny" start="3">
+          <li><b>SAVE</b> ← منو خودش بسته می‌شود.</li>
+          <li><b>UPDATE</b> ← چند ثانیه صبر ← بالای صفحه می‌نویسد <code>28 configs saved</code>.</li>
+          <li>حالت <b>FAST</b> ← <b>CONNECT</b> ← اگر اندروید پرسید <b>OK</b>.</li>
+        </ol>
+        <div class="box ok" style="margin:10px 0">
+          <span class="t">این را دیدی؟ کارت تمام است</span>
+          داخل دایره نوشته <b>ONLINE</b> (سبز) و دکمه شده <b>DISCONNECT</b> (قرمز).
+          در مرورگر گوشی <b>youtube.com</b> را باز کن.
+        </div>
+        <div class="box info" style="margin:10px 0">
+          <span class="t">چرا نسخهٔ ۱.۷ فرق دارد</span>
+          کانفیگ‌های رایگان چند ساعت بیشتر عمر نمی‌کنند. اپ قبلی اولین سرور لیست را انتخاب
+          می‌کرد و اگر مرده بود «ONLINE» نشان می‌داد ولی هیچ‌چیز باز نمی‌شد.
+          حالا اپ سرورها را <b>یکی‌یکی از روی خود گوشی</b> با یک دست‌دادن واقعی TLS امتحان
+          می‌کند (هر کدام ~۴ ثانیه، اول سریع‌ترین‌ها) و فقط وقتی سبز می‌شود که ترافیک واقعاً
+          رد شود. در LOG می‌بینی: <code>✗ s0</code> … <code>✓ s7 (2/27, 210ms)</code>.
+          اگر نام‌یابی مشکل داشت، خودش سه پلهٔ DNS را امتحان می‌کند.
+        </div>
+        <div class="box warn" style="margin:10px 0">
+          <span class="t">اگر نوشت No server works — tap FULL TEST</span>
+          یعنی هیچ‌کدام از ۱۲ سروری که امتحان شد از اینترنت تو جواب نداد. سه کار، به ترتیب:
+          <br><b>۱)</b> دکمهٔ <b>UPDATE</b> ← اگر باز همان بود،
+          <br><b>۲)</b> برو <a href="https://github.com/biologyism/myvpn/actions/workflows/collect.yml" target="_blank">صفحهٔ ربات</a>
+          ← <b>Run workflow</b> ← ۳ دقیقه صبر ← برگرد در اپ ← <b>UPDATE</b> ← <b>CONNECT</b>
+          <br><b>۳)</b> حالت <b>EMERGENCY</b> را امتحان کن (فرگمنت + دو مرحله‌ای؛ کندتر ولی از فیلتر رد می‌شود).
+        </div>
+        <div class="box warn" style="margin:10px 0">
+          <span class="t">اگر ONLINE شد ولی هیچ سایتی باز نشد</span>
+          <b>☰</b> ← دکمهٔ <b>SELF TEST</b> ← منو را ببند ← دکمهٔ <b>DISCONNECT</b> را نزن،
+          فقط از خطوط <b>LOG</b> عکس بگیر و بفرست. آن ۶ خط می‌گوید مشکل کجا است:
+          <br>• خط ۳ خراب = ترافیک تونل نمی‌رسد
+          <br>• خط ۳ سالم ولی خط ۴ خراب = DNS مشکل دارد
+          <br>• خط ۱ خراب = اینترنت خود گوشی قطع است
+        </div>
+        <div class="box warn" style="margin:10px 0">
+          <span class="t">اگر صفحهٔ کرم با متن خطا آمد</span>
+          یعنی اپ به‌جای بستن بی‌صدا، خطا را نشان داده. از همان صفحه اسکرین‌شات بگیر و بفرست —
+          خودِ متن خطا می‌گوید مشکل کجاست.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> روی گوشی ONLINE شدم ✅</label>
+      </div>
+    </div>
+
+    <div class="box ok" style="margin-top:20px">
+      <span class="t">🎉 کار گوشی تمام است.</span>
+      بعداً هر وقت خواستی:
+      <br>• <b>اپ ویندوز</b> ← بخش <a href="#windows">۲</a> (نصب پایتون + دوبار کلیک)
+      <br>• <b>دادن به ۲۵ نفر</b> ← بخش <a href="#share">۶</a>
+      <br>• <b>لیست کانفیگ‌ها</b>: ربات هر ۱۵ دقیقه خودش تازه‌اش می‌کند — کاری لازم نیست.
+    </div>
+  </div>
+
+  <details>
+    <summary>بخش‌های دیگر: ساختنِ از صفر (اگر روزی خواستی دوباره از اول بسازی یا به کسی یاد بدهی)</summary>
+    <div class="inner">
+
+  <!-- ============ USERNAME + FAST TRACK ============ -->
+  <div class="ghbox" id="fast">
+    <label>۱) اسم کاربری گیت‌هابت را اینجا بنویس — فقط همین یک کار</label>
+    <div class="row">
+      <input id="ghUser" data-default="biologyism" placeholder="biologyism" value="biologyism" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="hint">همین که تایپ کنی، همهٔ لینک‌های پایین خودشان پر می‌شوند؛ دیگر لازم نیست هیچ آدرسی را دستی بسازی.
+      (اگر خالی بگذاری، به‌جای اسمت نوشته شده <code>USERNAME</code>.)</div>
+  </div>
+
+  <div class="sec" style="border-color:#2A4A34">
+    <div class="sec-head">
+      <div class="sec-num">⚡</div>
+      <h2>راه سریع — ۵ کلیک تا فیلترشکن</h2>
+    </div>
+    <div class="sec-time">۱۵ دقیقه کار + ۵ دقیقه انتظار · هیچ برنامه‌ای روی لپ‌تاپ نصب نمی‌شود</div>
+
+    <div class="box ok">
+      <span class="t">قبل از هر چیز: سه چیز را بدان</span>
+      <b>۱)</b> همه‌چیز داخل مرورگر است — نه Android Studio، نه JDK، نه هیچ نصبی.
+      <b>۲)</b> با <b>۵ گیگابایت</b> فضای خالی روی C هم راحت انجام می‌شود، چون فقط چند فایل کوچک دانلود می‌کنی.
+      <b>۳)</b> اسم مخزن را در همهٔ این راهنما <code>myvpn</code> گذاشته‌ام؛ هر جا این اسم را دیدی، همان است.
+    </div>
+
+    <a class="card" data-tpl="https://github.com/new" target="_blank">
+      <span class="n">۱</span>
+      <span>
+        <span class="ttl">مخزن بساز</span>
+        <span class="sub">Repository name: <code>myvpn</code> · گزینهٔ <b>Public</b> · تیک <b>Add a README</b> · دکمهٔ سبز <b>Create repository</b></span>
+        <span class="url">github.com/new</span>
+      </span>
+    </a>
+
+    <a class="card" data-tpl="https://github.com/{u}/myvpn/upload/main" target="_blank">
+      <span class="n">۲</span>
+      <span>
+        <span class="ttl">پروژه را آپلود کن</span>
+        <span class="sub">این لینک را باز کن، پوشهٔ <code>personal-vpn</code> را از ویندوز <b>بکش</b> و داخل صفحه <b>رها کن</b>، بعد <b>Commit changes</b>. (سنگین نیست: کل پروژه کمتر از ۱ مگابایت است.)</span>
+        <span class="url" data-tpl="https://github.com/{u}/myvpn/upload/main"></span>
+      </span>
+    </a>
+
+    <a class="card" data-tpl="https://github.com/{u}/myvpn/settings/actions" target="_blank">
+      <span class="n">۳</span>
+      <span>
+        <span class="ttl">به ربات اجازهٔ نوشتن بده</span>
+        <span class="sub">در بخش <b>Workflow permissions</b> گزینهٔ <b>Read and write permissions</b> را بزن ← <b>Save</b>. (بدون این، ربات لیست را منتشر نمی‌کند.)</span>
+        <span class="url" data-tpl="https://github.com/{u}/myvpn/settings/actions"></span>
+      </span>
+    </a>
+
+    <a class="card" data-tpl="https://github.com/{u}/myvpn/actions/workflows/collect.yml" target="_blank">
+      <span class="n">۴</span>
+      <span>
+        <span class="ttl">ربات را یک بار روشن کن</span>
+        <span class="sub">دکمهٔ <b>Run workflow</b> (سمت راست) ← دوباره <b>Run workflow</b> ← ۳ تا ۷ دقیقه صبر. این ربات لیست کانفیگ‌های سالم را می‌سازد.</span>
+        <span class="url" data-tpl="https://github.com/{u}/myvpn/actions/workflows/collect.yml"></span>
+      </span>
+    </a>
+
+    <a class="card" data-tpl="https://github.com/{u}/myvpn/actions/workflows/build-apk.yml" target="_blank">
+      <span class="n">۵</span>
+      <span>
+        <span class="ttl">فایل نصب اندروید را بساز</span>
+        <span class="sub"><b>Run workflow</b> ← ۲ تا ۵ دقیقه صبر ← بعد APK را از بخش <b>Artifacts</b> بردار. گیت‌هاب خودش می‌سازد؛ روی لپ‌تاپ تو هیچ‌چیز نصب نمی‌شود.</span>
+        <span class="url" data-tpl="https://github.com/{u}/myvpn/actions/workflows/build-apk.yml"></span>
+      </span>
+    </a>
+
+    <div class="box bad">
+      <span class="t">مهم‌ترین تلهٔ کل راهنما — پوشهٔ .github</span>
+      مرورگر موقع کشیدن‌ورها کردن آپلود، فایل‌ها و پوشه‌هایی که اسمشان با نقطه شروع می‌شود
+      (<code>.github</code> و <code>.gitignore</code>) را <b>بی‌صدا رد می‌کند</b>.
+      نشانه‌اش: بعد از آپلود، در لیست فایل‌های مخزن نه <code>.github</code> را می‌بینی نه
+      <code>.gitignore</code> را — و تب Actions خالی می‌ماند و هیچ رباتی کار نمی‌کند.
+      <br><b>راه‌حل ۳۰ ثانیه‌ای:</b> در ویندوز پوشهٔ پروژه را باز کن ← تب <b>View</b> ←
+      <b>Show</b> ← <b>Hidden items</b> را تیک بزن ← حالا پوشهٔ <code>.github</code> پیدا می‌شود ←
+      همین یک پوشه را بکش و در صفحهٔ <code>…/upload/main</code> رها کن ← <b>Commit changes</b>.
+      بقیهٔ فایل‌ها از قبل سر جایشان هستند.
+    </div>
+
+    <details>
+      <summary>اگر پوشهٔ .github آپلود نشد — محتوای آماده برای کپی (دکمهٔ کپی کار می‌کند)</summary>
+      <div class="inner">
+        <p class="small">در گیت‌هاب: <b>Add file</b> ← <b>Create new file</b> ← اسم دقیق را بنویس ←
+          محتوا را بچسبان ← <b>Commit changes</b>. برای هر دو فایل جدا انجام بده.</p>
+      <h3 style="margin-top:18px">فایل اول — ساخت APK اندروید</h3>
+      <p class="small">اسم فایل در گیت‌هاب: <code>.github/workflows/build-apk.yml</code></p>
+      <div class="code">
+        <button class="copy">کپی</button>
+        <pre>name: build-apk
+
+# Builds the Android APK on GitHub's servers — nothing is installed on your
+# computer. Download the finished APK from the "Artifacts" section of the run.
+#
+# Why this exists: a full Android Studio install needs ~8 GB of free disk.
+# This needs zero. Press "Run workflow" and wait ~10 minutes.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+env:
+  LIBBOX_VERSION: "1.14.4-fix.1"
+  LIBBOX_URL: "https://github.com/benisonchan/sing-box-jitpack/releases/download/1.14.4-fix.1/libbox.aar"
+  LIBBOX_SHA256: "75942ac94de2ae2e888034a4ec67ccbdfd11fee5eba4437f5158d7408de10509"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download and verify libbox.aar
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/libs
+          curl -L --fail --retry 3 --retry-delay 5 \
+            "$LIBBOX_URL" -o android/app/libs/libbox.aar
+          echo "$LIBBOX_SHA256  android/app/libs/libbox.aar" | sha256sum -c -
+          ls -lh android/app/libs/libbox.aar
+
+      - name: Make sure SDK 34 is installed
+        run: |
+          SDKMANAGER="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses &gt; /dev/null 2&gt;&amp;1 || true
+            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" &gt; /dev/null 2&gt;&amp;1 || true
+          else
+            echo "sdkmanager not found — assuming the runner image already has SDK 34"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Show result
+        run: |
+          ls -lh android/app/build/outputs/apk/release/
+          echo "### APK" &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          ls -lh android/app/build/outputs/apk/release/ &gt;&gt; "$GITHUB_STEP_SUMMARY"
+          echo '```' &gt;&gt; "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JungleMan-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 90
+</pre>
+      </div>
+      <h3 style="margin-top:18px">فایل دوم — ربات جمع‌آوری کانفیگ</h3>
+      <p class="small">اسم فایل در گیت‌هاب: <code>.github/workflows/collect.yml</code></p>
+      <div class="code">
+        <button class="copy">کپی</button>
+        <pre>name: collect-configs
+
+# Public repo -&gt; GitHub Actions minutes are free and unlimited, so this can run
+# as often as you like. It refreshes a deep-tested, ranked list of free configs.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "how many links to publish"
+        default: "200"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect and deep-test
+        run: |
+          python tools/collect.py \
+            --limit "${{ github.event.inputs.limit || 200 }}" \
+            --workers 16 \
+            --deep 30 \
+            --out data
+        env:
+          PYTHONUNBUFFERED: "1"
+
+      - name: Show summary
+        run: |
+          echo "### Fresh configs" &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo '```json' &gt;&gt; $GITHUB_STEP_SUMMARY
+          cat data/stats.json &gt;&gt; $GITHUB_STEP_SUMMARY
+          echo '```' &gt;&gt; $GITHUB_STEP_SUMMARY
+          head -c 300 data/best.txt &gt;&gt; $GITHUB_STEP_SUMMARY || true
+
+      # Publish to an orphan `data` branch so the main branch stays clean and
+      # the history of this branch stays one commit deep (no repo bloat).
+      - name: Publish to data branch
+        run: |
+          rm -rf /tmp/publish
+          mkdir -p /tmp/publish
+          cp data/best.txt data/best.json data/stats.json /tmp/publish/
+          cd /tmp/publish
+          git init -q
+          git checkout -qb data
+          git add -A
+          git -c user.name="vpn-collector" -c user.email="bot@users.noreply.github.com" \
+              commit -qm "configs $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -f \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" \
+            data
+</pre>
+      </div>
+      </div>
+    </details>
+
+    <div class="box info">
+      <span class="t">بعد از این ۵ کلیک</span>
+      فایل <code>app-release.apk</code> را روی گوشی نصب کن ← بخش <a href="#android">۳</a> (خیلی کوتاه است).<br>
+      اپ ویندوز ← بخش <a href="#windows">۲</a> (فقط نصب پایتون + دوبار کلیک).<br>
+      دادن به ۲۵ نفر ← بخش <a href="#share">۶</a>.
+    </div>
+
+    <details>
+      <summary>همهٔ لینک‌های این راهنما در یک جا (برای بعداً)</summary>
+      <div class="inner">
+        <table class="tbl">
+          <tr><th style="width:230px">چه کاری</th><th>لینک</th></tr>
+          <tr><td>ساخت مخزن</td><td><a data-tpl="https://github.com/new" data-label="github.com/new" target="_blank">github.com/new</a></td></tr>
+          <tr><td>آپلود فایل‌های پروژه</td><td><a data-tpl="https://github.com/{u}/myvpn/upload/main" data-label="github.com/{u}/myvpn/upload/main" target="_blank">github.com/{u}/myvpn/upload/main</a></td></tr>
+          <tr><td>اجازهٔ نوشتن برای ربات</td><td><a data-tpl="https://github.com/{u}/myvpn/settings/actions" data-label="github.com/{u}/myvpn/settings/actions" target="_blank">github.com/{u}/myvpn/settings/actions</a></td></tr>
+          <tr><td>اجرای ربات لیست کانفیگ</td><td><a data-tpl="https://github.com/{u}/myvpn/actions/workflows/collect.yml" data-label="github.com/{u}/myvpn/actions/workflows/collect.yml" target="_blank">github.com/{u}/myvpn/actions/workflows/collect.yml</a></td></tr>
+          <tr><td>ساخت APK اندروید</td><td><a data-tpl="https://github.com/{u}/myvpn/actions/workflows/build-apk.yml" data-label="github.com/{u}/myvpn/actions/workflows/build-apk.yml" target="_blank">github.com/{u}/myvpn/actions/workflows/build-apk.yml</a></td></tr>
+          <tr><td>دانلود همهٔ APKهای ساخته‌شده</td><td><a data-tpl="https://github.com/{u}/myvpn/actions" data-label="github.com/{u}/myvpn/actions" target="_blank">github.com/{u}/myvpn/actions</a></td></tr>
+          <tr><td>آدرس لیست سالم‌ها (برای هر دو اپ)</td><td><a data-tpl="https://raw.githubusercontent.com/{u}/myvpn/data/best.txt" data-label="raw.githubusercontent.com/{u}/myvpn/data/best.txt" target="_blank">raw.githubusercontent.com/{u}/myvpn/data/best.txt</a></td></tr>
+          <tr><td>پایتون (برای اپ ویندوز)</td><td><a data-tpl="https://www.python.org/downloads/" data-label="python.org/downloads" target="_blank">python.org/downloads</a></td></tr>
+          <tr><td>هستهٔ libbox.aar (فقط راه پشتیبان)</td><td><a data-tpl="https://github.com/benisonchan/sing-box-jitpack/releases/tag/1.14.4-fix.1" data-label="دانلود libbox.aar" target="_blank">دانلود libbox.aar</a></td></tr>
+          <tr><td>Android Studio (فقط راه پشتیبان)</td><td><a data-tpl="https://developer.android.com/studio" data-label="developer.android.com/studio" target="_blank">developer.android.com/studio</a></td></tr>
+        </table>
+        <p class="small">اگر اسم مخزن را چیزی غیر از <code>myvpn</code> گذاشتی، در لینک‌ها همین کلمه را عوض کن.</p>
+      </div>
+    </details>
+  </div>
+
+
+    </div>
+  </details>
+
+  <div class="toc">
+    <a href="#now">🚀 از همین‌جا شروع کن</a>
+    <a href="#fast">⚡ از صفر: ۵ کلیک</a>
+    <a href="#need">۰) چه چیزهایی لازم داری</a>
+    <a href="#github">۱) ربات گیت‌هاب</a>
+    <a href="#windows">۲) اپ ویندوز</a>
+    <a href="#android">۳) اپ اندروید</a>
+    <a href="#logo">۴) لوگو و اسم</a>
+    <a href="#modes">۵) سه حالت</a>
+    <a href="#share">۶) دادن به ۲۵ نفر</a>
+    <a href="#fix">۷) اگر خراب شد</a>
+    <a href="#words">۸) واژه‌نامه</a>
+  </div>
+
+  <!-- ================= WHAT ================= -->
+  <div class="sec">
+    <div class="sec-head">
+      <div class="sec-num">🎯</div>
+      <h2>آخرش چه چیزی درست می‌شود؟</h2>
+    </div>
+    <div class="grid">
+      <div class="mini">
+        <div class="ic">🤖</div>
+        <b>یک ربات روی گیت‌هاب</b>
+        <span>هر ۱۵ دقیقه خودش کانفیگ‌های رایگان را جمع می‌کند، تست می‌کند و لیست سالم‌ها را می‌گذارد.</span>
+      </div>
+      <div class="mini">
+        <div class="ic">🖥</div>
+        <b>اپ ویندوز</b>
+        <span>با یک دکمه وصل می‌شود. حتی می‌توانی از آن یک فایل exe بسازی و روی هر ویندوزی ببری.</span>
+      </div>
+      <div class="mini">
+        <div class="ic">📱</div>
+        <b>اپ اندروید</b>
+        <span>از همان لیست استفاده می‌کند. می‌توانی فایل نصب (APK) بسازی و به دوستانت بدهی.</span>
+      </div>
+      <div class="mini">
+        <div class="ic">🔐</div>
+        <b>دسترسی برای ۲۵ نفر</b>
+        <span>هر نفر یک آدرس مخفی مخصوص خودش می‌گیرد؛ نه عمومی می‌شود، نه کسی لیست بقیه را می‌بیند.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 0. NEEDS ================= -->
+  <div class="sec" id="need">
+    <div class="sec-head">
+      <div class="sec-num">۰</div>
+      <h2>قبل از شروع — چه چیزهایی لازم داری</h2>
+    </div>
+    <div class="sec-time">۵ دقیقه برای آماده‌سازی</div>
+
+    <table class="tbl">
+      <tr><th style="width:150px">چه چیزی</th><th>توضیح</th></tr>
+      <tr><td>کامپیوتر ویندوز</td><td>ویندوز ۱۰ یا ۱۱ و حداقل ۸ گیگابایت رم. فضای خالی لازم: حدود <b>۱ گیگابایت</b> — پس <b>۵ گیگابایت خالیِ تو کافی است</b>، چون هیچ برنامهٔ سنگینی نصب نمی‌کنیم (نه Android Studio، نه SDK).</td></tr>
+      <tr><td>اینترنت</td><td>حدود <b>۳۰۰ مگابایت</b> دانلود (فایل نصب اندروید ۱۵ تا ۲۵ مگ + پایتون ۲۵ مگ + بقیهٔ چیزها). فقط آپلود پروژه هم اینترنت می‌خواهد.</td></tr>
+      <tr><td>اکانت گیت‌هاب</td><td>نداری؟ در بخش ۱ با هم می‌سازیم. رایگان است.</td></tr>
+      <tr><td>گوشی اندروید</td><td>اندروید ۷ به بالا + کابل USB. برای تست اپ اندروید. (اگر نداری، فقط اپ ویندوز را بساز؛ بقیهٔ کارها همان است.)</td></tr>
+      <tr><td>حوصله</td><td>بار اول حدود ۱٫۵ تا ۲ ساعت. بار دوم ۱۰ دقیقه.</td></tr>
+      <tr><td>پول</td><td><b>هیچ.</b> همهٔ چیزهایی که نصب می‌کنیم رایگان‌اند.</td></tr>
+    </table>
+
+    <div class="box info">
+      <span class="t">لازم نیست همه را یک‌جا انجام بدهی</span>
+      ترتیب پیشنهادی: اول <b>بخش ۱</b> (ربات)، بعد <b>بخش ۲</b> (اپ ویندوز) — با همین دو تا کارت راه می‌افتد.
+      بعد که حوصله داشتی سراغ <b>بخش ۳</b> (اندروید) برو.
+    </div>
+
+    <div class="box warn">
+      <span class="t">مهم‌ترین نکتهٔ کل راهنما</span>
+      هر جا نوشته شده «<b>در پوشهٔ فلان</b>»، منظورم همان پوشهٔ پروژه است
+      (<code>personal-vpn</code>). اگر پوشه را جای دیگری گذاشتی، اشکالی ندارد — فقط بدان کجاست.
+    </div>
+  </div>
+
+  <!-- ================= 1. GITHUB ================= -->
+  <div class="sec" id="github">
+    <div class="sec-head">
+      <div class="sec-num">۱</div>
+      <h2>ربات گیت‌هاب (مغزِ ماجرا)</h2>
+    </div>
+    <div class="sec-time">۳۰ دقیقه</div>
+
+    <p class="lead">این ربات کاری می‌کند که هیچ فیلترشکنی رایگان انجام نمی‌دهد: هر ۱۵ دقیقه
+      ۶۰۰ کانفیگ را زنده تست می‌کند، از داخل هرکدام یوتیوب و Google AI Studio را باز می‌کند
+      و فقط سالم‌ها را در یک فایل کوچک می‌گذارد. اپ‌ها همان فایل را می‌خوانند، پس در چند ثانیه وصل می‌شوند.</p>
+
+    <div class="box ok">
+      <span class="t">اکانت گیت‌هاب داری؟ پس این بخش برایت ۵ قدم است، نه ۷</span>
+      قدم ساخت اکانت را رد کن و از قدم بعد شروع کن.
+      <span class="small">(اکانت نداشتی: <a href="https://github.com/signup" target="_blank">github.com/signup</a>)</span>
+    </div>
+
+    <div class="box info">
+      <span class="t">این بخش دقیقاً همان «راه سریع» بالاست، فقط با توضیح بیشتر</span>
+      اگر بالای صفحه اسم کاربری‌ات را نوشتی و روی ۵ کارت کلیک کردی، این بخش را بلدی — می‌توانی
+      بروی سراغ بخش <a href="#android">۳</a>.
+    </div>
+
+    <div class="step">
+      <div class="step-num">۲</div>
+      <div class="step-body">
+        <p><b>یک مخزن (Repository) بساز.</b> برو به
+          <a href="https://github.com/new" target="_blank">github.com/new</a> و:</p>
+        <ul>
+          <li><b>Repository name:</b> بنویس <code>myvpn</code>
+              <span class="small">— همهٔ لینک‌های این راهنما همین اسم را دارند</span></li>
+          <li><b>Public</b> را انتخاب کن — <span style="color:var(--red)">حتماً عمومی!</span> چون فقط در مخزن عمومی،
+              ربات گیت‌هاب نامحدود و رایگان کار می‌کند.</li>
+          <li>تیک <b>Add a README file</b> را بزن.</li>
+          <li>دکمهٔ سبز <b>Create repository</b>.</li>
+        </ul>
+        <div class="box bad">
+          <span class="t">داخل این مخزن هیچ رمز و کلیدی نگذار</span>
+          فقط فایل‌های پروژه می‌روند بالا. لینک سرور شخصی (اگر روزی ساختی) و آدرس‌های مخفی دوستانت
+          هرگز نباید اینجا باشند.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> انجام شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۳</div>
+      <div class="step-body">
+        <p><b>فایل‌های پروژه را آپلود کن.</b> ساده‌ترین راه، بدون نصب هیچ برنامه‌ای —
+          این لینک را باز کن:</p>
+        <p><a data-tpl="https://github.com/{u}/myvpn/upload/main"
+              data-label="github.com/{u}/myvpn/upload/main" target="_blank"></a></p>
+        <ol>
+          <li>صفحهٔ آپلود باز می‌شود (اگر باز نشد: در صفحهٔ مخزن ← <b>Add file</b> ← <b>Upload files</b>).</li>
+          <li>یک پنجرهٔ ویندوز باز کن و برو داخل پوشهٔ <code>personal-vpn</code>.</li>
+          <li>همهٔ فایل‌ها و پوشه‌ها را انتخاب کن: <span class="kbd">Ctrl</span> + <span class="kbd">A</span></li>
+          <li>آن‌ها را <b>بکش</b> و داخل صفحهٔ مرورگر <b>رها کن</b>.</li>
+          <li>صبر کن تا همه بالا بروند، بعد پایین صفحه دکمهٔ سبز <b>Commit changes</b> را بزن.</li>
+        </ol>
+        <div class="box info">
+          <span class="t">اگر پوشهٔ .github آپلود نشد (برای هر دو فایل)</span>
+          بعضی مرورگرها پوشه‌هایی که اسمشان با نقطه شروع می‌شود را رد می‌کنند. اگر بعد از Commit،
+          تب <b>Actions</b> خالی بود، این دو فایل را دستی بساز — برای هر کدام:
+          <br><b>Add file</b> ← <b>Create new file</b> ← در کادر اسم دقیقاً بنویس
+          <code>.github/workflows/collect.yml</code> (بعدش دفعهٔ دوم:
+          <code>.github/workflows/build-apk.yml</code>) ← فایل هم‌نام را از پوشهٔ پروژه با
+          <b>Notepad</b> باز کن ← <b>Ctrl+A</b> ← <b>Ctrl+C</b> ← در کادر بزرگ <b>Ctrl+V</b> ←
+          <b>Commit changes</b>.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> انجام شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۴</div>
+      <div class="step-body">
+        <p><b>به ربات اجازهٔ نوشتن بده.</b> بدون این مرحله ربات نمی‌تواند نتیجه را منتشر کند.
+          این لینک مستقیم همان صفحه است:</p>
+        <p><a data-tpl="https://github.com/{u}/myvpn/settings/actions"
+              data-label="github.com/{u}/myvpn/settings/actions" target="_blank"></a></p>
+        <ol>
+          <li>بالای صفحهٔ مخزن ← تب <b>Settings</b> (اگر لینک بالا باز نشد)</li>
+          <li>در ستون چپ ← <b>Actions</b> ← <b>General</b></li>
+          <li>پایین صفحه، بخش <b>Workflow permissions</b>:
+              گزینهٔ <b>Read and write permissions</b> را انتخاب کن.</li>
+          <li><b>Save</b> را بزن.</li>
+        </ol>
+        <label class="check"><input type="checkbox" class="ck"> انجام شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۵</div>
+      <div class="step-body">
+        <p><b>اولین اجرا را دستی شروع کن.</b> لینک مستقیم:</p>
+        <p><a data-tpl="https://github.com/{u}/myvpn/actions/workflows/collect.yml"
+              data-label="github.com/{u}/myvpn/actions/workflows/collect.yml" target="_blank"></a></p>
+        <ol>
+          <li>تب <b>Actions</b> ← در ستون چپ روی <b>collect-configs</b> کلیک کن.</li>
+          <li>سمت راست دکمهٔ <b>Run workflow</b> ← دوباره دکمهٔ سبز <b>Run workflow</b>.</li>
+          <li>صفحه را Refresh کن؛ یک ردیف زرد شروع می‌شود و بعد از ۳ تا ۷ دقیقه تیک سبز می‌خورد.</li>
+        </ol>
+        <div class="box ok">
+          <span class="t">چه می‌بینی</span>
+          زیر مرحلهٔ <b>Collect and deep-test</b> چیزی شبیه این:
+          <code>{"alive": 50, "published": 50, "tiers": {"A": 40, "B": 7}}</code>
+          <br>یعنی از ۶۰ کانفیگ تست‌شده، ۵۰ تا زنده بودند و ۴۰ تا همه‌جا را باز می‌کردند (کلاس A).
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> تیک سبز گرفتم</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۶</div>
+      <div class="step-body">
+        <p><b>آدرسی که اپ‌ها لازم دارند را بردار.</b></p>
+        <ol>
+          <li>در صفحهٔ اصلی مخزن، روی دکمهٔ شاخه‌ها (بالای لیست فایل‌ها، معمولاً نوشته <code>main</code>) کلیک کن.</li>
+          <li>شاخهٔ <b>data</b> را انتخاب کن.</li>
+          <li>روی <code>best.txt</code> کلیک کن ← دکمهٔ <b>Raw</b> (بالا سمت راست).</li>
+          <li>آدرس بالای مرورگر را کامل کپی کن. باید شبیه این باشد:</li>
+        </ol>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre data-tpl="https://raw.githubusercontent.com/{u}/myvpn/data/best.txt">https://raw.githubusercontent.com/USERNAME/myvpn/data/best.txt</pre>
+        </div>
+        <p class="small">اگر بالای صفحه اسم کاربری‌ات را نوشته باشی، آدرس بالا خودش پر شده است —
+          کافی است دکمهٔ «کپی» را بزنی. <b>لینک مستقیم همان فایل:</b>
+          <a data-tpl="https://raw.githubusercontent.com/{u}/myvpn/data/best.txt"
+             data-label="باز کردن best.txt" target="_blank"></a></p>
+        <label class="check"><input type="checkbox" class="ck"> آدرس را کپی کردم</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۷</div>
+      <div class="step-body">
+        <p><b>تمام — از این به بعد خودکار است.</b> فایل
+          <code>.github/workflows/collect.yml</code> به گیت‌هاب می‌گوید هر ۱۵ دقیقه این کار را تکرار کند:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>- cron: "*/15 * * * *"     # هر ۱۵ دقیقه</pre>
+        </div>
+        <div class="box warn">
+          <span class="t">دو نکتهٔ کوچک</span>
+          <b>۱)</b> اگر ۶۰ روز هیچ فعالیتی در مخزن نباشد، گیت‌هاب ربات زمان‌بندی‌شده را خودش خاموش می‌کند.
+          هر یکی-دو ماه یک بار به تب Actions سر بزن و اگر خاموش بود دوباره Run کن.
+          <br><b>۲)</b> مخزن را <b>Delete</b> نکن؛ اگر پاک شود، هم ربات می‌رود هم لیست.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> بخش ۱ تمام</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 2. WINDOWS ================= -->
+  <div class="sec" id="windows">
+    <div class="sec-head">
+      <div class="sec-num">۲</div>
+      <h2>اپ ویندوز</h2>
+    </div>
+    <div class="sec-time">۱۵ دقیقه</div>
+
+    <div class="step">
+      <div class="step-num">۱</div>
+      <div class="step-body">
+        <p><b>پایتون را نصب کن.</b> برو به <a href="https://www.python.org/downloads/" target="_blank">python.org/downloads</a>
+          ← دکمهٔ زرد بزرگ <b>Download Python 3.x</b> ← فایل را باز کن.</p>
+        <div class="box bad">
+          <span class="t">مهم‌ترین تیک کل راهنما</span>
+          در اولین صفحهٔ نصب، پایین صفحه یک تیک کوچک هست:
+          <b>Add python.exe to PATH</b> — <b>حتماً</b> بزنش. بعد <b>Install Now</b>.
+          اگر این تیک را نزنی، برنامه اجرا نمی‌شود و خطای
+          <code>python is not recognized</code> می‌گیری.
+        </div>
+        <p class="small">اگر درایو C پُر است: به‌جای <b>Install Now</b>، گزینهٔ
+          <b>Customize installation</b> را بزن و مسیر نصب را بکن
+          <code>D:\Python</code> (حدود ۱۵۰ مگابایت جابه‌جا می‌شود). تیک
+          <b>Add python.exe to PATH</b> را هم یادت نرود.</p>
+        <p>برای اطمینان: کلید <span class="kbd">Win</span> + <span class="kbd">R</span> ← بنویس
+          <code>cmd</code> ← Enter ← در پنجرهٔ سیاه بنویس:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>python --version</pre>
+        </div>
+        <p class="small">باید چیزی مثل <code>Python 3.12.4</code> چاپ شود. اگر خطا داد، پایتون را حذف و
+          دوباره با آن تیک نصب کن.</p>
+        <label class="check"><input type="checkbox" class="ck"> پایتون نصب شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۲</div>
+      <div class="step-body">
+        <p><b>برنامه را اجرا کن.</b> برو داخل پوشهٔ <code>personal-vpn\windows</code> و روی
+          <b>run.bat</b> دوبار کلیک کن.</p>
+        <ul>
+          <li>ویندوز یک پنجرهٔ آبی می‌پرسد «Do you want to allow…» → <b>Yes</b>.
+              (این اجازه برای حالت TUN لازم است که کل سیستم از فیلترشکن رد شود.)</li>
+          <li>بار اول، برنامه هستهٔ <code>sing-box</code> را خودش دانلود می‌کند (حدود ۳۰ مگابایت).</li>
+        </ul>
+        <div class="box ok">
+          <span class="t">چه می‌بینی</span>
+          یک پنجره با سه تب: <b>۱) سریع</b> · <b>۲) امن / آی‌پی ثابت</b> · <b>۳) اضطراری</b>
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> پنجره باز شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۳</div>
+      <div class="step-body">
+        <p><b>آدرس ربات را به برنامه بده.</b> در قسمت «تنظیمات» بالای پنجره:</p>
+        <ol>
+          <li>در کادر <b>آدرس به‌روزرسانی</b>، همان آدرسی که در بخش ۱ گام ۶ کپی کردی را بچسبان.</li>
+          <li>دکمهٔ <b>ذخیره</b> را بزن.</li>
+        </ol>
+        <label class="check"><input type="checkbox" class="ck"> ذخیره شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۴</div>
+      <div class="step-body">
+        <p><b>وصل شو.</b></p>
+        <ol>
+          <li>تب <b>۱) سریع</b> ← دکمهٔ <b>به‌روزرسانی از سرور</b> (۳ تا ۱۰ ثانیه).</li>
+          <li>جدول پر می‌شود؛ ستون «کلاس» باید <b>A</b> باشد (یعنی همه‌جا باز می‌شود).</li>
+          <li>دکمهٔ <b>⚡ اتصال به بهترین</b>.</li>
+          <li>چند ثانیه بعد، پایین پنجره آی‌پی خروجی و پورت پروکسی را می‌بینی.</li>
+          <li>مرورگر را باز کن و برو به <a href="https://www.youtube.com" target="_blank">youtube.com</a> و
+              <a href="https://aistudio.google.com" target="_blank">aistudio.google.com</a>.</li>
+        </ol>
+        <div class="box info">
+          <span class="t">دکمهٔ «تست کامل» چه فرقی دارد؟</span>
+          «به‌روزرسانی از سرور» از لیست آمادهٔ ربات استفاده می‌کند (سریع).
+          «تست کامل» خودش ۶۰۰ کانفیگ را تست می‌کند (۳ تا ۶ دقیقه) — برای وقتی که هنوز ربات را نساخته‌ای.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> یوتیوب باز شد ✅</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۵</div>
+      <div class="step-body">
+        <p><b>(اختیاری) یک فایل exe بساز</b> تا روی هر ویندوزی بدون نصب پایتون کار کند:</p>
+        <p>روی <b>build_exe.bat</b> در همان پوشه دوبار کلیک کن. چند دقیقه صبر کن.
+          نتیجه: <code>windows\dist\JungleMan\JungleMan.exe</code></p>
+        <p class="small">برای حالت TUN، روی exe راست‌کلیک ← <b>Run as administrator</b>.</p>
+        <label class="check"><input type="checkbox" class="ck"> (اختیاری) exe ساختم</label>
+      </div>
+    </div>
+
+    <div class="box info">
+      <span class="t">اگر می‌خواهی برنامه‌های دیگر هم از آن استفاده کنند (Proxifier و…)</span>
+      در هر سه حالت، یک پروکسی محلی روی این آدرس باز است:
+      <code>127.0.0.1:10808</code> (هم SOCKS5 هم HTTP). در Proxifier همین را بده.
+      در حالت TUN اصلاً لازم نیست، چون کل سیستم از تونل رد می‌شود.
+    </div>
+  </div>
+
+  <!-- ================= 3. ANDROID ================= -->
+    <!-- ================= 3. ANDROID ================= -->
+  <div class="sec" id="android">
+    <div class="sec-head">
+      <div class="sec-num">۳</div>
+      <h2>اپ اندروید — بدون نصب هیچ برنامه‌ای</h2>
+    </div>
+    <div class="sec-time">۱۰ دقیقه کار + ۵ دقیقه انتظار</div>
+
+    <div class="box ok">
+      <span class="t">این بخش را ۱۰۰٪ از داخل مرورگر انجام می‌دهی</span>
+      گیت‌هاب فایل نصبت را می‌سازد و تحویل می‌دهد. نه Android Studio، نه SDK، نه ۸ گیگابایت فضا.
+      با ۵ گیگابایت خالی هم راحت انجام می‌شود. (اگر بعداً خواستی خودت روی لپ‌تاپ بسازی،
+      انتهای همین بخش یک راه پشتیبان هست.)
+    </div>
+
+    <div class="step">
+      <div class="step-num">۱</div>
+      <div class="step-body">
+        <p><b>دکمهٔ ساخت را بزن.</b> این لینک صفحهٔ ساخت اپ را باز می‌کند:</p>
+        <p><a data-tpl="https://github.com/{u}/myvpn/actions/workflows/build-apk.yml"
+              data-label="github.com/{u}/myvpn/actions/workflows/build-apk.yml"
+              target="_blank"></a></p>
+        <p>سمت راست صفحه، دکمهٔ <b>Run workflow</b> ← دوباره دکمهٔ سبز <b>Run workflow</b>.</p>
+        <p>ردیفی زرد در لیست می‌آید. کار را در سرورِ گیت‌هاب انجام می‌دهد، پس می‌توانی
+          صفحه را ببندی و بروی سر کارت.</p>
+        <div class="box warn">
+          <span class="t">اگر نوشت «Workflow not found» یا صفحه خالی بود</span>
+          یعنی فایل <code>.github/workflows/build-apk.yml</code> داخل مخزنت نیست.
+          قدم ۲ راه سریع (آپلود پروژه) را دوباره انجام بده — یا اگر پوشهٔ <code>.github</code>
+          آپلود نمی‌شود، ببین بخش <a href="#github">۱</a> چه راهی گذاشته.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> Run workflow زدم</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۲</div>
+      <div class="step-body">
+        <p><b>فایل نصبت را بردار.</b> بعد از <b>۲ تا ۵ دقیقه</b> ردیف <b>سبز</b> می‌شود.
+          رویش کلیک کن ← پایین صفحه بخش <b>Artifacts</b> ← روی
+          <b>JungleMan-apk</b> کلیک کن ← یک فایل <b>zip</b> دانلود می‌شود
+          <span class="small">(حدود ۱۵ تا ۲۵ مگابایت)</span> ← از zip درش بیاور.</p>
+        <p>داخلش این فایل است: <code>app-release.apk</code></p>
+        <p><a data-tpl="https://github.com/{u}/myvpn/actions"
+              data-label="github.com/{u}/myvpn/actions" target="_blank"></a></p>
+        <div class="box info">
+          <span class="t">هر وقت چیزی را عوض کردی</span>
+          دوباره <b>Run workflow</b> بزن و APK جدید را دانلود کن. هر APK تا ۹۰ روز آنجا می‌ماند.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> فایل app-release.apk را دانلود کردم</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۳</div>
+      <div class="step-body">
+        <p><b>نصب روی گوشی.</b> فایل <code>app-release.apk</code> را به گوشی برسان —
+          ساده‌ترین راه: در تلگرام برای خودت بفرست (Saved Messages) و روی گوشی بازش کن.
+          یا با کابل به گوشی کپی کن.</p>
+        <ol>
+          <li>روی فایل روی گوشی بزن ← <b>Install</b>.</li>
+          <li>اگر نوشت «نصب از این منبع مجاز نیست»: در همان پیام دکمهٔ <b>Settings</b> را بزن ←
+              اجازهٔ <b>Install unknown apps</b> را برای آن برنامه روشن کن ← برگرد و دوباره نصب.</li>
+          <li>اپ به اسم <b>JungleMan</b> نصب می‌شود.</li>
+        </ol>
+        <div class="box ok">
+          <span class="t">این APK امضای «debug» دارد</span>
+          برای خودت و ۲۵ نفرت کاملاً کافی است. فقط برای گذاشتن در Google Play به کلید رسمی نیاز است.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> اپ روی گوشی نصب شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۴</div>
+      <div class="step-body">
+        <p><b>به اپ بگو لیست را از کجا بخواند.</b> (باید بخش <a href="#github">۱</a> یا قدم ۴ راه سریع را انجام داده باشی.)</p>
+        <p>اپ را باز کن ← در کادر <b>آدرس به‌روزرسانی خودکار</b> این آدرس را بچسبان:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre data-tpl="https://raw.githubusercontent.com/{u}/myvpn/data/best.txt">https://raw.githubusercontent.com/USERNAME/myvpn/data/best.txt</pre>
+        </div>
+        <p>بعد: <b>ذخیره تنظیمات</b> ← <b>به‌روزرسانی</b> ← حالت <b>⚡ سریع</b> ← <b>اتصال</b> ←
+          اگر اندروید پرسید «فیلترشکن می‌خواهد وصل شود»، <b>OK</b>.</p>
+        <div class="box ok">
+          <span class="t">چه می‌بینی</span>
+          «متصل ✓» + آی‌پی خروجی + سرعت + خط <code>پروکسی محلی: 127.0.0.1:2080</code>
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> روی گوشی وصل شدم ✅</label>
+      </div>
+    </div>
+
+    <details>
+      <summary>راه پشتیبان — اگر خواستی خودت روی لپ‌تاپ بسازی (Android Studio، حدود ۸ گیگ فضا)</summary>
+      <div class="inner">
+        <div class="box warn">
+          <span class="t">لازم نیست</span>
+          این ۸ مرحله فقط برای وقتی است که بخواهی کد اپ را عوض کنی یا از Artifacts گیت‌هاب
+          خوشت نیاید. برای استفادهٔ معمولی همان ۴ قدم بالا کافی است. (اگر C جا ندارد،
+          در Windows Settings مسیر نصب و SDK را روی درایو D بگذار.)
+        </div>
+
+<div class="step">
+      <div class="step-num">۱</div>
+      <div class="step-body">
+        <p><b>Android Studio را نصب کن.</b> برو به
+          <a href="https://developer.android.com/studio" target="_blank">developer.android.com/studio</a>
+          ← دکمهٔ <b>Download Android Studio</b> ← فایل ویندوز (حدود ۱٫۲ گیگابایت) ← نصب با
+          همهٔ گزینه‌های پیش‌فرض (<b>Next</b> تا آخر).</p>
+        <p>اولین بار که باز می‌کنی، یک پنجرهٔ <b>Setup Wizard</b> می‌آید:
+          گزینهٔ <b>Standard</b> را انتخاب و <b>Next</b> بزن. حالا ۲ تا ۳ گیگابایت دیگر دانلود می‌کند
+          (SDK). باید صبر کنی تا نوار تمام شود.</p>
+        <p class="small">اگر ویندوز از تو خواست چیزی نصب شود (مثل Hypervisor)، بله بزن.</p>
+        <label class="check"><input type="checkbox" class="ck"> Android Studio نصب و باز شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۲</div>
+      <div class="step-body">
+        <p><b>هستهٔ آماده (libbox.aar) را داخل پروژه بگذار.</b> این فایل، خودِ موتور
+          فیلترشکن است. دو راه داری:</p>
+
+        <h3>راه آسان (بدون ترمینال)</h3>
+        <ol>
+          <li>این صفحه را باز کن:
+            <a href="https://github.com/benisonchan/sing-box-jitpack/releases/tag/1.14.4-fix.1" target="_blank">صفحهٔ دانلود libbox.aar</a></li>
+          <li>روی <b>libbox.aar</b> کلیک کن تا دانلود شود (حدود ۱۱۸ مگابایت).</li>
+          <li>برو داخل پوشهٔ <code>android\app</code>. اگر پوشه‌ای به اسم <code>libs</code>
+              نبود، یکی بساز (راست‌کلیک ← New ← Folder ← اسمش را بگذار <code>libs</code>).</li>
+          <li>فایل دانلودشده را داخل <code>libs</code> ببر و اسمش را دقیقاً بگذار
+              <code>libbox.aar</code> <span class="small">(اگر ویندوز پسوندها را نشان نمی‌دهد و
+              اسمش شده <code>libbox.aar.aar</code>، این را درست کن)</span>.</li>
+        </ol>
+        <p class="small">نتیجه باید این باشد: <code>android\app\libs\libbox.aar</code></p>
+
+        <h3 style="margin-top:18px">راه دوم (با Git Bash، چک‌سام هم بررسی می‌شود)</h3>
+        <p>اگر Git را داری: داخل پوشهٔ <code>android</code> راست‌کلیک ← <b>Git Bash Here</b> ←
+          و این را بزن:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>./scripts/fetch-libbox.sh</pre>
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> فایل libbox.aar سر جایش است</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۳</div>
+      <div class="step-body">
+        <p><b>پروژه را باز کن.</b> در Android Studio: <b>Open</b> ← برو داخل
+          <code>personal-vpn\android</code> ← پوشه را انتخاب کن ← <b>OK</b>.</p>
+        <div class="box warn">
+          <span class="t">دقیقاً کدام پوشه؟</span>
+          باید پوشهٔ <code>android</code> را انتخاب کنی، نه <code>personal-vpn</code> و نه
+          <code>android\app</code>. اگر درست انتخاب کرده باشی، بالای پروژه اسم
+          <b>JungleMan</b> را می‌بینی.
+        </div>
+        <p>اگر پرسید <b>Trust project?</b> ← <b>Trust</b>. حالا پایین صفحه یک نوار در حال کار است:
+          <b>Gradle Sync</b>. بار اول ۵ تا ۱۵ دقیقه طول می‌کشد. صبر کن تا تمام شود.</p>
+        <div class="box info">
+          <span class="t">اگر چیزی خواست نصب کند</span>
+          ممکن است بگوید <b>SDK 34</b> یا <b>Build Tools</b> نیست ← روی لینک آبی کلیک کن،
+          تیک بزن و <b>Apply</b>/<b>Next</b> تا نصب شود.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> Gradle Sync تمام شد (بدون خطای قرمز)</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۴</div>
+      <div class="step-body">
+        <p><b>گوشی را آماده کن.</b> روی گوشی:</p>
+        <ol>
+          <li><b>Settings</b> ← <b>About phone</b> ← هفت بار روی <b>Build number</b> بزن
+              تا بگوید «You are now a developer».</li>
+          <li>برگرد به <b>Settings</b> ← <b>System</b> ← <b>Developer options</b> ←
+              <b>USB debugging</b> را روشن کن.</li>
+          <li>گوشی را با کابل به کامپیوتر وصل کن.</li>
+          <li>روی گوشی یک پنجره می‌آید: <b>Allow USB debugging?</b> ← <b>Allow</b>
+              (تیک «Always allow» را بزن).</li>
+        </ol>
+        <label class="check"><input type="checkbox" class="ck"> گوشی به کامپیوتر وصل است</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۵</div>
+      <div class="step-body">
+        <p><b>اجرا کن.</b> بالای Android Studio، کنار اسم گوشی خودت، دکمهٔ سبز مثلثی
+          <b>▶ Run</b> را بزن.</p>
+        <p>چند دقیقه طول می‌کشد. بعد اپ روی گوشی باز می‌شود. اولین بار یک پنجرهٔ
+          <b>Connection request</b> می‌آید ← <b>OK</b> (این اجازهٔ ساخت VPN است).</p>
+        <label class="check"><input type="checkbox" class="ck"> اپ روی گوشی باز شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۶</div>
+      <div class="step-body">
+        <p><b>در اپ تنظیم کن و وصل شو:</b> (نوشته‌های اپ انگلیسی است)</p>
+        <ol>
+          <li>دکمهٔ <b>☰</b> بالا-چپ را بزن تا منوی تنظیمات باز شود.</li>
+          <li>در کادر <b>Auto-update URL</b> همان آدرس <code>best.txt</code> را بچسبان.</li>
+          <li><b>SAVE</b> (منو خودش بسته می‌شود).</li>
+          <li>دکمهٔ <b>UPDATE</b> ← چند ثانیه صبر کن ← بالای صفحه تعداد کانفیگ‌ها را می‌بینی.</li>
+          <li>حالت <b>FAST</b> انتخاب باشد ← <b>CONNECT</b>.</li>
+          <li>اگر اندروید پرسید «فیلترشکن می‌خواهد وصل شود» ← <b>OK</b>.</li>
+        </ol>
+        <div class="box ok">
+          <span class="t">چه می‌بینی</span>
+          داخل دایره <b>ONLINE</b> + آی‌پی خروجی + سرعت دانلود/آپلود + خط
+          <code>Local proxy: 127.0.0.1:2080</code>
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> روی گوشی وصل شد ✅</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۷</div>
+      <div class="step-body">
+        <p><b>فایل نصب (APK) بساز تا به دیگران بدهی.</b></p>
+        <ol>
+          <li>منوی بالا ← <b>Build</b> ← <b>Build Bundle(s) / APK(s)</b> ← <b>Build APK(s)</b>.</li>
+          <li>پایین-راست یک پیام می‌آید: <b>APK(s) generated successfully</b> ← روی
+              <b>locate</b> کلیک کن.</li>
+          <li>فایلی که باز می‌شود <code>app-debug.apk</code> است. آن را کپی کن.</li>
+        </ol>
+        <p>برای نصب روی گوشی دیگران: فایل را بفرست (تلگرام/بلوتوث/کابل) ← روی گوشی بازش کن ←
+          اگر گفت «نصب از منبع ناشناس مجاز نیست»، <b>Settings</b> ← اجازه بده ← دوباره نصب کن.</p>
+        <div class="box warn">
+          <span class="t">یک نکته</span>
+          این APK با کلید «debug» امضا شده. برای خودت و ۲۵ نفر کاملاً کافی است.
+          فقط برای گذاشتن در Google Play به کلید رسمی نیاز داری.
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> APK ساختم</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۸</div>
+      <div class="step-body">
+        <p><b>اسم و آیکون اپ را عوض کن (اختیاری).</b> بخش ۴ را ببین.</p>
+        <label class="check"><input type="checkbox" class="ck"> بخش ۳ تمام</label>
+      </div>
+    </div>      </div>
+    </details>
+  </div>
+
+<div class="sec" id="logo">
+    <div class="sec-head">
+      <div class="sec-num">۴</div>
+      <h2>لوگو، اسم و ظاهر برنامه</h2>
+    </div>
+    <div class="sec-time">۱۰ دقیقه</div>
+
+    <p class="lead">لوگوی خودت (<b>Moein NG</b>) از قبل نصب شده است: همهٔ آیکون‌های اندروید،
+      آیکون گرد، آیکون تطبیقی اندروید ۸ به بالا، و آیکون ویندوز — همه از همان عکس ساخته شدند.
+      اگر دوستش داری، <b>هیچ کاری لازم نیست</b>. شکل واقعی‌اش روی گوشی را در
+      <a href="icon-preview.html"><code>icon-preview.html</code></a> ببین.</p>
+
+    <div class="grid">
+      <div class="mini">
+        <div class="ic">🎨</div>
+        <b>عوض کردن لوگو</b>
+        <span>هر عکس مربعی بده، با یک دستور همهٔ اندازه‌ها ساخته می‌شود.</span>
+      </div>
+      <div class="mini">
+        <div class="ic">✏️</div>
+        <b>عوض کردن اسم</b>
+        <span>یک خط در یک فایل. اسم زیر آیکون گوشی همین می‌شود.</span>
+      </div>
+      <div class="mini">
+        <div class="ic">🌈</div>
+        <b>عوض کردن رنگ</b>
+        <span>رنگ سبز فعلی را با هر رنگی که بخواهی عوض می‌کنی.</span>
+      </div>
+    </div>
+
+    <h3>۴.۱ — لوگو را عوض کن</h3>
+    <div class="step">
+      <div class="step-num">۱</div>
+      <div class="step-body">
+        <p>یک عکس <b>مربعی</b> (مثلاً ۵۱۲×۵۱۲ یا ۱۰۲۴×۱۰۲۴) با فرمت PNG یا JPG آماده کن و
+          اسمش را بگذار <code>logo.png</code> و در پوشهٔ <code>personal-vpn</code> بگذار.</p>
+        <p class="small">عکس از اینترنت هم می‌توانی بگیری. مهم: پس‌زمینه‌اش ساده باشد، چون در آیکون گوشی کوچک می‌شود.</p>
+        <div class="box info">
+          <span class="t">چرا بین اندروید ۷ و ۸ فرق هست؟</span>
+          اندروید ۸ به بالا خودش عکس را داخل قالب (دایره/مکعب گرد) می‌برد و گوشه‌ها را می‌بُرد.
+          اسکریپت این را از قبل حساب می‌کند تا آیکون روی هر گوشی <b>یک اندازه و یک شکل</b>
+          دیده شود. اگر خواستی لوگو داخل قالب بزرگ‌تر یا کوچک‌تر باشد، عدد
+          <code>--fg-scale</code> را عوض کن (پیش‌فرض <code>0.62</code>، عدد کمتر = کوچک‌تر).
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">۲</div>
+      <div class="step-body">
+        <p>در پنجرهٔ مشکی (cmd) داخل پوشهٔ <code>personal-vpn</code> این دو دستور را بزن:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>python -m pip install pillow
+python tools/make_icons.py logo.png</pre>
+        </div>
+        <p>این کار خودکار می‌سازد:</p>
+        <ul>
+          <li>همهٔ آیکون‌های اندروید (۴۸ تا ۱۹۲ پیکسل + آیکون گرد + آیکون تطبیقی اندروید ۸ به بالا)</li>
+          <li><code>windows\app.ico</code> برای فایل exe ویندوز</li>
+          <li><code>preview-512.png</code> برای اینکه نتیجه را ببینی</li>
+          <li><code>icon-preview.html</code> برای دیدن اینکه آیکون روی گوشی چه شکلی می‌شود
+              (هر چهار نوع اندروید + اندازه‌های واقعی)</li>
+        </ul>
+        <p>بعد کافی است اپ را دوباره Run کنی (اندروید) یا <code>build_exe.bat</code> را صدا بزنی (ویندوز).</p>
+        <label class="check"><input type="checkbox" class="ck"> لوگو عوض شد</label>
+      </div>
+    </div>
+
+    <h3>۴.۲ — اسم برنامه: JungleMan</h3>
+    <p>اسم برنامه را <b>JungleMan</b> گذاشتم؛ همه‌جا هم اعمال شده — اسم زیر آیکون گوشی،
+      عنوان پنجرهٔ ویندوز، اسم فایل exe، و حتی اسم VPN در تنظیمات اندروید. کاری لازم نیست.</p>
+    <div class="step">
+      <div class="step-num">۱</div>
+      <div class="step-body">
+        <p>اگر روزی خواستی عوضش کنی، این یک فایل است:</p>
+        <p><code>android\app\src\main\res\values\strings.xml</code></p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>&lt;string name="app_name"&gt;JungleMan&lt;/string&gt;</pre>
+        </div>
+        <p>برای ویندوز هم فایل <code>windows\main.py</code>، این خط:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>root.title("JungleMan")</pre>
+        </div>
+        <p class="small">اسم فایل exe هم در <code>windows\build_exe.bat</code> است
+          (<code>--name "JungleMan"</code>). اسم بسته‌بندی‌شدهٔ اندروید
+          (<code>com.personalvpn.free</code>) را عمداً دست نزدم — کاربر نمی‌بیندش و عوض کردنش
+          دردسر دارد.</p>
+        <label class="check"><input type="checkbox" class="ck"> اسم را دیدم و قبول دارم</label>
+      </div>
+    </div>
+    <h3>۴.۳ — رنگ برنامه را عوض کن (اختیاری)</h3>
+    <p>فایل <code>android\app\src\main\res\values\themes.xml</code>. رنگ برنامه را
+      <b>هم‌رنگ لوگویت</b> گذاشتم: <code>#F07848</code> (همان نارنجیِ لوگو — از خود عکس
+      برداشته شده). اگر مثلاً آبی می‌خواهی، همه‌جا <code>#F07848</code> را
+      به <code>#38BDF8</code> عوض کن.</p>
+    <p class="small">برای ویندوز، رنگ‌ها داخل خود <code>main.py</code> نوشته شده‌اند؛
+      دنبال <code>foreground="#1a7f37"</code> بگرد.</p>
+  </div>
+
+  <!-- ================= 5. MODES ================= -->
+  <div class="sec" id="modes">
+    <div class="sec-head">
+      <div class="sec-num">۵</div>
+      <h2>سه حالت — کِی کدام را بزنم؟</h2>
+    </div>
+    <div class="sec-time">۲ دقیقه خواندن، ولی مهم است</div>
+
+    <div class="modes">
+      <div class="mode f">
+        <h4>⚡ ۱) سریع</h4>
+        <p>حالت همیشگی. سریع‌ترین سرور سالم را انتخاب می‌کند و اگر یکی بمیرد، در چند ثانیه
+          بی‌صدا می‌رود سراغ بعدی. برای یوتیوب، اینستاگرام، دانلود، گیم.</p>
+      </div>
+      <div class="mode s">
+        <h4>🔒 ۲) امن / آی‌پی ثابت</h4>
+        <p>وقتی آی‌پی نباید عوض شود (مثلاً سایتی که با تغییر آی‌پی از حساب بیرونت می‌کند).
+          روی یک سرور قفل می‌شوی؛ اگر قطع شود به همان برمی‌گردد، نه سرور دیگر.</p>
+      </div>
+      <div class="mode e">
+        <h4>🛡 ۳) اضطراری</h4>
+        <p>وقتی بقیه کار نمی‌کند. فرگمنت TLS روشن می‌شود (DPI نمی‌تواند اسم سایت را بخواند)
+          و مسیرهای دوپله‌ای ساخته می‌شود. کندتر است ولی در فیلترینگ شدید باز می‌شود.</p>
+      </div>
+    </div>
+
+    <table class="tbl">
+      <tr><th style="width:180px">وضعیت</th><th>کدام حالت</th></tr>
+      <tr><td>استفادهٔ روزمره</td><td><b>⚡ سریع</b></td></tr>
+      <tr><td>سایت می‌گوید «آی‌پی شما عوض شده»</td><td><b>🔒 امن</b> — روی یک سرور قفل کن</td></tr>
+      <tr><td>یوتیوب باز می‌شود ولی AI Studio یا ChatGPT نه</td><td><b>🛡 اضطراری</b> (فرگمنت مشکل SNI را حل می‌کند)</td></tr>
+      <tr><td>همه چیز کند شده / اینترنت ملی</td><td><b>🛡 اضطراری</b> + تیک «فرگمنت تهاجمی»</td></tr>
+      <tr><td>حالت سریع مدام قطع می‌شود</td><td>در بخش امن، «قفل روی پایدارترین» را بزن</td></tr>
+    </table>
+
+    <div class="box info">
+      <span class="t">حقیقتی که باید بدانی</span>
+      آی‌پی <b>واقعاً ثابت</b> فقط با سرور خودت ممکن است، و سرور رایگان بدون کارت بانکی وجود ندارد
+      (Oracle برای ثبت‌نام کارت می‌خواهد). حالت «امن» بدون سرور هم آی‌پی را در طول استفاده
+      ثابت نگه می‌دارد و اگر روزی عوض شد، در گزارش هشدار می‌دهد. اگر روزی خواستی سرور بگیری،
+      فایل <code>server\install-xray.sh</code> و راهنمای <code>server\oracle-setup.md</code>
+      آماده است.
+    </div>
+  </div>
+
+  <!-- ================= 6. SHARING ================= -->
+  <div class="sec" id="share">
+    <div class="sec-head">
+      <div class="sec-num">۶</div>
+      <h2>دادن به ۲۵ نفر — بدون عمومی شدن</h2>
+    </div>
+    <div class="sec-time">۲۰ دقیقه</div>
+
+    <p class="lead">اگر یک لینک به همه بدهی و آن لینک پخش شود، سرورها می‌میرند.
+      راه‌حل: به هر نفر یک آدرس مخفی مخصوص خودش. اخراج یک نفر هم فقط پاک‌کردن همان آدرس است.</p>
+
+    <div class="step">
+      <div class="step-num">۱</div>
+      <div class="step-body">
+        <p><b>فایل لیست را از گیت‌هاب بگیر.</b> در صفحهٔ مخزن، شاخهٔ <code>data</code> را انتخاب کن ←
+          روی <code>best.txt</code> کلیک ← دکمهٔ <b>Download raw file</b> (آیکون دانلود).
+          فایل را داخل پوشهٔ <code>personal-vpn\data\</code> بگذار و اسمش را بگذار
+          <code>best.txt</code>.</p>
+        <label class="check"><input type="checkbox" class="ck"> best.txt را گرفتم</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۲</div>
+      <div class="step-body">
+        <p><b>بین ۲۵ نفر تقسیم کن.</b> در cmd داخل پوشهٔ <code>personal-vpn</code>:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>python tools/make_share_bundle.py --best data/best.txt --people 25 --out share</pre>
+        </div>
+        <p>حالا پوشهٔ <code>share</code> شامل ۲۵ فایل است:
+          <code>person-01.txt</code> تا <code>person-25.txt</code>.
+          هر فایل ۳ کانفیگ مشترک (بهترین‌ها) + چند کانفیگ مخصوص همان نفر دارد.</p>
+        <label class="check"><input type="checkbox" class="ck"> ۲۵ فایل ساخته شد</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۳</div>
+      <div class="step-body">
+        <p><b>برای هر نفر یک «آدرس مخفی» بساز.</b> ابزارش Gist است (مال خود گیت‌هاب، رایگان):</p>
+        <ol>
+          <li>برو به <a href="https://gist.github.com" target="_blank">gist.github.com</a></li>
+          <li>در کادر <b>Filename including extension…</b> بنویس: <code>person-01.txt</code></li>
+          <li>محتوای فایل <code>share\person-01.txt</code> را باز کن (Notepad) و کامل داخل کادر بزرگ بچسبان.</li>
+          <li>پایین صفحه دکمهٔ <b>Create secret gist</b> را بزن.
+              <br><span class="small">حتماً «secret»، نه public. یعنی هیچ‌کس با جست‌وجو پیدایش نمی‌کند.</span></li>
+          <li>حالا روی دکمهٔ <b>Raw</b> (بالا سمت راست) کلیک کن. آدرس بالای مرورگر را کپی کن. شبیه این است:</li>
+        </ol>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>https://gist.githubusercontent.com/USERNAME/a1b2c3d4/raw/person-01.txt</pre>
+        </div>
+        <p>این آدرس را برای همان یک نفر بفرست. برای بقیه هم همین کار را تکرار کن
+          (فقط اسم فایل و محتوا عوض می‌شود).</p>
+        <div class="box info">
+          <span class="t">حرفه‌ای‌تر: خودکار</span>
+          اگر <a href="https://cli.github.com" target="_blank">GitHub CLI</a> را نصب کرده باشی، با
+          اضافه‌کردن <code>--gh</code> به آن دستور، همهٔ ۲۵ gist خودکار ساخته می‌شود:
+          <div class="code">
+            <button class="copy">کپی</button>
+            <pre>python tools/make_share_bundle.py --best data/best.txt --people 25 --gh</pre>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> gistها ساخته شدند</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۴</div>
+      <div class="step-body">
+        <p><b>به هر نفر بگو چه کار کند.</b> همین متن را کپی کن و برایشان بفرست:</p>
+        <div class="code">
+          <button class="copy">کپی</button>
+          <pre>سلام! برنامه‌ات آماده است:
+
+۱) فایل APK را که برایت فرستادم نصب کن.
+۲) اپ را باز کن → بخش «تنظیمات» → کادر «آدرس به‌روزرسانی خودکار»
+۳) این آدرس را بچسبان:  [آدرس مخصوص خودش]
+۴) «ذخیره تنظیمات» → «به‌روزرسانی» → «اتصال»
+۵) اولین بار اندروید اجازهٔ VPN می‌خواهد؛ OK بزن.
+
+تمام. هر وقت خواستی، فقط «اتصال» را بزن.</pre>
+        </div>
+        <label class="check"><input type="checkbox" class="ck"> به همه گفتم</label>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">۵</div>
+      <div class="step-body">
+        <p><b>نگهداری (ماهی ۱۰ دقیقه):</b></p>
+        <ol>
+          <li>هر وقت خواستی لیست را تازه کنی: از گیت‌هاب یک <code>best.txt</code> جدید بگیر و
+              مرحلهٔ ۲ را دوباره بزن.</li>
+          <li>فایل‌های جدید را روی همان gistهای قبلی آپلود کن (Edit) — یا gist تازه بساز و
+              آدرس جدید را بفرست.</li>
+          <li>کسی را خواستی حذف کنی؟ gist او را <b>Delete</b> کن. بقیه هیچ تغییری نمی‌بینند.</li>
+        </ol>
+        <label class="check"><input type="checkbox" class="ck"> بخش ۶ تمام</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 7. TROUBLESHOOT ================= -->
+  <div class="sec" id="fix">
+    <div class="sec-head">
+      <div class="sec-num">۷</div>
+      <h2>اگر خراب شد — رایج‌ترین خطاها</h2>
+    </div>
+    <div class="sec-time">هر وقت گیر کردی، اول اینجا را ببین</div>
+
+    <div class="box warn" style="margin-bottom:18px">
+      <span class="t">📱 سامسونگ: ONLINE می‌شود ولی هیچ‌چیز باز نمی‌شود</span>
+      سه تنظیم سامسونگ هستند که با VPN می‌جنگند. این سه را خاموش کن، بعد دوباره CONNECT بزن:
+      <br><b>۱)</b> تنظیمات ← اتصالات ← <b>DNS خصوصی</b> (Private DNS) ← روی <b>خاموش</b>
+      <br><b>۲)</b> تنظیمات ← اتصالات ← Wi-Fi ← سه‌نقطه ← <b>Secure Wi-Fi</b> ← خاموش
+      <br><b>۳)</b> تنظیمات ← مراقبت از دستگاه ← باتری ← محدودیت‌ها ← اپ <b>JungleMan</b> ←
+      <b>بدون محدودیت</b> (Unrestricted)
+      <br><span class="small">«DNS خصوصی» مهم‌ترینِ این سه است: تا وقتی روشن باشد، نام‌یابی از
+      تونل رد نمی‌شود و همه‌چیز «وصل است ولی باز نمی‌شود».</span>
+    </div>
+
+    <table class="tbl">
+      <tr><th style="width:280px">چه اتفاقی افتاد</th><th>چه کار کنم</th></tr>
+      <tr>
+        <td><b>دایره سبز است (ONLINE) ولی هیچ سایتی باز نمی‌شود</b></td>
+        <td>در نسخهٔ <b>۲.۳</b> اپ سرورها را خودش از روی گوشی تست می‌کند و فقط وقتی سبز
+          می‌شود که واقعاً ترافیک رد شود. اگر باز هم دیدی: در اپ <b>☰</b> ←
+          <b>SELF TEST</b> ← از خطوط <b>LOG</b> عکس بگیر. معنی خطوط:
+          <br><code>1 phone internet</code> — اینترنت خود گوشی، بدون تونل
+          <br><code>2 phone DNS</code> — DNS گوشی، بدون تونل
+          <br><code>3 tunnel IP</code> — ترافیک از داخل تونل (بدون نیاز به DNS)
+          <br><code>4 tunnel DNS</code> — تونل + نام‌یابی
+          <br>اگر خط ۳ خراب بود، سرور مشکل دارد؛ اگر خط ۳ سالم و خط ۴ خراب بود،
+          فقط DNS است و بقیهٔ چیزها با IP کار می‌کنند.</td>
+      </tr>
+      <tr>
+        <td><b>اپ JungleMan باز می‌شود و فوری می‌بندد</b></td>
+        <td>این اشکال در نسخهٔ <b>۱.۴</b> رفع شد. مطمئن شو APK را از آخرین
+          <a href="https://github.com/biologyism/myvpn/actions/workflows/build-apk.yml" target="_blank">اجرای build-apk</a>
+          گرفته‌ای و اپ قبلی را پاک کرده‌ای. اگر باز هم بست، دیگر «بی‌صدا» نمی‌بندد:
+          یک صفحهٔ کرم با متن خطا نشان می‌دهد — از آن متن اسکرین‌شات بگیر.</td>
+      </tr>
+      <tr>
+        <td><code>python is not recognized as an internal or external command</code></td>
+        <td>پایتون بدون تیک PATH نصب شده. پایتون را حذف کن، دوباره نصب کن و تیک
+          <b>Add python.exe to PATH</b> را بزن. یا ویندوز را ری‌استارت کن.</td>
+      </tr>
+      <tr>
+        <td>پنجرهٔ سیاه باز می‌شود و زود می‌بندد</td>
+        <td>روی <code>run.bat</code> راست‌کلیک ← <b>Edit</b> ← آخر فایل <code>pause</code> هست؛
+          از cmd اجرا کن تا خطا بماند: <code>cd windows</code> بعد <code>run.bat</code></td>
+      </tr>
+      <tr>
+        <td>پیام <code>Refresh the configs first</code> یا بالای صفحه <code>No configs saved yet</code></td>
+        <td>یا آدرس به‌روزرسانی را نگذاشته‌ای، یا ربات هنوز اجرا نشده. برو تب Actions ←
+          Run workflow. یا دکمهٔ <b>FULL TEST</b> را بزن (ولی ۳ تا ۶ دقیقه طول می‌کشد).</td>
+      </tr>
+      <tr>
+        <td>در گزارش منو (<b>LOG</b>) می‌نویسد <code>Error: HTTP 404</code></td>
+        <td>آدرس اشتباه است. بخش ۱ گام ۶ را دوباره انجام بده. دو چیز را چک کن:
+          اسم کاربری درست باشد و شاخه <code>data</code> باشد (نه <code>main</code>).</td>
+      </tr>
+      <tr>
+        <td>«هسته اجرا نشد — sing-box.log را ببین» (ویندوز)</td>
+        <td>فایل <code>windows\sing-box.log</code> را با Notepad باز کن و آخرین خطوط را بخوان.
+          معمولاً یعنی: یا حالت TUN را بدون ادمین زده‌ای (راست‌کلیک ← Run as administrator)،
+          یا آنتی‌ویروس فایل هسته را پاک کرده (پوشهٔ <code>windows\bin</code> را
+          در لیست استثناهای آنتی‌ویروس بگذار).</td>
+      </tr>
+      <tr>
+        <td>ویندوز: سایت‌ها باز نمی‌شوند ولی می‌گوید «متصل»</td>
+        <td>حالت TUN را خاموش کن (تیک بالای برنامه) و در حالت پروکسی سیستم تست کن.
+          یا یک سرور دیگر را از جدول انتخاب کن.</td>
+      </tr>
+      <tr>
+        <td>اندروید: <code>Could not find libbox.aar</code> یا خطای Gradle</td>
+        <td>فایل <code>android\app\libs\libbox.aar</code> وجود ندارد یا اسمش غلط است.
+          دقیقاً باید <code>libbox.aar</code> باشد. بعد منوی <b>File</b> ←
+          <b>Invalidate Caches / Restart</b>.</td>
+      </tr>
+      <tr>
+        <td>اندروید: <code>Unresolved reference: R</code></td>
+        <td>منوی <b>Build</b> ← <b>Clean Project</b> بعد <b>Rebuild Project</b>.
+          اگر ماند: <b>File</b> ← <b>Sync Project with Gradle Files</b>.</td>
+      </tr>
+      <tr>
+        <td>اندروید: <code>SDK location not found</code></td>
+        <td>Android Studio ← <b>Tools</b> ← <b>SDK Manager</b> ← تیک <b>Android SDK 34</b> ← Apply.
+          بعد دوباره Sync.</td>
+      </tr>
+      <tr>
+        <td>اندروید: <code>INSTALL_FAILED_UPDATE_INCOMPATIBLE</code></td>
+        <td>یک نسخهٔ دیگر از همین اپ روی گوشی هست. اول اپ قبلی را حذف کن، بعد نصب کن.</td>
+      </tr>
+      <tr>
+        <td>گیت‌هاب: مرحلهٔ Publish خطای <code>refusing to update</code> می‌دهد</td>
+        <td>بخش ۱ گام ۴ را انجام نداده‌ای. Settings ← Actions ← General ←
+          <b>Read and write permissions</b> ← Save. بعد دوباره Run workflow.</td>
+      </tr>
+      <tr>
+        <td>گیت‌هاب: <code>best.txt</code> خالی است</td>
+        <td>آن روز شبکهٔ سرورهای گیت‌هاب بد بوده. دستی Run workflow بزن.
+          اگر باز هم خالی بود، در فایل workflow مقدار <code>--max-candidates</code> را
+          از ۳۲۰ به ۵۰۰ برسان.</td>
+      </tr>
+      <tr>
+        <td>همه‌جا کند است</td>
+        <td>در جدول، ستون <b>سرعت</b> را ببین؛ در بخش «امن» یک نود پرسرعت را قفل کن.
+          یادت باشد سرورهای رایگان شلوغ می‌شوند — سرعت واقعی همیشه دست سرور نیست.</td>
+      </tr>
+      <tr>
+        <td>سایت می‌گوید «آی‌پی شما عوض شد»</td>
+        <td>حالت <b>🔒 امن</b> را بزن و روی یک سرور قفل کن. در حالت سریع، تغییر سرور
+          عمداً انجام می‌شود تا قطعی حس نشود.</td>
+      </tr>
+      <tr>
+        <td>یوتیوب باز می‌شود، AI Studio نه</td>
+        <td>حالت <b>🛡 اضطراری</b> را بزن. اگر باز هم نه، تیک <b>فرگمنت تهاجمی</b> را روشن کن.</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- ================= 8. GLOSSARY ================= -->
+  <div class="sec" id="words">
+    <div class="sec-head">
+      <div class="sec-num">۸</div>
+      <h2>واژه‌نامه (به زبان ساده)</h2>
+    </div>
+
+    <table class="tbl">
+      <tr><th style="width:170px">واژه</th><th>یعنی چه؟</th></tr>
+      <tr><td><b>Repository</b> (مخزن)</td><td>یک پوشه روی گیت‌هاب که فایل‌های پروژه در آن نگه داشته می‌شود.</td></tr>
+      <tr><td><b>Public</b></td><td>همه می‌توانند ببینند. برای رایگان‌بودن ربات لازم است. رمزی داخلش نمی‌گذاریم.</td></tr>
+      <tr><td><b>Actions</b> / <b>Workflow</b></td><td>ربات‌های گیت‌هاب. یک فایل می‌گوید «هر ۱۵ دقیقه این کار را بکن»، گیت‌هاب خودش اجرا می‌کند.</td></tr>
+      <tr><td><b>Commit</b></td><td>ثبت تغییرات. مثل دکمهٔ Save برای کل پوشه.</td></tr>
+      <tr><td><b>Branch</b> (شاخه)</td><td>یک نسخهٔ موازی از فایل‌ها. ربات ما نتیجه را در شاخهٔ <code>data</code> می‌گذارد تا شاخهٔ اصلی شلوغ نشود.</td></tr>
+      <tr><td><b>Raw</b></td><td>متن خام فایل، بدون صفحهٔ زیبا. آدرسی که اپ می‌خواند همین است.</td></tr>
+      <tr><td><b>Gist</b></td><td>یک فایل متنی کوچک روی گیت‌هاب با آدرس مخفی. برای دادن لیست به هر نفر استفاده می‌کنیم.</td></tr>
+      <tr><td><b>sing-box</b></td><td>موتور فیلترشکن. خودِ برنامه نیست؛ موتورش است. اپ ما آن را کنترل می‌کند.</td></tr>
+      <tr><td><b>libbox.aar</b></td><td>همان موتور، بسته‌بندی‌شده برای اندروید.</td></tr>
+      <tr><td><b>TUN</b></td><td>حالتی که کل ترافیک سیستم از فیلترشکن رد می‌شود (همهٔ برنامه‌ها، حتی بازی).</td></tr>
+      <tr><td><b>پروکسی سیستم</b></td><td>حالتی که فقط برنامه‌هایی که از تنظیمات پروکسی ویندوز استفاده می‌کنند رد می‌شوند (مرورگرها). ادمین لازم ندارد.</td></tr>
+      <tr><td><b>APK</b></td><td>فایل نصبی اندروید. مثل <code>.exe</code> در ویندوز.</td></tr>
+      <tr><td><b>Gradle Sync</b></td><td>مرحله‌ای که Android Studio همهٔ قطعات پروژه را آماده می‌کند.</td></tr>
+      <tr><td><b>فرگمنت TLS</b></td><td>شکستن بستهٔ اول اتصال به تکه‌های کوچک تا سانسور نفهمد به کدام سایت وصل می‌شوی.</td></tr>
+      <tr><td><b>دوپله‌ای (chain)</b></td><td>اول به سرور A وصل می‌شوی، بعد از پشت A به سرور B. برای وقتی که راه مستقیم به B بسته است.</td></tr>
+      <tr><td><b>urltest</b></td><td>گروهی که خودش مدام سرورها را می‌سنجد و از سالم‌ترین استفاده می‌کند.</td></tr>
+    </table>
+  </div>
+
+  <!-- ================= FINAL ================= -->
+  <div class="final">
+    <h2 style="margin:0 0 10px; font-size:20px">✅ چک‌لیست نهایی</h2>
+    <table class="tbl" style="margin-top:6px">
+      <tr><td style="width:34px">☐</td><td>اکانت گیت‌هاب دارم و مخزن <b>myvpn</b> را <b>Public</b> ساختم</td></tr>
+      <tr><td>☐</td><td>پروژه را آپلود کردم (پوشهٔ <code>android</code> و <code>.github</code> هم رفتند بالا)</td></tr>
+      <tr><td>☐</td><td>Workflow permissions را روی <b>Read and write</b> گذاشتم</td></tr>
+      <tr><td>☐</td><td>ربات <b>collect</b> را Run کردم و تیک سبز گرفتم</td></tr>
+      <tr><td>☐</td><td>ربات <b>build-apk</b> را Run کردم و فایل <code>app-release.apk</code> را از <b>Artifacts</b> دانلود کردم</td></tr>
+      <tr><td>☐</td><td>APK را روی گوشی نصب کردم، آدرس <code>best.txt</code> را چسباندم و <b>متصل ✓</b> گرفتم</td></tr>
+      <tr><td>☐</td><td>اپ ویندوز را با همان آدرس بالا آوردم و <b>یوتیوب + AI Studio</b> باز شد</td></tr>
+      <tr><td>☐</td><td>(اختیاری) لوگو/اسم را عوض کردم</td></tr>
+      <tr><td>☐</td><td>(اختیاری) ۲۵ بسته ساختم و به هر نفر آدرس مخفی خودش را دادم</td></tr>
+      <tr><td>☐</td><td>(اختیاری) خودم روی لپ‌تاپ با Android Studio ساختم</td></tr>
+    </table>
+
+    <div class="box bad" style="margin-top:16px">
+      <span class="t">سه قانون طلایی</span>
+      <b>۱)</b> هیچ رمز و کلیدی داخل مخزن عمومی نگذار.
+      <br><b>۲)</b> برای بانک، ایمیل اصلی و کارهای حساس از کانفیگ‌های رایگان استفاده نکن
+      (صاحب آن سرور می‌تواند ترافیک را ببیند). برای این کارها فقط سرور شخصی.
+      <br><b>۳)</b> قوانین محل خودت را رعایت کن؛ مسئولیت استفاده با خودت است.
+    </div>
+  </div>
+
+  <p class="small" style="text-align:center; margin-top:26px">
+    ساخته‌شده برای <code>personal-vpn</code> — اگر جایی گیر کردی، همان خطا را در بخش ۷ جست‌وجو کن.
+  </p>
+</div>
+
+<script>
+(function () {
+  var checks = Array.prototype.slice.call(document.querySelectorAll('.ck'));
+  var fill = document.getElementById('fill');
+  var pct = document.getElementById('pct');
+  var KEY = 'pv_guide_progress_v1';
+
+  function fa(n) {  // latin digits -> persian digits
+    return String(n).replace(/[0-9]/g, function (d) {
+      return '۰۱۲۳۴۵۶۷۸۹'[+d];
+    });
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(checks.map(function (c) { return c.checked; })));
+    } catch (e) { /* sandboxed preview: ignore */ }
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var arr = JSON.parse(raw);
+      checks.forEach(function (c, i) { if (arr[i]) c.checked = true; });
+    } catch (e) { /* ignore */ }
+  }
+
+  function update() {
+    var done = checks.filter(function (c) { return c.checked; }).length;
+    var p = checks.length ? Math.round(done / checks.length * 100) : 0;
+    if (fill) fill.style.width = p + '%';
+    if (pct) pct.textContent = fa(p) + '٪ انجام شد';
+    checks.forEach(function (c) {
+      var step = c.closest('.step');
+      if (step) step.classList.toggle('done', c.checked);
+    });
+  }
+
+  checks.forEach(function (c) {
+    c.addEventListener('change', function () { update(); save(); });
+  });
+
+  // copy buttons
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var pre = btn.parentNode.querySelector('pre');
+      if (!pre) return;
+      var text = pre.textContent;
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = 'کپی شد ✓';
+        setTimeout(function () { btn.textContent = old; }, 1400);
+      };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+        } else {
+          fallback(text, done);
+        }
+      } catch (e) { fallback(text, done); }
+    });
+  });
+
+  function fallback(text, done) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      done();
+    } catch (e) {}
+  }
+
+  load();
+  update();
+})();
+</script>
+
+<script>
+/* ---- fills every data-tpl link/box with the GitHub username typed at the top ---- */
+(function () {
+  var KEY = 'pv_gh_user';
+  var els = Array.prototype.slice.call(document.querySelectorAll('[data-tpl]'));
+  var input = document.getElementById('ghUser');
+
+  function fill(raw) {
+    var name = (raw || '').trim() || 'USERNAME';
+    els.forEach(function (el) {
+      var url = el.getAttribute('data-tpl').replace(/\{u\}/g, name);
+      var label = el.getAttribute('data-label') || url.replace(/^https?:\/\//, '');
+      if (el.tagName === 'A') {
+        el.href = url;
+        if (!el.hasAttribute('data-keep')) el.textContent = label;
+      } else if (!el.hasAttribute('data-keep')) {
+        el.textContent = url;
+      }
+    });
+  }
+
+  if (input) {
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved === null) saved = input.getAttribute('data-default') || '';
+    input.value = saved;
+    fill(input.value);
+    input.addEventListener('input', function () {
+      fill(input.value);
+      try { localStorage.setItem(KEY, input.value); } catch (e) {}
+    });
+  } else {
+    fill('');
+  }
+})();
+</script>
+
+  <div class="card" id="tile-howto">
+    <span class="t">تیل نوار اعلان و معافیت باتری (۲.۱)</span>
+    <ol>
+      <li>بعد از نصب، اپ را یک‌بار باز کن و <code>START</code> بزن تا اجازهٔ وی‌پی‌ان داده شود.</li>
+      <li>نوار اعلان را پایین بکش → دکمهٔ ویرایش (مداد) → <b>JungleMan</b> را به تیل‌ها اضافه کن.</li>
+      <li>از آن به بعد یک لمس روی تیل = وصل، لمس بعدی = قطع؛ لازم نیست اپ باز شود.</li>
+      <li>بار اول اپ می‌پرسد «بدون محدودیت باتری؟» → <b>Allow</b> بزن. اگر رد کردی، خودت از
+          Settings → Apps → JungleMan → Battery → <b>Unrestricted</b>. سامسونگ/شیائومی/هواوی بدون این
+          اجازه پس از چند دقیقه اپ را می‌خوابانند.</li>
+    </ol>
+  </div>
+</body>
+</html>
