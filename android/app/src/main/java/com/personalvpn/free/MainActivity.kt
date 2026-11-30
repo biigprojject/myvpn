@@ -41,7 +41,6 @@ import com.personalvpn.free.core.Sources
 import android.graphics.Bitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
-import com.journeyapps.barcodescanner.IntentIntegrator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -638,19 +637,55 @@ class MainActivity : AppCompatActivity() {
         else cameraPermission.launch(Manifest.permission.CAMERA)
     }
 
+    private var scanCamera: android.hardware.Camera? = null
+
+    /** live camera preview decoded frame-by-frame with zxing (no extra app needed) */
     private fun launchScan() {
-        IntentIntegrator(this).apply {
-            setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-            setPrompt(getString(R.string.qr_prompt))
-            setBeepEnabled(false)
-            setOrientationLocked(true)
-        }.initiateScan()
+        val surface = android.view.SurfaceView(this)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.qr_prompt)
+            .setView(surface)
+            .setOnDismissListener { stopScan() }
+            .show()
+        surface.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(h: android.view.SurfaceHolder) {
+                try {
+                    @Suppress("DEPRECATION")
+                    val cam = android.hardware.Camera.open()
+                    scanCamera = cam
+                    cam.setPreviewDisplay(h)
+                    cam.setDisplayOrientation(90)
+                    cam.setPreviewCallback { data, camera ->
+                        val size = camera.parameters.previewSize ?: return@setPreviewCallback
+                        val src = com.google.zxing.PlanarYUVLuminanceSource(
+                            data, size.width, size.height, 0, 0, size.width, size.height, false)
+                        val bmp = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(src))
+                        val res = runCatching {
+                            com.google.zxing.qrcode.QRCodeReader().decode(bmp)
+                        }.getOrNull()
+                        if (res != null && res.text.isNotBlank()) {
+                            dialog.dismiss()
+                            handleImported(res.text)
+                        }
+                    }
+                    cam.startPreview()
+                } catch (e: Exception) {
+                    toast(getString(R.string.qr_no_camera))
+                    dialog.dismiss()
+                }
+            }
+            override fun surfaceChanged(h: android.view.SurfaceHolder, f: Int, w: Int, hh: Int) {}
+            override fun surfaceDestroyed(h: android.view.SurfaceHolder) { stopScan() }
+        })
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        val r = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-        if (r != null && !r.contents.isNullOrBlank()) handleImported(r.contents)
+    private fun stopScan() {
+        runCatching {
+            scanCamera?.setPreviewCallback(null)
+            scanCamera?.stopPreview()
+            scanCamera?.release()
+        }
+        scanCamera = null
     }
 
     override fun onNewIntent(intent: Intent?) {
