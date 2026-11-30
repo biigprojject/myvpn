@@ -5,8 +5,9 @@
  *   1. registers every user by Telegram id, keeps a wallet + purchase history
  *   2. shows the plans, takes card-to-card payment OR instant wallet payment,
  *      asks for the receipt, sends the order to YOU with ✅ / ❌ buttons
- *   3. on ✅ it mints a code, stores it in KV (private) and rewrites
- *      users.json in your public repo with SHA-256 hashes only
+ *   3. on ✅ it mints a code, stores it in KV (private) and serves users.json
+ *   via GET /usersjson (secret header) — the collector pulls it from here,
+ *   so no GitHub token is required
  *   4. hands the code to the buyer with 4 simple steps
  *   5. /renew extends the same code, /ban kills it instantly
  *   6. wallet top-ups, discount codes, refunds (wallet credit), tickets,
@@ -19,9 +20,9 @@
  *   Secret  ADMIN_ID               your numeric Telegram id (owner)
  *   Secret  WEBHOOK_SECRET         any random string (also used by /init)
  *   Secret  INGEST_SECRET          the collector pushes the list with this
- *   Secret  GH_TOKEN               GitHub fine-grained PAT, Contents: read & write
- *   Var     GH_REPO                biologyism/myvpn
- *   Var     GH_PATH                users.json
+ *   Secret  GH_TOKEN               OPTIONAL GitHub fine-grained PAT, Contents: write
+ *   Var     GH_REPO                biologyism/myvpn   (only used if GH_TOKEN is set)
+ *   Var     GH_PATH                users.json         (only used if GH_TOKEN is set)
  *   Var     CARD                   6037-XXXX-XXXX-XXXX
  *   Var     CARD_NAME              owner name on the card
  *   Var     PANEL_PASS             password for /export and /import
@@ -300,32 +301,40 @@ export function usersJsonFrom(customers) {
   return '{\n "keys_enforced": true,\n "keys": [\n' + lines.join(',\n') + '\n ]\n}\n';
 }
 
-/** Rewrites users.json in the public repo — hashes only, never a real code. */
+/**
+ * Builds users.json — hashes only, never a real code.
+ * The collector fetches this from GET /usersjson on THIS worker, so no token
+ * is needed by default. If GH_TOKEN/GH_REPO are set, it is mirrored to the
+ * public repo as a best-effort extra and its failure is NOT an error.
+ */
 export async function publish(env) {
-  if (!env.GH_TOKEN || !env.GH_REPO) return { ok: false, why: 'GH_TOKEN/GH_REPO missing' };
   const customers = await allCustomers(env);
   const body = usersJsonFrom(customers);
-  const url = `https://api.github.com/repos/${env.GH_REPO}/contents/${env.GH_PATH || 'users.json'}`;
-  const headers = {
-    authorization: `Bearer ${env.GH_TOKEN}`,
-    accept: 'application/vnd.github+json',
-    'user-agent': 'jungleman-bot',
-    'content-type': 'application/json',
-  };
-  let sha;
-  const g = await fetch(url, { headers });
-  if (g.ok) { const j = await g.json(); sha = j.sha; }
-  const payload = {
-    message: `bot: ${customers.length} keys`,
-    content: b64utf8(body),
-    ...(sha ? { sha } : {}),
-  };
-  const put = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(payload) });
-  if (!put.ok) return { ok: false, why: `github ${put.status}: ${(await put.text()).slice(0, 200)}` };
-  const after = await fetch(url, { headers });
-  let shaNew = '';
-  if (after.ok) shaNew = (await after.json()).sha || '';
-  return { ok: true, count: customers.length, sha: shaNew, body };
+  let github = '';
+  if (env.GH_TOKEN && env.GH_REPO) {
+    try {
+      const url = `https://api.github.com/repos/${env.GH_REPO}/contents/${env.GH_PATH || 'users.json'}`;
+      const headers = {
+        authorization: `Bearer ${env.GH_TOKEN}`,
+        accept: 'application/vnd.github+json',
+        'user-agent': 'jungleman-bot',
+        'content-type': 'application/json',
+      };
+      let sha;
+      const g = await fetch(url, { headers });
+      if (g.ok) { const j = await g.json(); sha = j.sha; }
+      const payload = {
+        message: `bot: ${customers.length} keys`,
+        content: b64utf8(body),
+        ...(sha ? { sha } : {}),
+      };
+      const put = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(payload) });
+      if (!put.ok) github = `github ${put.status}: ${(await put.text()).slice(0, 160)}`;
+    } catch (e) {
+      github = String((e && e.message) || e);
+    }
+  }
+  return { ok: true, count: customers.length, why: github, body };
 }
 
 // ---------------------------------------------------------------- messages
@@ -966,6 +975,19 @@ export default {
       return jr({ ok: true, count: lines.length, bytes: body.length });
     }
 
+    // the collector pulls the key list from HERE — no GitHub PAT needed
+    if (url.pathname === '/usersjson') {
+      if (url.searchParams.get('secret') !== env.INGEST_SECRET
+          && request.headers.get('x-ingest-secret') !== env.INGEST_SECRET) {
+        return jr({ ok: false, why: 'bad ingest secret' }, 403);
+      }
+      const customers = await allCustomers(env);
+      return new Response(usersJsonFrom(customers), {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    }
+
     // the app asks: is this code alive?  (exp is returned so the app can show days left)
     if (url.pathname === '/check') {
       await ensureInit(env);
@@ -1382,9 +1404,7 @@ export async function onCallback(env, cb) {
       await answerCb(env, cb.id, 'پرداخت شد ✅');
       await say(env, chat, codeMessage(res.customer,
         order.kind === 'renew' ? '♻️ <b>تمدید آنی انجام شد</b>' : '🎉 <b>اشتراک آنی فعال شد</b>'), KB.menu());
-      if (!res.pub.ok && env.ADMIN_ID) {
-        await say(env, env.ADMIN_ID, '⚠️ کد ساخته شد ولی users.json منتشر نشد.\n<code>' + esc(res.pub.why || '') + '</code>');
-      }
+
       return;
     }
     return answerCb(env, cb.id, '');
@@ -1485,14 +1505,10 @@ export async function onCallback(env, cb) {
       await edit(env, chat, msgId,
         `✅ تأیید شد — <code>${res.customer.code}</code>\n` +
         `تا ${res.customer.exp}\n` +
-        (res.pub.ok ? `users.json منتشر شد (${res.pub.count} کلید)` : `⚠️ انتشار نشد: ${esc(res.pub.why || '')}`), null);
+        `کلیدها آزاد شد (${res.pub.count} کلید)`, null);
     }
     await say(env, order.tg, codeMessage(res.customer,
       order.kind === 'renew' ? '♻️ <b>تمدید انجام شد</b>' : '🎉 <b>اشتراک فعال شد</b>'), KB.menu());
-    if (!res.pub.ok && env.ADMIN_ID) {
-      await say(env, env.ADMIN_ID, '⚠️ کد ساخته شد ولی users.json منتشر نشد.\n' +
-        'GitHub → Actions → <b>collect-configs</b> → Run workflow.\n<code>' + esc(res.pub.why || '') + '</code>');
-    }
     return;
   }
 
@@ -1570,7 +1586,7 @@ async function adminCommand(env, chat, text, owner, from) {
       const res = await approveOrder(env, { kind: 'new', name, days, tg: '', price: 0 });
       await logAdmin(env, from.id, `/new ${name} ${days} → ${res.customer.code}`);
       await say(env, chat, `کد: <code>${res.customer.code}</code>\nتا <b>${res.customer.exp}</b>\n` +
-        (res.pub.ok ? `users.json: ${res.pub.count} کلید` : '⚠️ انتشار نشد — collect-configs را Run کن.'), null);
+        (res.pub.ok ? `users.json: ${res.pub.count} کلید` : '⚠️ users.json ساخته نشد'), null);
       return true;
     }
 
@@ -1597,8 +1613,8 @@ async function adminCommand(env, chat, text, owner, from) {
       await putJSON(env, custKey(h), c);
       const pub = await publish(env);
       await logAdmin(env, from.id, `${cmd} ${code}`);
-      await say(env, chat, (c.active ? '✅ فعال شد: ' : '⛔️ باطل شد: ') + `<code>${c.code}</code>` +
-        (pub.ok ? '' : '\n⚠️ انتشار نشد — collect-configs.'));
+      await say(env, chat, (c.active ? '✅ فعال شد: ' : '⛔️ باطل شد: ') + `<code>${c.code}</code>`, null);
+
       return true;
     }
 
@@ -1861,7 +1877,7 @@ async function adminCommand(env, chat, text, owner, from) {
       const pub = await publish(env);
       await logAdmin(env, from.id, '/publish');
       await say(env, chat, pub.ok
-        ? `users.json ساخته شد — ${faNum(pub.count)} کلید.\nحالا GitHub → Actions → <b>collect-configs</b> → Run workflow.`
+        ? `users.json آماده شد — ${faNum(pub.count)} کلید.\ncollect-configs هر ۱۵ دقیقه خودکار آن را از خود ربات می‌گیرد؛ کاری لازم نیست.`
         : '⚠️ ' + esc(pub.why || 'خطا'), null);
       return true;
     }

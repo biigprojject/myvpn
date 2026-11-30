@@ -29,23 +29,46 @@ def load_keys(path):
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:
         return [], False
+    return _normalise_keys(raw)
+
+
+
+def fetch_keys_via_worker(base: str, secret: str, timeout: int = 40):
+    """Asks the seller's Worker for users.json directly (it serves it on the
+    /usersjson route, gated by the same secret the collector uses for ingest).
+    This removes the need for a GitHub PAT in the bot. Returns (keys, enforced)
+    or (None, False) if the Worker could not serve it."""
+    try:
+        url = base.strip().rstrip("/") + "/usersjson"
+        req = urllib.request.Request(
+            url, headers={
+                "x-ingest-secret": secret.strip(),
+                "user-agent": "jungleman-collector",
+            })
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = json.loads(r.read().decode("utf-8", "replace"))
+        return _normalise_keys(raw)
+    except Exception as e:
+        print("usersjson remote load failed, falling back to repo file:", e)
+        return None, False
+
+
+def _normalise_keys(raw):
     enforced = bool(raw.get("keys_enforced", True))
     out = []
     for item in raw.get("keys", []):
-        # "h" is the SHA-256 of the code: the public repo never contains a code
         h = str(item.get("h") or "").strip().lower()
         k = str(item.get("k") or item.get("code") or "").strip().upper()
         if not h and not k:
             continue
         out.append({
             "h": h,
-            "k": k,                      # legacy plain codes still work
+            "k": k,
             "exp": str(item.get("exp") or "").strip(),
             "active": bool(item.get("active", True)),
             "name": str(item.get("name") or "")[:24],
         })
     return out, enforced
-
 
 
 def push_list(base: str, secret: str, text: str, timeout: int = 40) -> str:
@@ -169,9 +192,13 @@ def main():
     tiers = {}
     for c in published:
         tiers[c.tier] = tiers.get(c.tier, 0) + 1
-    # ---- subscriptions: copy the seller's users.json into the published stats
-    # so the app can check a code in one request (allowed / expired / revoked).
-    keys, enforced = load_keys(ROOT / "users.json")
+    # ---- subscriptions: the seller's Worker serves users.json directly;
+    # fall back to the repo file for backward compatibility.
+    keys, enforced = (None, False)
+    if getattr(args, "push_url", "") and getattr(args, "push_secret", ""):
+        keys, enforced = fetch_keys_via_worker(args.push_url, args.push_secret)
+    if keys is None:
+        keys, enforced = load_keys(ROOT / "users.json")
     stats = {
         "keys_enforced": enforced,
         "keys": keys,
