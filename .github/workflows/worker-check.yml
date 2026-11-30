@@ -3,26 +3,31 @@ name: worker-check
 # Seconds-fast wiring test for the seller's Cloudflare Worker. Run it from
 # Actions -> worker-check -> Run workflow whenever the app says "no configs".
 #
-# It answers three questions WITHOUT touching any data:
+# It answers four questions WITHOUT touching any data:
 #   1. is WORKER_URL set and is the new Worker code live?   (GET /ping)
 #   2. is WORKER_SECRET set, and does it carry stray whitespace?
 #   3. does the Worker ACCEPT that secret?                  (POST /ingest, empty body)
+#   4. does a live code get the list, and a fake code get refused? (/sub)
 #
 # An empty probe can never overwrite the list: the Worker checks the secret
 # FIRST and only then rejects an empty body with 400 "empty list" — so
 # HTTP 400 means the secret is correct, HTTP 403 means it is not.
-# The verdict is emitted as an annotation so it is readable everywhere.
+# Verdicts are emitted as annotations so they are readable everywhere.
+# Config contents are NEVER printed — this repo's CI logs are public.
 
 on:
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - uses: actions/checkout@v4
+
       - name: Probe the Worker
         env:
           WORKER_URL: ${{ secrets.WORKER_URL }}
@@ -53,7 +58,7 @@ jobs:
 
           case "$CODE" in
             400)
-              echo "::notice title=worker-check::OK — /ping 200; ingest secret ACCEPTED (400 'empty list' is the right answer to an empty probe). WORKER_SECRET: $LEN chars, stray whitespace: $WS. The collector can push."
+              echo "::notice title=worker-check::ingest secret ACCEPTED (400 'empty list' is the right answer to an empty probe). WORKER_SECRET: $LEN chars, stray whitespace: $WS."
               ;;
             403)
               fail "ingest secret REJECTED (HTTP 403, body: $BODY). WORKER_SECRET: $LEN chars, stray whitespace: $WS. Fix: Cloudflare -> jungleman-bot -> Settings -> Variables and Secrets -> a Secret named exactly INGEST_SECRET must exist and its value must equal the GitHub WORKER_SECRET character for character."
@@ -63,5 +68,37 @@ jobs:
               ;;
             *)
               fail "POST /ingest -> HTTP $CODE (body: $BODY) $(head -c 120 /tmp/err2 2>/dev/null | tr '\n' ' ')"
+              ;;
+          esac
+
+      - name: Probe the subscription gate
+        env:
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+        run: |
+          set -u
+          BASE="${WORKER_URL%/}"
+          # the owner key is already public in bot/worker.js — read it from there
+          OWNER=$(grep -oP "code: '\K[^']+" bot/worker.js | head -1)
+          [ -n "$OWNER" ] || { echo "::error title=worker-check::could not read the owner code from bot/worker.js"; exit 1; }
+
+          SUB=$(curl -sS -m 30 -o /tmp/sub -w '%{http_code}' "$BASE/sub?code=$OWNER" 2>/tmp/err3 || true)
+          N=$(grep -c '://' /tmp/sub 2>/dev/null || true)
+          FAKE=$(curl -sS -m 20 -o /dev/null -w '%{http_code}' "$BASE/sub?code=JM-AAAA-AAAA-AAAA" || true)
+
+          case "$SUB" in
+            200)
+              if [ "$FAKE" = "403" ]; then
+                echo "::notice title=worker-check::LIVE — a valid code gets $N configs (HTTP 200) and a fake code is refused (HTTP 403). The app can connect."
+              else
+                echo "::error title=worker-check::valid code got $N configs but a FAKE code got HTTP $FAKE instead of 403 — the gate is not enforcing"
+                exit 1
+              fi
+              ;;
+            503)
+              echo "::warning title=worker-check::secret OK but the stored list is EMPTY (503) — run collect-configs once"
+              ;;
+            *)
+              echo "::error title=worker-check::GET /sub with the owner code -> HTTP $SUB ($(head -c 120 /tmp/sub 2>/dev/null | tr '\n' ' '))"
+              exit 1
               ;;
           esac
