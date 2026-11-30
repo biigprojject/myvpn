@@ -71,6 +71,37 @@ def _normalise_keys(raw):
     return out, enforced
 
 
+def geo_countries(ips, timeout=30):
+    """Resolve exit IPs -> country codes with ip-api.com (batch, up to 100 per
+    call, no key needed). Returns dict ip->countryCode, or None when the lookup
+    cannot be done at all (network/DNS/API error)."""
+    out = {}
+    try:
+        for chunk_start in range(0, len(ips), 100):
+            chunk = ips[chunk_start:chunk_start + 100]
+            payload = json.dumps([{"query": ip} for ip in chunk]).encode("utf-8")
+            req = urllib.request.Request(
+                "http://ip-api.com/batch?fields=status,countryCode,query",
+                data=payload,
+                headers={"content-type": "application/json", "user-agent": "jungleman-collector"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    rows = json.loads(r.read().decode("utf-8", "replace"))
+            except Exception as e:
+                print("geo lookup failed for a batch:", e)
+                if chunk_start == 0:
+                    return None
+                continue
+            for row in rows:
+                if row.get("status") == "success":
+                    out[str(row.get("query", ""))] = str(row.get("countryCode", "")).upper()
+        return out
+    except Exception as e:
+        print("geo lookup error:", e)
+        return None
+
+
 def push_list(base: str, secret: str, text: str, timeout: int = 40) -> str:
     """Hands the tested list to the seller's Worker (Cloudflare KV).
 
@@ -116,6 +147,8 @@ def main():
     ap.add_argument("--deep", type=int, default=30, help="how many get a speed test")
     ap.add_argument("--push-url", default="", help="Worker base URL: list is POSTed to <url>/ingest")
     ap.add_argument("--push-secret", default="", help="value of the Worker's INGEST_SECRET")
+    ap.add_argument("--countries", default="US,KR",
+                    help="only publish configs whose exit IP is in these countries (comma-separated). empty = no geo filter")
     ap.add_argument("--max-candidates", type=int, default=320,
                     help="cap on how many configs get tested (keeps CI bounded)")
     ap.add_argument("--own-link", default="", help="optional: pin your own server first")
@@ -156,6 +189,24 @@ def main():
 
     if own and own.alive:
         alive = [own] + [c for c in alive if c is not own]
+
+    # ---- geo filter: only the countries the seller asked for (exit IP)
+    allowed = {x.strip().upper() for x in str(getattr(args, "countries", "") or "").split(",") if x.strip()}
+    geo_note = {"allowed": sorted(allowed), "status": "disabled"}
+    if allowed:
+        ips = [c.exit_ip for c in alive if c.exit_ip]
+        geos = geo_countries(ips) if ips else None
+        if geos is None and ips:
+            # lookup itself failed: keep the tested list rather than going dark
+            geo_note = {"allowed": sorted(allowed), "status": "geo unavailable, kept unfiltered"}
+        elif geos is not None:
+            before = len(alive)
+            alive = [c for c in alive if c.exit_ip and geos.get(c.exit_ip, "") in allowed]
+            if own and own.alive and own not in alive:
+                alive = [own] + alive
+            geo_note = {"allowed": sorted(allowed), "status": "ok",
+                        "before": before, "after": len(alive), "resolved": len(geos)}
+            print(f"      geo filter {sorted(allowed)}: {before} -> {len(alive)}")
 
     print(f"      {len(alive)} alive")
 
@@ -210,6 +261,7 @@ def main():
         "best_speed_mbps": max((c.speed_mbps for c in published), default=0),
         "seconds": round(time.time() - t0, 1),
         "push": push_state,
+        "geo": geo_note,
     }
     (out / "stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(stats, ensure_ascii=False))
