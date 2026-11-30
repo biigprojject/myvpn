@@ -634,7 +634,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
     private fun makeTun(options: TunOptions): Int {
         if (prepare(this) != null) throw IllegalStateException("no VPN permission")
         val builder = Builder()
-            .setSession("JungleMan")
+            .setSession("Jungle VPN")
             .setMtu(options.mtu)
             .setMetered(false)
 
@@ -736,7 +736,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             Notification.Builder(this, CHANNEL_ID) else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder
-            .setContentTitle("JungleMan 3 Pro")
+            .setContentTitle("Jungle VPN")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(open)

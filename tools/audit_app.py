@@ -244,7 +244,8 @@ if only_en:
 if only_fa:
     fail("strings missing from the English file: %s" % only_fa)
 
-used_keys = set(re.findall(r"R\.string\.(\w+)", kall)) | \
+kell = re.sub(r"android\.R\.string\.\w+", "", kall)
+used_keys = set(re.findall(r"R\.string\.(\w+)", kell)) | \
             set(re.findall(r"@string/([\w.]+)", layout_raw))
 missing_keys = sorted(used_keys - en_keys)
 if missing_keys:

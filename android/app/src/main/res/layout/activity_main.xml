@@ -1,64 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    JungleMan 2.9.1 — the "wild" screen.
+    Jungle VPN — redesigned 4-tab layout.
 
-    Four things the customer can touch on the first screen:
-        the big power button, the code box with PASTE, UPDATE and FULL TEST.
-    Everything else (modes, personal server, log, self test, support) sits in
-    the drawer behind the hamburger.
+    Home: status + power + your code.  Servers: routing & advanced.
+    Logs: what happened.  Settings: language, theme, account.
 
-    Every id in this file is wired in MainActivity — nothing here is decoration
-    the user can tap and get nothing.
+    Every interactive id here is wired in MainActivity — nothing on screen is
+    decoration the user can tap and get nothing.
 -->
-<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/drawer"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/jg_bg"
-    android:fitsSystemWindows="true">
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-    <!-- ======================================================= main screen === -->
-    <FrameLayout
+    <!-- ======================= top app bar ======================= -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="wrap_content"
+        android:background="@drawable/jg_topline"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="11dp">
 
-        <!-- soft lime glow, top left -->
         <ImageView
-            android:layout_width="420dp"
-            android:layout_height="420dp"
-            android:layout_gravity="top|start"
-            android:layout_marginStart="-120dp"
-            android:layout_marginTop="-140dp"
-            android:alpha="0.9"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/jg_logo_ring"
             android:contentDescription="@null"
-            android:scaleType="fitXY"
-            android:src="@drawable/jg_glow" />
+            android:padding="2dp"
+            android:src="@mipmap/ic_launcher_round" />
 
-        <!-- soft lime glow, bottom right -->
-        <ImageView
-            android:layout_width="380dp"
-            android:layout_height="380dp"
-            android:layout_gravity="bottom|end"
-            android:layout_marginEnd="-110dp"
-            android:layout_marginBottom="-120dp"
-            android:alpha="0.65"
-            android:contentDescription="@null"
-            android:scaleType="fitXY"
-            android:src="@drawable/jg_glow" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-        <!-- film grain -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/jg_grain" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:letterSpacing="0.02"
+                android:text="@string/brand_name"
+                android:textColor="@color/jwhite"
+                android:textSize="14.5sp"
+                android:textStyle="bold" />
 
-        <!-- fireflies + falling leaves -->
-        <com.personalvpn.free.JungleFx
-            android:id="@+id/fx"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:letterSpacing="0.14"
+                android:text="@string/brand_tag"
+                android:textColor="@color/lime"
+                android:textSize="7.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
+        <TextView
+            android:id="@+id/proChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/jg_pro"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:letterSpacing="0.10"
+            android:paddingStart="10dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="6dp"
+            android:text="@string/chip_pro"
+            android:textColor="@color/jink"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- ======================= tab panes ======================= -->
+    <FrameLayout
+        android:id="@+id/contentFrame"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- ============ HOME ============ -->
         <ScrollView
+            android:id="@+id/homePane"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
@@ -68,266 +103,176 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingBottom="18dp">
+                android:paddingStart="16dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="16dp">
 
-                <!-- = header -->
+                <!-- status pill -->
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/jg_topline"
+                    android:background="@drawable/jg_pill"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingStart="14dp"
-                    android:paddingTop="14dp"
+                    android:paddingTop="8dp"
                     android:paddingEnd="14dp"
-                    android:paddingBottom="12dp">
+                    android:paddingBottom="8dp">
 
-                    <ImageButton
-                        android:id="@+id/menuBtn"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:background="@drawable/jg_chip"
-                        android:contentDescription="@string/menu_open"
-                        android:foreground="?attr/selectableItemBackgroundBorderless"
-                        android:padding="13dp"
-                        android:src="@drawable/jg_i_menu"
-                        android:tint="@color/jwhite" />
-
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="10dp"
-                        android:background="@drawable/jg_logo_ring"
-                        android:contentDescription="@null"
-                        android:padding="2dp"
-                        android:src="@mipmap/ic_launcher_round" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:letterSpacing="0.04"
-                            android:text="@string/brand_name"
-                            android:textColor="@color/jwhite"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:letterSpacing="0.13"
-                            android:text="@string/brand_tag"
-                            android:textColor="@color/lime"
-                            android:textSize="8sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+                    <View
+                        android:id="@+id/dot"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:background="@drawable/jg_dot_off" />
 
                     <TextView
-                        android:id="@+id/proChip"
+                        android:id="@+id/statusText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/jg_pro"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:letterSpacing="0.08"
-                        android:paddingStart="10dp"
-                        android:paddingTop="6dp"
-                        android:paddingEnd="10dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/chip_pro"
-                        android:textColor="@color/jink"
-                        android:textSize="9.5sp"
+                        android:layout_marginStart="8dp"
+                        android:letterSpacing="0.10"
+                        android:text="@string/st_disconnected"
+                        android:textColor="@color/jwhite"
+                        android:textSize="11.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- = hero -->
-                <LinearLayout
+                <TextView
+                    android:id="@+id/statusSub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:text="@string/hint_not_connected"
+                    android:textColor="@color/jdim"
+                    android:textSize="10.5sp" />
+
+                <!-- ===== hero power button ===== -->
+                <FrameLayout
+                    android:id="@+id/stage"
+                    android:layout_width="230dp"
+                    android:layout_height="230dp"
+                    android:layout_marginTop="14dp">
+
+                    <View
+                        android:id="@+id/ripple1"
+                        android:layout_width="230dp"
+                        android:layout_height="230dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/jg_ripple" />
+
+                    <View
+                        android:id="@+id/ripple2"
+                        android:layout_width="230dp"
+                        android:layout_height="230dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/jg_ripple" />
+
+                    <View
+                        android:id="@+id/ripple3"
+                        android:layout_width="230dp"
+                        android:layout_height="230dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/jg_ripple" />
+
+                    <View
+                        android:id="@+id/orbit"
+                        android:layout_width="212dp"
+                        android:layout_height="212dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/jg_orbit" />
+
+                    <View
+                        android:id="@+id/halo"
+                        android:layout_width="190dp"
+                        android:layout_height="190dp"
+                        android:layout_gravity="center"
+                        android:alpha="0.55"
+                        android:background="@drawable/jg_halo_off" />
+
+                    <FrameLayout
+                        android:id="@+id/connectBtn"
+                        android:layout_width="150dp"
+                        android:layout_height="150dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/jg_power_off"
+                        android:clickable="true"
+                        android:contentDescription="@string/btn_connect"
+                        android:elevation="10dp"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless">
+
+                        <ImageView
+                            android:id="@+id/powerIcon"
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/jg_i_power" />
+
+                        <TextView
+                            android:id="@+id/btnLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="bottom|center_horizontal"
+                            android:background="@drawable/jg_btnlabel_off"
+                            android:letterSpacing="0.14"
+                            android:paddingStart="11dp"
+                            android:paddingTop="5dp"
+                            android:paddingEnd="11dp"
+                            android:paddingBottom="5dp"
+                            android:text="@string/btn_connect"
+                            android:textColor="@color/jwhite"
+                            android:textSize="8.5sp"
+                            android:textStyle="bold"
+                            android:translationY="10dp" />
+                    </FrameLayout>
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/detailText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical"
-                    android:paddingStart="18dp"
-                    android:paddingTop="18dp"
-                    android:paddingEnd="18dp">
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/jg_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:letterSpacing="0.03"
+                    android:lineSpacingExtra="2dp"
+                    android:maxLines="2"
+                    android:paddingStart="12dp"
+                    android:paddingTop="9dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="9dp"
+                    android:textColor="@color/jsoft"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
 
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/jg_pill"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="13dp"
-                        android:paddingTop="7dp"
-                        android:paddingEnd="13dp"
-                        android:paddingBottom="7dp">
+                <TextView
+                    android:id="@+id/sessionText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:letterSpacing="0.04"
+                    android:text="@string/session_idle"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp" />
 
-                        <View
-                            android:id="@+id/dot"
-                            android:layout_width="8dp"
-                            android:layout_height="8dp"
-                            android:background="@drawable/jg_dot_off" />
-
-                        <TextView
-                            android:id="@+id/statusText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:letterSpacing="0.06"
-                            android:text="@string/st_disconnected"
-                            android:textColor="@color/jwhite"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/statusSub"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:alpha="0.62"
-                            android:text="@string/sub_tap"
-                            android:textColor="@color/jwhite"
-                            android:textSize="10.5sp" />
-                    </LinearLayout>
-
-                    <!-- = the power stage -->
-                    <FrameLayout
-                        android:id="@+id/stage"
-                        android:layout_width="244dp"
-                        android:layout_height="244dp"
-                        android:layout_marginTop="14dp"
-                        android:clipChildren="false">
-
-                        <View
-                            android:id="@+id/ripple1"
-                            android:layout_width="236dp"
-                            android:layout_height="236dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/jg_ripple" />
-
-                        <View
-                            android:id="@+id/ripple2"
-                            android:layout_width="236dp"
-                            android:layout_height="236dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/jg_ripple" />
-
-                        <View
-                            android:id="@+id/ripple3"
-                            android:layout_width="236dp"
-                            android:layout_height="236dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/jg_ripple" />
-
-                        <View
-                            android:id="@+id/orbit"
-                            android:layout_width="220dp"
-                            android:layout_height="220dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/jg_orbit" />
-
-                        <View
-                            android:layout_width="196dp"
-                            android:layout_height="196dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/jg_orbit2" />
-
-                        <View
-                            android:id="@+id/halo"
-                            android:layout_width="212dp"
-                            android:layout_height="212dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/jg_halo_off" />
-
-                        <View
-                            android:layout_width="126dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="bottom|center_horizontal"
-                            android:layout_marginBottom="8dp"
-                            android:background="@drawable/jg_platform" />
-
-                        <FrameLayout
-                            android:id="@+id/connectBtn"
-                            android:layout_width="156dp"
-                            android:layout_height="156dp"
-                            android:layout_gravity="center"
-                            android:background="@drawable/jg_power_off"
-                            android:clickable="true"
-                            android:contentDescription="@string/btn_connect"
-                            android:elevation="8dp"
-                            android:focusable="true"
-                            android:foreground="?attr/selectableItemBackgroundBorderless">
-
-                            <ImageView
-                                android:id="@+id/powerIcon"
-                                android:layout_width="62dp"
-                                android:layout_height="62dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="@null"
-                                android:src="@drawable/jg_i_power" />
-
-                            <TextView
-                                android:id="@+id/btnLabel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="bottom|center_horizontal"
-                                android:background="@drawable/jg_btnlabel_off"
-                                android:letterSpacing="0.14"
-                                android:paddingStart="11dp"
-                                android:paddingTop="5dp"
-                                android:paddingEnd="11dp"
-                                android:paddingBottom="5dp"
-                                android:text="@string/btn_connect"
-                                android:textColor="@color/jwhite"
-                                android:textSize="8.5sp"
-                                android:textStyle="bold"
-                                android:translationY="10dp" />
-                        </FrameLayout>
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/detailText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:gravity="center"
-                        android:lineSpacingExtra="2dp"
-                        android:maxLines="3"
-                        android:textColor="@color/jsoft"
-                        android:textSize="10.5sp" />
-
-                    <TextView
-                        android:id="@+id/sessionText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center"
-                        android:letterSpacing="0.04"
-                        android:text="@string/session_idle"
-                        android:textColor="@color/jdim"
-                        android:textSize="9.5sp" />
-                </LinearLayout>
-
-                <!-- = the code card -->
+                <!-- ===== the code card ===== -->
                 <LinearLayout
                     android:id="@+id/card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginEnd="14dp"
+                    android:layout_marginTop="12dp"
                     android:background="@drawable/jg_card"
-                    android:elevation="10dp"
+                    android:elevation="8dp"
                     android:orientation="vertical"
-                    android:padding="13dp">
+                    android:padding="12dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -336,13 +281,13 @@
                         android:orientation="horizontal">
 
                         <FrameLayout
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
                             android:background="@drawable/jg_icon_chip">
 
                             <ImageView
-                                android:layout_width="12dp"
-                                android:layout_height="12dp"
+                                android:layout_width="11dp"
+                                android:layout_height="11dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="@null"
                                 android:src="@drawable/jg_i_link"
@@ -439,38 +384,44 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="9dp"
+                        android:layout_marginTop="8dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="14dp"
-                            android:layout_height="14dp"
-                            android:background="@drawable/jg_icon_chip"
-                            android:gravity="center"
-                            android:text="✓"
-                            android:textColor="@color/lime"
-                            android:textSize="8sp" />
 
                         <TextView
                             android:id="@+id/hintText"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="10dp"
                             android:layout_weight="1"
+                            android:lineSpacingExtra="2dp"
                             android:text="@string/card_hint"
                             android:textColor="@color/jdim"
                             android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/saveBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:background="@drawable/jg_nav"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:letterSpacing="0.08"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="@string/save_short"
+                            android:textColor="@color/lime"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- = UPDATE / FULL TEST -->
+                <!-- ===== quick actions ===== -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginEnd="14dp"
+                    android:layout_marginTop="12dp"
                     android:baselineAligned="false"
                     android:orientation="horizontal">
 
@@ -516,9 +467,7 @@
                     android:id="@+id/updateText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginEnd="14dp"
+                    android:layout_marginTop="10dp"
                     android:background="@drawable/jg_chip_on"
                     android:clickable="true"
                     android:focusable="true"
@@ -528,190 +477,31 @@
                     android:textSize="11.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:background="@drawable/jg_topline"
-                    android:gravity="center"
-                    android:paddingTop="14dp"
-                    android:paddingBottom="4dp"
-                    android:text="@string/footer"
-                    android:textColor="#52FFFFFF"
-                    android:textSize="10.5sp" />
             </LinearLayout>
         </ScrollView>
-    </FrameLayout>
 
-    <!-- ========================================================== drawer === -->
-    <LinearLayout
-        android:id="@+id/panel"
-        android:layout_width="300dp"
-        android:layout_height="match_parent"
-        android:layout_gravity="start"
-        android:background="@drawable/jg_drawer"
-        android:elevation="18dp"
-        android:fitsSystemWindows="true"
-        android:orientation="vertical"
-        android:paddingBottom="10dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/jg_topline"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="16dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="14dp">
-
-            <ImageView
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="@drawable/jg_logo_ring"
-                android:contentDescription="@null"
-                android:padding="2dp"
-                android:src="@mipmap/ic_launcher_round" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="11dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.06"
-                    android:text="@string/brand_short"
-                    android:textColor="@color/jwhite"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/versionText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:letterSpacing="0.12"
-                    android:text="@string/brand_tag"
-                    android:textColor="@color/lime"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <ImageButton
-                android:id="@+id/closeBtn"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="@drawable/jg_chip"
-                android:contentDescription="@string/menu_close"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
-                android:padding="11dp"
-                android:src="@drawable/jg_i_close"
-                android:tint="@color/jwhite" />
-        </LinearLayout>
-
+        <!-- ============ SERVERS ============ -->
         <ScrollView
+            android:id="@+id/serversPane"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:scrollbars="none">
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:scrollbars="none"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
+                android:paddingStart="16dp"
                 android:paddingTop="14dp"
-                android:paddingBottom="14dp">
-
-                <!-- ===== language ===== -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.16"
-                    android:text="@string/lang_label"
-                    android:textColor="@color/jdim"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:baselineAligned="false"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/langEn"
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/jg_chip"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:letterSpacing="0.08"
-                        android:text="@string/lang_en"
-                        android:textColor="@color/jsoft"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/langFa"
-                        android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/jg_chip"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:text="@string/lang_fa"
-                        android:textColor="@color/jsoft"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- ===== plan ===== -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/jg_quote"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="11dp">
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/jg_i_key"
-                        android:tint="@color/lime" />
-
-                    <TextView
-                        android:id="@+id/planText"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="9dp"
-                        android:layout_weight="1"
-                        android:lineSpacingExtra="2dp"
-                        android:text="@string/plan_none"
-                        android:textColor="@color/jsoft"
-                        android:textSize="11sp" />
-                </LinearLayout>
+                android:paddingEnd="16dp"
+                android:paddingBottom="16dp">
 
                 <!-- ===== connection mode ===== -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
                     android:letterSpacing="0.16"
                     android:text="@string/sec_mode"
                     android:textColor="@color/jdim"
@@ -814,7 +604,7 @@
                     android:textColor="@color/jsoft"
                     android:textSize="11sp" />
 
-                <!-- ===== 3 Pro: routing ===== -->
+                <!-- ===== routing ===== -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -891,7 +681,298 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
-                <!-- ===== 3 Pro: theme ===== -->
+                <!-- ===== advanced ===== -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:letterSpacing="0.16"
+                    android:text="@string/sec_advanced"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <Spinner
+                    android:id="@+id/dnsSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp" />
+
+                <CheckBox
+                    android:id="@+id/muxBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:buttonTint="@color/lime"
+                    android:text="@string/mux"
+                    android:textColor="@color/jsoft"
+                    android:textSize="11sp" />
+
+                <!-- ===== import / QR ===== -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/scanBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/scan_qr"
+                        android:textColor="@color/jsoft"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/showQrBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/show_qr"
+                        android:textColor="@color/jsoft"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- ===== private server ===== -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:letterSpacing="0.16"
+                    android:text="@string/sec_own"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/ownLinkField"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/jg_input"
+                    android:hint="@string/own_hint"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:textColor="@color/jwhite"
+                    android:textColorHint="#52FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ============ LOGS ============ -->
+        <ScrollView
+            android:id="@+id/logsPane"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.16"
+                    android:text="@string/sec_activity"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/countText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/jg_quote"
+                    android:padding="12dp"
+                    android:text="@string/configs_none"
+                    android:textColor="@color/lime"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/logText"
+                    android:layout_width="match_parent"
+                    android:layout_height="380dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/jg_log"
+                    android:fontFamily="monospace"
+                    android:gravity="top"
+                    android:lineSpacingExtra="2dp"
+                    android:padding="12dp"
+                    android:textColor="@color/jsoft"
+                    android:textSize="9sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/selfTestBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_action"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:letterSpacing="0.10"
+                        android:text="@string/self_test"
+                        android:textColor="@color/jwhite"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/shareLogBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_action"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:letterSpacing="0.10"
+                        android:text="@string/share_log"
+                        android:textColor="@color/jwhite"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ============ SETTINGS ============ -->
+        <ScrollView
+            android:id="@+id/settingsPane"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="16dp">
+
+                <!-- ===== subscription ===== -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.16"
+                    android:text="@string/sec_plan"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/jg_quote"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="12dp">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/jg_i_key"
+                        android:tint="@color/lime" />
+
+                    <TextView
+                        android:id="@+id/planText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/plan_none"
+                        android:textColor="@color/jsoft"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- ===== language ===== -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:letterSpacing="0.16"
+                    android:text="@string/lang_label"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/langEn"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:letterSpacing="0.08"
+                        android:text="@string/lang_en"
+                        android:textColor="@color/jsoft"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/langFa"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/lang_fa"
+                        android:textColor="@color/jsoft"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- ===== theme ===== -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -954,249 +1035,200 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- ===== 3 Pro: advanced (DNS / mux) ===== -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:letterSpacing="0.16"
-                    android:text="@string/sec_advanced"
-                    android:textColor="@color/jdim"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <Spinner
-                    android:id="@+id/dnsSpinner"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="8dp" />
-
-                <CheckBox
-                    android:id="@+id/muxBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:buttonTint="@color/lime"
-                    android:text="@string/mux"
-                    android:textColor="@color/jsoft"
-                    android:textSize="11sp" />
-
+                <!-- ===== support ===== -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="16dp"
                     android:baselineAligned="false"
                     android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/scanBtn"
+                        android:id="@+id/supportBtn"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="46dp"
                         android:layout_weight="1"
-                        android:background="@drawable/jg_chip"
+                        android:background="@drawable/jg_action"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
-                        android:text="@string/scan_qr"
-                        android:textColor="@color/jsoft"
+                        android:letterSpacing="0.10"
+                        android:text="@string/support_renew"
+                        android:textColor="@color/jwhite"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/showQrBtn"
+                        android:id="@+id/renewBtn"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_marginStart="8dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="10dp"
                         android:layout_weight="1"
-                        android:background="@drawable/jg_chip"
+                        android:background="@drawable/jg_action_primary"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
-                        android:text="@string/show_qr"
-                        android:textColor="@color/jsoft"
+                        android:letterSpacing="0.10"
+                        android:text="@string/renew"
+                        android:textColor="@color/jink"
                         android:textSize="11sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- ===== own server ===== -->
+                <!-- ===== about ===== -->
                 <TextView
+                    android:id="@+id/versionText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:letterSpacing="0.16"
-                    android:text="@string/sec_own"
+                    android:layout_marginTop="18dp"
+                    android:gravity="center"
+                    android:letterSpacing="0.12"
+                    android:text="@string/brand_tag"
                     android:textColor="@color/jdim"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <EditText
-                    android:id="@+id/ownLinkField"
-                    android:layout_width="match_parent"
-                    android:layout_height="46dp"
-                    android:layout_marginTop="7dp"
-                    android:background="@drawable/jg_input"
-                    android:hint="@string/own_hint"
-                    android:importantForAutofill="no"
-                    android:inputType="textUri"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:textColor="@color/jwhite"
-                    android:textColorHint="#52FFFFFF"
-                    android:textSize="11sp" />
-
-                <!-- ===== tools ===== -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:letterSpacing="0.16"
-                    android:text="@string/sec_tools"
-                    android:textColor="@color/jdim"
-                    android:textSize="9.5sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/saveBtn"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/jg_action_primary"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:letterSpacing="0.10"
-                    android:text="@string/save_check"
-                    android:textColor="@color/jink"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/selfTestBtn"
-                    android:layout_width="match_parent"
-                    android:layout_height="46dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/jg_action"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:letterSpacing="0.10"
-                    android:text="@string/self_test"
-                    android:textColor="@color/jwhite"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/shareLogBtn"
-                    android:layout_width="match_parent"
-                    android:layout_height="46dp"
-                    android:layout_marginTop="7dp"
-                    android:background="@drawable/jg_action"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:letterSpacing="0.10"
-                    android:text="@string/share_log"
-                    android:textColor="@color/jwhite"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/supportBtn"
-                    android:layout_width="match_parent"
-                    android:layout_height="46dp"
-                    android:layout_marginTop="7dp"
-                    android:background="@drawable/jg_action"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:letterSpacing="0.10"
-                    android:text="@string/support_renew"
-                    android:textColor="@color/jwhite"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
-
-                <!-- ===== log ===== -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:letterSpacing="0.16"
-                    android:text="@string/sec_activity"
-                    android:textColor="@color/jdim"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/countText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="@string/configs_none"
-                    android:textColor="@color/lime"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/logText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:background="@drawable/jg_log"
-                    android:fontFamily="monospace"
-                    android:lineSpacingExtra="2dp"
-                    android:padding="10dp"
-                    android:textColor="@color/jsoft"
-                    android:textSize="9sp" />
+                    android:gravity="center"
+                    android:text="@string/footer"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp" />
             </LinearLayout>
         </ScrollView>
+    </FrameLayout>
+
+    <!-- ======================= bottom navigation ======================= -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/jdim"
+        android:alpha="0.5" />
+
+    <LinearLayout
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@color/jbg_top"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/jg_topline"
-            android:orientation="vertical"
-            android:paddingStart="12dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="6dp">
+            android:id="@+id/navHome"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <ImageView
+                android:id="@+id/navHomeIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/nav_home"
+                android:src="@drawable/ic_tab_home"
+                android:tint="@color/lime" />
+
+            <TextView
+                android:id="@+id/navHomeLabel"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
+                android:layout_marginTop="2dp"
+                android:text="@string/nav_home"
+                android:textColor="@color/lime"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
-                <TextView
-                    android:id="@+id/closeDrawerBtn"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/jg_action"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:letterSpacing="0.10"
-                    android:text="@string/close"
-                    android:textColor="@color/jwhite"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+        <LinearLayout
+            android:id="@+id/navServers"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/renewBtn"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/jg_action_primary"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:letterSpacing="0.10"
-                    android:text="@string/renew"
-                    android:textColor="@color/jink"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <ImageView
+                android:id="@+id/navServersIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/nav_servers"
+                android:src="@drawable/ic_tab_servers"
+                android:tint="@color/jsoft" />
+
+            <TextView
+                android:id="@+id/navServersLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/nav_servers"
+                android:textColor="@color/jsoft"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navLogs"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/navLogsIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/nav_logs"
+                android:src="@drawable/ic_tab_logs"
+                android:tint="@color/jsoft" />
+
+            <TextView
+                android:id="@+id/navLogsLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/nav_logs"
+                android:textColor="@color/jsoft"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navSettings"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/navSettingsIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/nav_settings"
+                android:src="@drawable/ic_tab_settings"
+                android:tint="@color/jsoft" />
+
+            <TextView
+                android:id="@+id/navSettingsLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/nav_settings"
+                android:textColor="@color/jsoft"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
-</androidx.drawerlayout.widget.DrawerLayout>
+</LinearLayout>

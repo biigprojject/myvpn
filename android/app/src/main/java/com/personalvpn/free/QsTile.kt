@@ -51,7 +51,7 @@ class QsTile : TileService() {
     private fun refresh() {
         val tile = qsTile ?: return
         tile.state = if (PvVpnService.alive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = "JungleMan"
+        tile.label = "Jungle VPN"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = if (PvVpnService.alive) "connected" else "off"
         }

@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "JungleMan"
+rootProject.name = "JungleVPN"
 include(":app")

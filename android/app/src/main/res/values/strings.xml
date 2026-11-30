@@ -4,18 +4,18 @@
     same keys, same order, so a missing line fails loudly instead of silently.
 -->
 <resources>
-    <string name="app_name">JungleMan 3 Pro</string>
+    <string name="app_name">Jungle VPN</string>
 
     <!-- ===== header -->
-    <string name="brand_name">JUNGLEMAN VPN</string>
-    <string name="brand_short">JUNGLEMAN</string>
-    <string name="brand_tag">WILD · ENCRYPTED · ALIVE</string>
-    <string name="brand_ops">v%1$s · WILD OPS ACTIVE</string>
+    <string name="brand_name">JUNGLE VPN</string>
+    <string name="brand_short">JUNGLE VPN</string>
+    <string name="brand_tag">SECURE · FAST · PRIVATE</string>
+    <string name="brand_ops">v%1$s</string>
     <string name="menu_open">Menu</string>
     <string name="menu_close">Close</string>
 
     <!-- ===== plan chip + states -->
-    <string name="chip_pro">3 PRO</string>
+    <string name="chip_pro">PRO</string>
     <string name="chip_no_code">NO CODE</string>
     <string name="chip_blocked">BLOCKED</string>
     <string name="chip_expired">EXPIRED</string>
@@ -45,7 +45,7 @@
     <string name="pasted">PASTED ✓</string>
     <string name="update">UPDATE</string>
     <string name="full_test">FULL TEST</string>
-    <string name="footer">© 2026 Jungleman VPN · Zero logs. Wild and free.</string>
+    <string name="footer">© 2026 Jungle VPN · Zero logs. Wild &amp; free.</string>
 
     <!-- ===== detail line under the button -->
     <string name="mode_fast_line">Fast · auto switch</string>
@@ -96,7 +96,7 @@
     <string name="update_ready">Version %1$s is ready — tap to install</string>
     <string name="dl_title">JungleMan %1$s</string>
     <string name="share_log_title">Share log</string>
-    <string name="share_log_subject">JungleMan log</string>
+    <string name="share_log_subject">Jungle VPN log</string>
 
     <!-- ===== toasts -->
     <string name="t_saved">Saved</string>
@@ -176,4 +176,11 @@
     <string name="import_bad">That QR / link is not a code or a config</string>
     <string name="session_line">⏱ %1$d:%2$02d  ·  ↓ %3$s  ·  ↑ %4$s</string>
     <string name="session_idle">session — not connected</string>
+    <string name="save_short">SAVE</string>
+    <string name="sec_plan">SUBSCRIPTION</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_servers">Servers</string>
+    <string name="nav_logs">Logs</string>
+    <string name="nav_settings">Settings</string>
+    <string name="hint_not_connected">Tap the button above after pasting your code</string>
 </resources>

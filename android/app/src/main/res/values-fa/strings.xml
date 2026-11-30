@@ -4,18 +4,18 @@
     هر خطی که ترجمه نشود، انگلیسی نشان داده می‌شود (هیچ‌وقت خالی نمی‌ماند).
 -->
 <resources>
-    <string name="app_name">جنگل‌من ۳ پرو</string>
+    <string name="app_name">Jungle VPN</string>
 
     <!-- ===== هدر -->
-    <string name="brand_name">جنگل‌من VPN</string>
-    <string name="brand_short">جنگل‌من</string>
-    <string name="brand_tag">وحشی · رمزنگاری‌شده · زنده</string>
+    <string name="brand_name">JUNGLE VPN</string>
+    <string name="brand_short">JUNGLE VPN</string>
+    <string name="brand_tag">امن · سریع · خصوصی</string>
     <string name="brand_ops">نسخهٔ %1$s · عملیات وحشی فعال</string>
     <string name="menu_open">منو</string>
     <string name="menu_close">بستن</string>
 
     <!-- ===== پلاک اشتراک -->
-    <string name="chip_pro">فعال</string>
+    <string name="chip_pro">PRO</string>
     <string name="chip_no_code">بدون کد</string>
     <string name="chip_blocked">مسدود</string>
     <string name="chip_expired">تمام‌شده</string>
@@ -45,7 +45,7 @@
     <string name="pasted">چسبید ✓</string>
     <string name="update">به‌روزرسانی</string>
     <string name="full_test">تست کامل</string>
-    <string name="footer">© ۲۰۲۶ جنگل‌من · بدون هیچ لاگ. وحشی و آزاد.</string>
+    <string name="footer">© ۲۰۲۶ جنگل VPN · بدون لاگ · وحشی و آزاد.</string>
 
     <!-- ===== خط وضعیت زیر دکمه -->
     <string name="mode_fast_line">سریع · تغییر خودکار سرور</string>
@@ -96,7 +96,7 @@
     <string name="update_ready">نسخهٔ %1$s آماده است — بزن تا نصب شود</string>
     <string name="dl_title">جنگل‌من %1$s</string>
     <string name="share_log_title">فرستادن گزارش</string>
-    <string name="share_log_subject">گزارش جنگل‌من</string>
+    <string name="share_log_subject">گزارش جنگل VPN</string>
 
     <!-- ===== پیام‌های کوتاه -->
     <string name="t_saved">ذخیره شد</string>
@@ -176,4 +176,11 @@
     <string name="import_bad">این QR / لینک کد یا کانفیگ نیست</string>
     <string name="session_line">⏱ %1$d:%2$02d  ·  ↓ %3$s  ·  ↑ %4$s</string>
     <string name="session_idle">جلسه — وصل نیست</string>
+    <string name="save_short">ذخیره</string>
+    <string name="sec_plan">اشتراک</string>
+    <string name="nav_home">خانه</string>
+    <string name="nav_servers">سرورها</string>
+    <string name="nav_logs">گزارش</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="hint_not_connected">بعد از چسباندن کد، دکمهٔ بالا را بزن</string>
 </resources>

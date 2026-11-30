@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
@@ -20,14 +19,13 @@ import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.drawerlayout.widget.DrawerLayout
 import com.personalvpn.free.core.ConfigBuilder
 import com.personalvpn.free.core.Core
 import com.personalvpn.free.core.CoreState
@@ -52,7 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * JungleMan 2.9.1 — one wild screen.
+ * Jungle VPN — four clean tabs.
  *
  * The first screen holds four things and every one of them is wired here:
  *
@@ -62,16 +60,21 @@ import kotlinx.coroutines.withContext
  *   4. FULL TEST                 -> fullTest()   (tests the sources, code required)
  *
  * Everything else (modes, own server, log, self test, support) lives in the
- * drawer and is wired in the same place, so no control on this screen can be
- * tapped and do nothing.
+ * lives wired in MainActivity, so no control on this screen can be tapped and
+ * do nothing.
  */
 class MainActivity : AppCompatActivity() {
 
     // ---- main screen
-    private lateinit var drawer: DrawerLayout
-    private lateinit var menuBtn: ImageButton
-    private lateinit var closeBtn: ImageButton
-    private lateinit var closeDrawerBtn: TextView
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var homePane: ScrollView
+    private lateinit var serversPane: ScrollView
+    private lateinit var logsPane: ScrollView
+    private lateinit var settingsPane: ScrollView
+    private lateinit var navHome: LinearLayout
+    private lateinit var navServers: LinearLayout
+    private lateinit var navLogs: LinearLayout
+    private lateinit var navSettings: LinearLayout
     private lateinit var proChip: TextView
     private lateinit var versionText: TextView
     private lateinit var statusText: TextView
@@ -95,7 +98,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var countText: TextView
     private lateinit var logText: TextView
 
-    // ---- drawer
+    // ---- bottom navigation
     private lateinit var langEn: TextView
     private lateinit var langFa: TextView
     private lateinit var planText: TextView
@@ -169,7 +172,7 @@ class MainActivity : AppCompatActivity() {
     private fun crashScreen(t: Throwable) {
         val sw = java.io.StringWriter()
         t.printStackTrace(java.io.PrintWriter(sw))
-        val text = "JungleMan hit an error\n\n" + sw.toString().take(1800)
+        val text = "Jungle VPN hit an error\n\n" + sw.toString().take(1800)
         try { java.io.File(filesDir, "last-crash.txt").writeText(text) } catch (ignored: Throwable) { }
         val tv = TextView(this).apply {
             setText(text)
@@ -189,15 +192,21 @@ class MainActivity : AppCompatActivity() {
     private fun boot() {
         setContentView(R.layout.activity_main)
 
-        drawer = findViewById(R.id.drawer)
-        // 3 Pro: pure-black AMOLED option
+        rootLayout = findViewById(R.id.rootLayout)
+        // pure-black AMOLED option
         if (Prefs.theme(this) == "amoled") {
             val black = 0xFF000000.toInt()
             window.decorView.setBackgroundColor(black)
-            findViewById<View>(R.id.drawer)?.setBackgroundColor(black)
-            findViewById<View>(R.id.fx)?.setBackgroundColor(black)
-            findViewById<View>(R.id.panel)?.setBackgroundColor(black)
+            rootLayout.setBackgroundColor(black)
         }
+        homePane = findViewById(R.id.homePane)
+        serversPane = findViewById(R.id.serversPane)
+        logsPane = findViewById(R.id.logsPane)
+        settingsPane = findViewById(R.id.settingsPane)
+        navHome = findViewById(R.id.navHome)
+        navServers = findViewById(R.id.navServers)
+        navLogs = findViewById(R.id.navLogs)
+        navSettings = findViewById(R.id.navSettings)
         routeAll = findViewById(R.id.routeAll)
         routeLan = findViewById(R.id.routeLan)
         routeIran = findViewById(R.id.routeIran)
@@ -210,9 +219,6 @@ class MainActivity : AppCompatActivity() {
         muxBox = findViewById(R.id.muxBox)
         scanBtn = findViewById(R.id.scanBtn)
         showQrBtn = findViewById(R.id.showQrBtn)
-        menuBtn = findViewById(R.id.menuBtn)
-        closeBtn = findViewById(R.id.closeBtn)
-        closeDrawerBtn = findViewById(R.id.closeDrawerBtn)
         proChip = findViewById(R.id.proChip)
         versionText = findViewById(R.id.versionText)
         statusText = findViewById(R.id.statusText)
@@ -280,11 +286,13 @@ class MainActivity : AppCompatActivity() {
         renderPlan()
 
         // ---- every control on the screen
-        menuBtn.setOnClickListener { drawer.openDrawer(Gravity.START) }
-        proChip.setOnClickListener { drawer.openDrawer(Gravity.START) }
-        closeBtn.setOnClickListener { drawer.closeDrawers() }
-        closeDrawerBtn.setOnClickListener { drawer.closeDrawers() }
-        planText.setOnClickListener { drawer.openDrawer(Gravity.START) }
+        proChip.setOnClickListener { selectTab("settings") }
+        planText.setOnClickListener { selectTab("settings") }
+        navHome.setOnClickListener { selectTab("home") }
+        navServers.setOnClickListener { selectTab("servers") }
+        navLogs.setOnClickListener { selectTab("logs") }
+        navSettings.setOnClickListener { selectTab("settings") }
+        selectTab("home")
 
         connectBtn.setOnClickListener { powerTap() }
         connectBtn.setOnTouchListener { v, e ->
@@ -368,7 +376,6 @@ class MainActivity : AppCompatActivity() {
     // -------------------------------------------------------------- language
     private fun switchLanguage(tag: String) {
         if (Lang.current(this) == tag) {
-            drawer.closeDrawers()
             return
         }
         Lang.save(this, tag)
@@ -384,6 +391,27 @@ class MainActivity : AppCompatActivity() {
         }
         chip(langEn, !fa)
         chip(langFa, fa)
+    }
+
+    // ------------------------------------------------- bottom navigation
+    /** HOME / SERVERS / LOGS / SETTINGS — switching never loses state because
+     *  each pane is a real view, just hidden, not destroyed. */
+    private fun selectTab(tab: String) {
+        homePane.visibility = if (tab == "home") View.VISIBLE else View.GONE
+        serversPane.visibility = if (tab == "servers") View.VISIBLE else View.GONE
+        logsPane.visibility = if (tab == "logs") View.VISIBLE else View.GONE
+        settingsPane.visibility = if (tab == "settings") View.VISIBLE else View.GONE
+        val lime = col(R.color.lime)
+        val dim = col(R.color.jsoft)
+        fun paint(navId: Int, iconId: Int, labelId: Int, on: Boolean) {
+            findViewById<ImageView>(iconId).setColorFilter(if (on) lime else dim)
+            findViewById<TextView>(labelId).setTextColor(if (on) lime else dim)
+            findViewById<LinearLayout>(navId).alpha = if (on) 1f else 0.72f
+        }
+        paint(R.id.navHome, R.id.navHomeIcon, R.id.navHomeLabel, tab == "home")
+        paint(R.id.navServers, R.id.navServersIcon, R.id.navServersLabel, tab == "servers")
+        paint(R.id.navLogs, R.id.navLogsIcon, R.id.navLogsLabel, tab == "logs")
+        paint(R.id.navSettings, R.id.navSettingsIcon, R.id.navSettingsLabel, tab == "settings")
     }
 
     // --------------------------------------------------------------- visuals
@@ -832,7 +860,7 @@ class MainActivity : AppCompatActivity() {
         startFlow(code, connectAfter = false)
     }
 
-    /** SAVE (drawer): store everything the drawer holds, then verify the code. */
+    /** SAVE: store the typed code, verify it with the seller, then check for an update. */
     private fun saveAndCheck() {
         if (!saveCode()) return
         startFlow(Prefs.subKey(this), connectAfter = false)
@@ -1503,7 +1531,7 @@ class MainActivity : AppCompatActivity() {
     private fun shareLog() {
         val s = Core.state.value
         val body = buildString {
-            appendLine("JungleMan ${versionName()}")
+            appendLine("Jungle VPN ${versionName()}")
             appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Device ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("Code ${Prefs.subKey(this@MainActivity)} · plan ${Prefs.planState(this@MainActivity)}")
