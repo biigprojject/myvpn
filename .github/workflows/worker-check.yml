@@ -102,3 +102,25 @@ jobs:
               exit 1
               ;;
           esac
+
+      - name: Probe /usersjson (the collector's key route)
+        env:
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+        run: |
+          set -u
+          fail() { echo "::error title=worker-check::$1"; exit 1; }
+          BASE="${WORKER_URL%/}"
+          SECRET=$(printf '%s' "${WORKER_SECRET}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          CODE=$(curl -sS -m 20 -o /tmp/uj -w '%{http_code}' \
+            -H "x-ingest-secret: ${SECRET}" "$BASE/usersjson" 2>/tmp/ujerr || true)
+          if [ "$CODE" = "200" ]; then
+            N=$(grep -c '"h"' /tmp/uj 2>/dev/null || true)
+            echo "::notice title=worker-check::/usersjson OK — $N keys served. The collector now needs NO GitHub token."
+          elif [ "$CODE" = "404" ]; then
+            fail "/usersjson -> 404 — redeploy bot/worker.js; without it the collector falls back to the stale users.json in the repo."
+          elif [ "$CODE" = "403" ]; then
+            fail "/usersjson -> 403 — the secret was rejected"
+          else
+            fail "/usersjson -> HTTP $CODE $(head -c 120 /tmp/uj /tmp/ujerr 2>/dev/null | tr '\n' ' ')"
+          fi
