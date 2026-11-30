@@ -3,44 +3,46 @@ package com.personalvpn.free.core
 import android.content.Context
 
 /**
- * The ONE address the app knows.
+ * The ONE place the app talks to. `assets/endpoint.txt` may hold
+ * one address per line — the app tries them in order, so the seller can add a
+ * backup domain in 10 seconds without a new APK:
  *
- * It is not written in Kotlin on purpose: it lives in `assets/endpoint.txt`,
- * a single line like
+ *     https://my-bot.workers.dev
+ *     https://backup.example.com
  *
- *     https://jungleman-bot.you.workers.dev
- *
- * so the seller can change it by uploading one small file — no code editing.
- * Everything the app needs comes through this Worker and only with a live code:
- *
- *     GET  <base>/check?code=…   -> {"state":"ok"|"revoked"|"expired"|"unknown","exp":"…"}
- *     GET  <base>/sub?code=…     -> the config list (plain text) or 403
- *
- * There is no public file to scrape: without a valid code the app gets nothing.
+ * Everything comes through here and only with a live code:
+ *     GET <base>/check?code=…  -> {"state":"ok"|"revoked"|"expired"|"unknown","exp":…}
+ *     GET <base>/sub?code=…    -> the config list, 403 without a live code
+ *     GET <base>/info          -> {"bot":"…"} which bot sells this app
  */
 object Endpoint {
 
     private const val ASSET = "endpoint.txt"
-    private var base: String = ""
+    private var bases: List<String> = emptyList()
 
-    fun load(ctx: Context): String {
-        if (base.isNotBlank()) return base
-        base = try {
+    fun load(ctx: Context): List<String> {
+        if (bases.isNotEmpty()) return bases
+        bases = try {
             ctx.assets.open(ASSET).bufferedReader().use { r -> r.readText() }
-                .lineSequence().map { it.trim() }
-                .firstOrNull { it.startsWith("http") && !it.contains("PASTE-YOUR") } ?: ""
+                .lineSequence()
+                .map { it.trim().trimEnd('/') }
+                .filter { it.startsWith("https://") && !it.contains("PASTE-YOUR") }
+                .filter { it.length > 12 }
+                .distinct()
+                .toList()
         } catch (e: Exception) {
-            ""
-        }.trimEnd('/')
-        return base
+            emptyList()
+        }
+        return bases
     }
 
-    val configured: Boolean get() = base.isNotBlank()
+    val configured: Boolean get() = bases.isNotEmpty()
 
-    fun check(code: String): String = "$base/check?code=$code"
+    fun first(ctx: Context): String = load(ctx).firstOrNull().orEmpty()
 
-    fun sub(code: String): String = "$base/sub?code=$code"
+    fun check(base: String, code: String) = "$base/check?code=$code"
 
-    /** Public info: which bot sells this app. Used by SUPPORT / RENEW. */
-    fun info(): String = "$base/info"
+    fun sub(base: String, code: String) = "$base/sub?code=$code"
+
+    fun info(base: String) = "$base/info"
 }

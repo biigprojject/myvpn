@@ -1,7 +1,10 @@
 """Download and cache the sing-box core binary for the current platform."""
 import json
+import os
 import platform
+import re
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -29,6 +32,30 @@ def _asset_name(version: str):
     raise RuntimeError(f"Unsupported OS: {os_name}")
 
 
+def _api_json(url: str, on_log=None):
+    """GitHub API GET, authenticated when a token is available, with retries.
+
+    CI runners share IPs and the anonymous limit (60 requests/hour) is easily
+    exhausted; GITHUB_TOKEN (present in Actions) lifts it to 1000/hour.
+    """
+    headers = {"User-Agent": "personal-vpn", "Accept": "application/vnd.github+json"}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    last = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except Exception as e:                      # noqa: BLE001 - retry, then raise
+            last = e
+            if on_log:
+                on_log(f"GitHub API attempt {attempt + 1}/3 failed: {e}")
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"GitHub API failed after 3 attempts: {last}")
+
+
 def ensure_core(bin_dir: Path, on_log=None) -> Path:
     bin_dir.mkdir(parents=True, exist_ok=True)
     exe = bin_dir / _exe_name()
@@ -36,10 +63,16 @@ def ensure_core(bin_dir: Path, on_log=None) -> Path:
     if exe.exists() and ver_file.exists():
         return exe
 
-    req = urllib.request.Request(GITHUB_API, headers={"User-Agent": "personal-vpn"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        data = json.load(r)
-    tag = data["tag_name"]            # e.g. v1.14.6
+    # version.txt is a PIN when present: download exactly that release and skip
+    # the API call entirely. Keeps CI deterministic and rate-limit-proof; bump
+    # the file (or delete it) to move to another core version.
+    tag = ""
+    if ver_file.exists():
+        tag = ver_file.read_text(encoding="utf-8").strip()
+        if not re.match(r"^v\d+\.\d+", tag):
+            tag = ""
+    if not tag:
+        tag = _api_json(GITHUB_API, on_log)["tag_name"]   # e.g. v1.14.6
     version = tag.lstrip("v")
     asset, kind = _asset_name(version)
     url = f"https://github.com/SagerNet/sing-box/releases/download/{tag}/{asset}"
@@ -47,9 +80,21 @@ def ensure_core(bin_dir: Path, on_log=None) -> Path:
     if on_log:
         on_log(f"دانلود هسته sing-box نسخه {tag} ...")
     archive = bin_dir / asset
-    req = urllib.request.Request(url, headers={"User-Agent": "personal-vpn"})
-    with urllib.request.urlopen(req, timeout=180) as r, open(archive, "wb") as f:
-        f.write(r.read())
+    last = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "personal-vpn"})
+            with urllib.request.urlopen(req, timeout=180) as r, open(archive, "wb") as f:
+                f.write(r.read())
+            last = None
+            break
+        except Exception as e:                      # noqa: BLE001 - retry, then raise
+            last = e
+            if on_log:
+                on_log(f"download attempt {attempt + 1}/3 failed: {e}")
+            time.sleep(3 * (attempt + 1))
+    if last is not None:
+        raise RuntimeError(f"دانلود هسته ناموفق بود: {last}")
 
     if kind == "zip":
         with zipfile.ZipFile(archive) as z:

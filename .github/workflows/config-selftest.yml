@@ -1,0 +1,37 @@
+name: config-selftest
+
+# Runs on every upload: builds the same config shapes the app builds (3 modes ×
+# 3 DNS stages × with/without your own server), asks a real sing-box binary to
+# validate them, and runs the Python unit tests.  A wrong field name here means
+# "every server looks dead" on the phone, so this gate is worth one minute.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Grab sing-box
+        run: |
+          curl -sSL -o sb.tgz \
+            https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-linux-amd64.tar.gz
+          tar xzf sb.tgz
+          cp sing-box-1.14.4-linux-amd64/sing-box ./sing-box
+          ./sing-box version
+
+      - name: Validate every config shape
+        run: python tools/config_selftest.py --core ./sing-box
+
+      - name: Unit tests
+        run: python -m pytest -q tests

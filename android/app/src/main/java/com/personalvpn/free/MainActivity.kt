@@ -32,6 +32,7 @@ import com.personalvpn.free.core.ConfigBuilder
 import com.personalvpn.free.core.Core
 import com.personalvpn.free.core.CoreState
 import com.personalvpn.free.core.Endpoint
+import com.personalvpn.free.core.Gate
 import com.personalvpn.free.core.LinkParser
 import com.personalvpn.free.core.Net
 import com.personalvpn.free.core.Prefs
@@ -215,6 +216,19 @@ class MainActivity : AppCompatActivity() {
         }
         aggressiveBox.isChecked = Prefs.aggressive(this)
         renderMode(Prefs.mode(this))
+        // An app update starts from a clean slate: configs from the previous
+        // version are deleted and the code must be confirmed online once again.
+        // This closes the "upgrade with an old public list still on the phone" hole.
+        val vc = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionCode
+        }.getOrDefault(0)
+        if (vc != 0 && Prefs.seenVersion(this) != vc) {
+            if (Prefs.seenVersion(this) != 0) {
+                Gate.forget(this, Prefs.subKey(this))
+                Core.log("app updated to vc$vc — old list wiped, code checked again")
+            }
+            Prefs.setSeenVersion(this, vc)
+        }
         loadCandidates()
         versionText.text = getString(R.string.brand_ops, versionName())
         renderPlan()
@@ -499,6 +513,12 @@ class MainActivity : AppCompatActivity() {
             updateUrlField.requestFocus()
             return false
         }
+        if (code != Prefs.subKey(this)) {
+            // a different code must not inherit the previous code's configs
+            Gate.forget(this, code)
+            candidates = emptyList()
+            Core.log("code changed — old list wiped")
+        }
         Prefs.setSub(this, code, Prefs.subExp(this))
         Prefs.setUpdateUrl(this, "")
         Prefs.setOwnLink(this, ownLinkField.text.toString())
@@ -535,6 +555,8 @@ class MainActivity : AppCompatActivity() {
                     "noendpoint" -> flashInput(getString(R.string.e_no_endpoint))
                     "revoked" -> flashInput(getString(R.string.e_revoked))
                     "expired" -> flashInput(getString(R.string.e_expired))
+                    "unknown" -> flashInput(getString(R.string.e_code_unknown))
+                    "badjson" -> flashInput(getString(R.string.e_server_odd, lastServerReason))
                     "ok" -> {
                         val haveList = candidates.isNotEmpty() ||
                             Prefs.ownLink(this@MainActivity).isNotBlank()
@@ -551,16 +573,17 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     else -> {
-                        // offline: never block a customer whose list is already here
-                        val haveList = candidates.isNotEmpty() ||
-                            Prefs.ownLink(this@MainActivity).isNotBlank()
-                        if (connectAfter && haveList) {
-                            Core.log("offline — connecting with the list already saved")
+                        // offline: a code that was ALREADY confirmed online may keep
+                        // working for a few days (Gate decides). A code that was never
+                        // confirmed gets nothing — that is the paid lock.
+                        val allowed = Gate.canStart(this@MainActivity)
+                        if (connectAfter && allowed) {
+                            Core.log("offline — last real check is still inside the grace window")
                             connect()
                         } else if (connectAfter) {
-                            flashInput(getString(R.string.e_offline_nolist))
+                            flashInput(getString(R.string.e_offline_lock, lastServerReason))
                         } else {
-                            toast(getString(R.string.t_offline_check))
+                            toast(getString(R.string.e_server_reason, lastServerReason))
                         }
                     }
                 }
@@ -572,31 +595,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun connect() {
-        val code = Prefs.subKey(this)
-        if (code.isBlank()) {
-            flashInput(getString(R.string.e_need_code))
-            return
-        }
-        val state = Prefs.planState(this).ifBlank { "unknown" }
-        if (state == "revoked") {
-            toast(getString(R.string.e_revoked))
-            Core.log("code $code revoked — refusing to connect")
-            return
-        }
-        if (daysLeft() < 0 || state == "expired") {
-            toast(getString(R.string.e_expired))
-            Core.log("plan expired ($code) — not connecting")
-            return
-        }
-        Endpoint.load(this)
-        if (!Endpoint.configured) {
-            toast(getString(R.string.e_not_configured))
-            Core.log("endpoint.txt missing — cannot fetch configs")
-            return
-        }
-        if (candidates.isEmpty() && Prefs.ownLink(this).isBlank()) {
-            toast(getString(R.string.e_update_first))
-            return
+        // ONE gate for every way into the tunnel (button, tile, service)
+        when (Gate.state(this)) {
+            Gate.NO_CODE -> {
+                flashInput(getString(R.string.e_need_code))
+                return
+            }
+            Gate.REVOKED -> {
+                toast(getString(R.string.e_revoked))
+                Core.log("code revoked — refusing to connect")
+                return
+            }
+            Gate.EXPIRED -> {
+                toast(getString(R.string.e_expired))
+                Core.log("plan expired — not connecting")
+                return
+            }
+            Gate.NEVER_VERIFIED -> {
+                flashInput(getString(R.string.e_verify_needed))
+                Core.log("code never confirmed by the server — the lock stays closed")
+                return
+            }
+            Gate.STALE -> {
+                flashInput(getString(R.string.e_verify_stale))
+                Core.log("last server check is older than 3 days — asking for internet")
+                return
+            }
+            Gate.NO_LIST -> {
+                toast(getString(R.string.e_update_first))
+                return
+            }
         }
         Prefs.setPinnedIndex(this, pinSpinner.selectedItemPosition.coerceAtLeast(0))
         val prepare = VpnService.prepare(this)
@@ -650,7 +678,25 @@ class MainActivity : AppCompatActivity() {
                 Core.log("public sources closed — code $verdict")
                 return@launch
             }
-            runRefresh({ Sources.fetchAll { line -> Core.log(line) } })
+            // there are no public sources any more: FULL TEST re-downloads YOUR
+            // list and then probes the whole chain, line by line, into the log
+            runRefresh(
+                {
+                    var links = emptyList<String>()
+                    for (base in Endpoint.load(this@MainActivity)) {
+                        links = Sources.fetchLocked(Endpoint.sub(base, code)) { Core.log(it) }
+                        if (links.isNotEmpty()) break
+                    }
+                    links
+                },
+                done = { ok ->
+                    uiScope.launch {
+                        val lines = withContext(Dispatchers.IO) { Net.selfTest() }
+                        lines.forEach { Core.log(it) }
+                        toast(getString(if (ok) R.string.t_test_done else R.string.t_nothing))
+                    }
+                }
+            )
         }
     }
 
@@ -691,14 +737,26 @@ class MainActivity : AppCompatActivity() {
             done(false)
             return
         }
-        Endpoint.load(this)
-        if (!Endpoint.configured) {
+        val bases = Endpoint.load(this)
+        if (bases.isEmpty()) {
             toast(getString(R.string.e_not_configured))
             Core.log("endpoint.txt is empty — nothing to fetch")
             done(false)
             return
         }
-        runRefresh({ Sources.fetchBest(Endpoint.sub(code)) { Core.log(it) } }, done)
+        Prefs.setListCode(this, code)
+        runRefresh({
+            var links = emptyList<String>()
+            for (base in bases) {
+                links = Sources.fetchLocked(Endpoint.sub(base, code)) { Core.log(it) }
+                if (links.isNotEmpty()) {
+                    Core.log("list from $base")
+                    break
+                }
+                Core.log("no list from $base — trying the next address")
+            }
+            links
+        }, done)
     }
 
     private fun runRefresh(block: () -> List<String>, done: (Boolean) -> Unit = {}) {
@@ -747,21 +805,63 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Asks the seller's Worker about one code: ok / revoked / expired / offline / noendpoint. */
+    /** last thing the server said (or why it could not answer) — shown to the seller */
+    private var lastServerReason = ""
+
+    /**
+     * Asks the seller's Worker about one code. Tries every address in
+     * endpoint.txt in order (a backup domain costs nothing) and remembers the
+     * real reason when it fails, so the screen never just says "no internet".
+     *
+     * Answers: ok / expired / revoked / unknown / offline / noendpoint / badjson
+     */
     private fun checkCode(code: String): String {
-        Endpoint.load(this)
-        if (!Endpoint.configured) return "noendpoint"
-        val raw = Net.getText(Endpoint.check(code), 12_000)
-        val o = org.json.JSONObject(raw)
-        val state = o.optString("state")
-        val exp = o.optString("exp")
-        if (exp.isNotBlank()) Prefs.setSub(this, code, exp)
-        return when (state) {
-            "ok" -> if (exp.isNotBlank() && daysLeft() < 0) "expired" else "ok"
-            "expired" -> "expired"
-            "revoked", "unknown" -> "revoked"
-            else -> "offline"
+        val bases = Endpoint.load(this)
+        if (bases.isEmpty()) {
+            lastServerReason = "endpoint.txt"
+            return "noendpoint"
         }
+        lastServerReason = ""
+        var answered = false
+        for (base in bases) {
+            try {
+                val raw = Net.getText(Endpoint.check(base, code), 12_000)
+                answered = true
+                val o = org.json.JSONObject(raw)
+                val state = o.optString("state")
+                val exp = o.optString("exp")
+                if (exp.isNotBlank()) Prefs.setSub(this, code, exp)
+                when (state) {
+                    "ok" -> {
+                        Prefs.setVerifiedAt(this, System.currentTimeMillis())
+                        Prefs.setListCode(this, code)
+                        Core.log("server ok · $base · exp=$exp")
+                        return if (exp.isNotBlank() && daysLeft() < 0) "expired" else "ok"
+                    }
+                    "expired" -> {
+                        Core.log("server says expired · $base")
+                        return "expired"
+                    }
+                    "revoked" -> {
+                        Core.log("server says revoked · $base")
+                        return "revoked"
+                    }
+                    "unknown" -> {
+                        Core.log("server does not know this code · $base")
+                        lastServerReason = "unknown"
+                        return "unknown"
+                    }
+                    else -> {
+                        lastServerReason = "badjson"
+                        Core.log("unexpected answer · $base · ${raw.take(120)}")
+                    }
+                }
+            } catch (e: Exception) {
+                lastServerReason = (e.message ?: e.javaClass.simpleName).take(40)
+                Core.log("server failed · $base · ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+        return if (answered) "badjson" else "offline"
     }
 
     /** Re-checks the code on start; a revoked code is caught within seconds. */
@@ -960,6 +1060,14 @@ class MainActivity : AppCompatActivity() {
      * bot name never needs a new APK.
      */
     private fun openBot() {
+        // 1) a handle baked into the APK (assets/bot.txt) — always works, even
+        //    with no internet at all, and the seller can edit it in 10 seconds
+        val baked = bakedBot()
+        if (baked.isNotBlank()) {
+            PriBotsave(baked)
+            openUrl("https://t.me/$baked")
+            return
+        }
         val cached = Prefs.botHandle(this)
         val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
         // a cached handle is good for a week; after that the Worker is asked
@@ -972,11 +1080,16 @@ class MainActivity : AppCompatActivity() {
         uiScope.launch {
             val handle = withContext(Dispatchers.IO) {
                 runCatching {
-                    Endpoint.load(this@MainActivity)
-                    if (!Endpoint.configured) "" else {
-                        val o = org.json.JSONObject(Net.getText(Endpoint.info(), 10_000))
-                        o.optString("bot").removePrefix("@").trim()
+                    val bases = Endpoint.load(this@MainActivity)
+                    var handle = ""
+                    for (base in bases) {
+                        handle = runCatching {
+                            val o = org.json.JSONObject(Net.getText(Endpoint.info(base), 10_000))
+                            o.optString("bot").removePrefix("@").trim()
+                        }.getOrNull().orEmpty()
+                        if (handle.isNotBlank()) break
                     }
+                    handle
                 }.getOrNull().orEmpty()
             }
             if (handle.isBlank()) {
@@ -993,6 +1106,20 @@ class MainActivity : AppCompatActivity() {
             openUrl("https://t.me/$handle")
         }
     }
+
+    /** @MyBot from assets/bot.txt — empty file means "ask the Worker instead" */
+    private fun bakedBot(): String = try {
+        assets.open("bot.txt").bufferedReader().use { r -> r.readText() }
+            .lineSequence().map { it.trim() }
+            .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+            ?.removePrefix("https://t.me/")?.removePrefix("@")?.trim()
+            ?.takeIf { it.matches(Regex("[A-Za-z0-9_]{4,32}")) }
+            ?: ""
+    } catch (e: Exception) {
+        ""
+    }
+
+    private fun PriBotsave(handle: String) = Prefs.setBotHandle(this, handle)
 
     private fun openUrl(u: String) {
         runCatching {

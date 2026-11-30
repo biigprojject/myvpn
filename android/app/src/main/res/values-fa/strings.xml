@@ -137,4 +137,11 @@
     <string name="e_update_first">اول «به‌روزرسانی» را بزن تا کانفیگ‌ها بیایند</string>
     <string name="e_bot_unknown">آدرس ربات را از فروشنده بگیر — اینترنت را چک کن</string>
     <string name="e_no_browser">برنامه‌ای برای باز کردن این لینک نبود</string>
+    <string name="e_code_unknown">این کد در لیست فروشنده نیست — همان کدی را بفرست که ربات داده</string>
+    <string name="e_server_odd">سرور جواب عجیبی داد (%1$s) — عکس صفحه را برای فروشنده بفرست</string>
+    <string name="e_server_reason">به سرور نرسید (%1$s) — اینترنت را چک کن و دوباره UPDATE بزن</string>
+    <string name="e_offline_lock">اینترنت نیست (%1$s). این کد هرگز آنلاین تأیید نشده، پس قفل می‌ماند — یک‌بار با اینترنت وصل شو و UPDATE بزن</string>
+    <string name="e_verify_needed">یک‌بار با اینترنت UPDATE بزن تا سرور این کد را تأیید کند</string>
+    <string name="e_verify_stale">۳ روز است سرور چک نشده — یک‌بار اینترنت وصل کن و UPDATE بزن</string>
+    <string name="t_test_done">تست تمام شد — SHARE LOG را باز کن تا ببینی کجا قطع شد</string>
 </resources>

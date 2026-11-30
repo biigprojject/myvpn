@@ -71,6 +71,19 @@ object Prefs {
             .putLong("bot_handle_at", System.currentTimeMillis())
             .apply()
 
+    // ---- the hard layer: a code is only trusted after the server confirmed it
+    // verified_at = when /check last said "ok" for THIS code (0 = never online)
+    fun verifiedAt(ctx: Context): Long = sp(ctx).getLong("verified_at", 0L)
+    fun setVerifiedAt(ctx: Context, v: Long) = sp(ctx).edit().putLong("verified_at", v).apply()
+
+    // list_code = which code the configs on this phone belong to
+    fun listCode(ctx: Context): String = sp(ctx).getString("list_code", "").orEmpty()
+    fun setListCode(ctx: Context, code: String) = sp(ctx).edit().putString("list_code", code.trim()).apply()
+
+    // ---- which app version already ran here (an update wipes the old list)
+    fun seenVersion(ctx: Context): Int = sp(ctx).getInt("seen_version", 0)
+    fun setSeenVersion(ctx: Context, v: Int) = sp(ctx).edit().putInt("seen_version", v).apply()
+
     // ---- bookkeeping
     fun lastRefresh(ctx: Context): Long = sp(ctx).getLong("last_refresh", 0L)
     fun setLastRefresh(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_refresh", v).apply()

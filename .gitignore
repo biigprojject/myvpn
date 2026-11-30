@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+windows/bin/sing-box
+windows/bin/sing-box.exe
+windows/bin/version.txt
+windows/settings.json
+windows/active.json
+windows/sing-box.log
+android/app/libs/*.aar
+android/.corebuild/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.DS_Store
