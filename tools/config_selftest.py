@@ -162,7 +162,9 @@ def main():
     ap.add_argument("--core", default="sing-box", help="path to the sing-box binary")
     args = ap.parse_args()
 
-    core = Path(args.core)
+    # resolve to an absolute path: Path("./sing-box") normalises to "sing-box",
+    # and subprocess would then search PATH instead of the current directory
+    core = Path(args.core).resolve()
     if not core.exists():
         print(f"no sing-box binary at {core} (download it in CI before running this)")
         return 2
