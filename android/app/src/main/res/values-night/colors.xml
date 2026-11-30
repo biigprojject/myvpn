@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="clay_bg">#EDE5D9</color>
+    <color name="clay_bg2">#E4D9C8</color>
+    <color name="clay">#FAF5EE</color>
+    <color name="clay2">#EFE6D8</color>
+    <color name="ink">#2B2320</color>
+    <color name="ink_soft">#5A4C42</color>
+    <color name="muted">#8A7B6C</color>
+    <color name="hint">#A89A88</color>
+    <color name="orange">#F07848</color>
+    <color name="orange_lite">#FFA379</color>
+    <color name="orange_deep">#CE5A26</color>
+    <color name="green">#2FA968</color>
+    <color name="red">#DB5546</color>
+    <color name="line">#DFD2C0</color>
+    <!-- jungle theme -->
+    <color name="jungle_bg">#0B211A</color>
+    <color name="jungle_deep">#081814</color>
+    <color name="jungle_mid">#123328</color>
+    <color name="jungle_green">#1F8B57</color>
+    <color name="jungle_light">#7FD1A6</color>
+    <color name="jungle_pale">#D9E8DF</color>
+    <color name="jungle_card">#F7F2E7</color>
+    <color name="gold">#E8B24A</color>
+
+    <!-- ===== jungle 2.9.1 (lime) ===== -->
+    <color name="lime">#8FD14F</color>
+    <color name="lime2">#B1FF5C</color>
+    <color name="jbg">#07130B</color>
+    <color name="jbg_top">#0D2A14</color>
+    <color name="jbg_bottom">#050D08</color>
+    <color name="jdrawer">#0E2214</color>
+    <color name="jwhite">#F2FBF5</color>
+    <color name="jsoft">#B9D3C4</color>
+    <color name="jdim">#70FFFFFF</color>
+    <color name="jred">#FF3B30</color>
+    <color name="jamber">#FFCC55</color>
+    <color name="jink">#0B1D0E</color>
+</resources>

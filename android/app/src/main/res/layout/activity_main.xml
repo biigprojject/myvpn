@@ -303,6 +303,17 @@
                         android:maxLines="3"
                         android:textColor="@color/jsoft"
                         android:textSize="10.5sp" />
+
+                    <TextView
+                        android:id="@+id/sessionText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:letterSpacing="0.04"
+                        android:text="@string/session_idle"
+                        android:textColor="@color/jdim"
+                        android:textSize="9.5sp" />
                 </LinearLayout>
 
                 <!-- = the code card -->
@@ -880,15 +891,132 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
+                <!-- ===== 3 Pro: theme ===== -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:letterSpacing="0.16"
+                    android:text="@string/sec_theme"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/themeDark"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/theme_dark"
+                        android:textColor="@color/jsoft"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/themeAmoled"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/theme_amoled"
+                        android:textColor="@color/jsoft"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/themeLight"
+                        android:layout_width="0dp"
+                        android:layout_height="42dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/theme_light"
+                        android:textColor="@color/jsoft"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- ===== 3 Pro: advanced (DNS / mux) ===== -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:letterSpacing="0.16"
+                    android:text="@string/sec_advanced"
+                    android:textColor="@color/jdim"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <Spinner
+                    android:id="@+id/dnsSpinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp" />
+
                 <CheckBox
-                    android:id="@+id/amoledBox"
+                    android:id="@+id/muxBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:buttonTint="@color/lime"
+                    android:text="@string/mux"
+                    android:textColor="@color/jsoft"
+                    android:textSize="11sp" />
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:buttonTint="@color/lime"
-                    android:text="@string/amoled"
-                    android:textColor="@color/jsoft"
-                    android:textSize="11sp" />
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/scanBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/scan_qr"
+                        android:textColor="@color/jsoft"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/showQrBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="@string/show_qr"
+                        android:textColor="@color/jsoft"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <!-- ===== own server ===== -->
                 <TextView

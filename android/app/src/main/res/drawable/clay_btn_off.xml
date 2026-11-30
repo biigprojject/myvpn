@@ -7,5 +7,5 @@
         android:startColor="#F2907F"
         android:centerColor="#DB5546"
         android:endColor="#B4402F" />
-    <stroke android:width="2dp" android:color="#59FFFFFF" />
+    <stroke android:width="2dp" android:color="#591E2B22" />
 </shape>

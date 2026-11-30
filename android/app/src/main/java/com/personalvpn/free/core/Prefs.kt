@@ -103,4 +103,16 @@ object Prefs {
     // ---- 3 Pro: pure-black (AMOLED) background
     fun amoled(ctx: Context): Boolean = sp(ctx).getBoolean("amoled", false)
     fun setAmoled(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("amoled", v).apply()
+
+    // ---- 3 Pro: theme ("dark" | "amoled" | "light")
+    fun theme(ctx: Context): String = sp(ctx).getString("theme", "dark") ?: "dark"
+    fun setTheme(ctx: Context, v: String) = sp(ctx).edit().putString("theme", v).apply()
+
+    // ---- 3 Pro: DNS server choice ("cf" | "google" | "quad9" | "local")
+    fun dnsServer(ctx: Context): String = sp(ctx).getString("dns_server", "cf") ?: "cf"
+    fun setDnsServer(ctx: Context, v: String) = sp(ctx).edit().putString("dns_server", v).apply()
+
+    // ---- 3 Pro: multiplexing (mux) on the outbounds
+    fun mux(ctx: Context): Boolean = sp(ctx).getBoolean("mux", false)
+    fun setMux(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("mux", v).apply()
 }

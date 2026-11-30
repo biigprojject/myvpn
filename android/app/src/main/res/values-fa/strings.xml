@@ -160,4 +160,20 @@
     <string name="apps_deny">اپ‌هایی که انتخاب می‌کنم اینترنت عادی</string>
     <string name="apps_choose">اپ‌ها را انتخاب کن</string>
     <string name="apps_none">اپ قابل‌اجرا پیدا نشد</string>
+    <string name="sec_theme">تم</string>
+    <string name="theme_dark">تیره</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_light">روشن</string>
+    <string name="sec_advanced">پیشرفته</string>
+    <string name="mux">مالتی‌پلکس (mux)</string>
+    <string name="scan_qr">📷 اسکن QR</string>
+    <string name="show_qr">🔳 QR من</string>
+    <string name="qr_prompt">دوربین را روی QR کد یا کانفیگ بگیر</string>
+    <string name="qr_title">کد اشتراک تو</string>
+    <string name="qr_no_camera">برای اسکن، اجازهٔ دوربین لازم است</string>
+    <string name="import_code">کد وارد شد ✅</string>
+    <string name="import_link">لینک سرور شخصی وارد شد ✅</string>
+    <string name="import_bad">این QR / لینک کد یا کانفیگ نیست</string>
+    <string name="session_line">⏱ %1$d:%2$02d  ·  ↓ %3$s  ·  ↑ %4$s</string>
+    <string name="session_idle">جلسه — وصل نیست</string>
 </resources>

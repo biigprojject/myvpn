@@ -64,19 +64,37 @@ object ConfigBuilder {
      * over the phone's own network.  Stage 2 simply asks the phone's resolver.
      * The service walks the ladder until names resolve again.
      */
-    private fun dns(finalTag: String, stage: Int): JSONObject {
+    private fun dns(finalTag: String, stage: Int, server: String = "cf"): JSONObject {
+        val effStage = if (server == "local") 2 else stage
+        val ip = when (server) {
+            "google" -> "8.8.8.8"
+            "quad9" -> "9.9.9.9"
+            else -> "1.1.1.1"
+        }
         val servers = JSONArray()
         servers.put(JSONObject().put("type", "local").put("tag", TAG_DNS_LOCAL))
-        if (stage <= 1) {
+        if (effStage <= 1) {
             val remote = JSONObject()
                 .put("type", "https").put("tag", TAG_DNS_REMOTE)
-                .put("server", "1.1.1.1").put("path", "/dns-query")
-            if (stage == 0) remote.put("detour", finalTag)
+                .put("server", ip).put("path", "/dns-query")
+            if (effStage == 0) remote.put("detour", finalTag)
             servers.put(remote)
         }
         return JSONObject()
             .put("servers", servers)
-            .put("final", if (stage <= 1) TAG_DNS_REMOTE else TAG_DNS_LOCAL)
+            .put("final", if (effStage <= 1) TAG_DNS_REMOTE else TAG_DNS_LOCAL)
+    }
+
+    /** 3 Pro: multiplexing — several streams over one TCP/TLS connection */
+    private fun applyMux(outbounds: JSONArray) {
+        for (i in 0 until outbounds.length()) {
+            val ob = outbounds.optJSONObject(i) ?: continue
+            if (!ob.has("server")) continue      // only real proxy outbounds
+            ob.put("multiplex", JSONObject()
+                .put("enabled", true).put("protocol", "smux")
+                .put("max_connections", 4).put("min_streams", 2)
+                .put("max_streams", 4).put("padding", true))
+        }
     }
 
     private fun inbounds(appsMode: String = "off", apps: List<String> = emptyList()): JSONArray {
@@ -108,8 +126,11 @@ object ConfigBuilder {
         stage: Int,
         routing: String = "all",
         appsMode: String = "off",
-        apps: List<String> = emptyList()
+        apps: List<String> = emptyList(),
+        dnsServer: String = "cf",
+        mux: Boolean = false
     ): String {
+        if (mux) applyMux(outbounds)
         val rules = JSONArray()
             .put(JSONObject().put("action", "sniff"))
             // every DNS query goes through the tunnel: no poisoned answers
@@ -136,7 +157,7 @@ object ConfigBuilder {
         route.put("rules", rules).put("final", finalTag)
         return JSONObject()
             .put("log", JSONObject().put("level", "info").put("timestamp", true))
-            .put("dns", dns(finalTag, stage))
+            .put("dns", dns(finalTag, stage, dnsServer))
             .put("inbounds", inbounds(appsMode, apps))
             .put("outbounds", outbounds)
             .put("route", route)
@@ -164,22 +185,24 @@ object ConfigBuilder {
         dnsStage: Int = 0,
         routing: String = "all",
         appsMode: String = "off",
-        apps: List<String> = emptyList()
+        apps: List<String> = emptyList(),
+        dnsServer: String = "cf",
+        mux: Boolean = false
     ): String {
         val own = ownLink?.takeIf { it.isNotBlank() }?.let { tagged(TAG_OWN, it) }
 
         if (mode == MODE_STABLE) {
             val link = candidates.getOrNull(pinnedIndex) ?: candidates.firstOrNull()
-                ?: return emptySafe(own, dnsStage, routing, appsMode, apps)
-            val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage, routing, appsMode, apps)
+                ?: return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
+            val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
             val list = JSONArray()
             if (own != null) list.put(frag(own, aggressive))
             list.put(frag(pinned, aggressive))
             list.put(JSONObject().put("type", "direct").put("tag", "direct"))
-            return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage, routing, appsMode, apps)
+            return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage, routing, appsMode, apps, dnsServer, mux)
         }
 
-        if (mode == MODE_EMERGENCY) return buildEmergency(own, candidates, aggressive, dnsStage, routing, appsMode, apps)
+        if (mode == MODE_EMERGENCY) return buildEmergency(own, candidates, aggressive, dnsStage, routing, appsMode, apps, dnsServer, mux)
 
         // ---- fast
         val outbounds = JSONArray()
@@ -197,7 +220,7 @@ object ConfigBuilder {
                 members.put(tag)
             }
         }
-        if (members.length() == 0) return emptySafe(own, dnsStage, routing, appsMode, apps)
+        if (members.length() == 0) return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
 
         outbounds.put(urltest(members, 25))
         // every server is a member, so the app can pin one by hand; the urltest
@@ -207,7 +230,7 @@ object ConfigBuilder {
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(outbounds, TAG_MAIN, dnsStage, routing, appsMode, apps)
+        return wrap(outbounds, TAG_MAIN, dnsStage, routing, appsMode, apps, dnsServer, mux)
     }
 
     private fun buildEmergency(
@@ -217,7 +240,9 @@ object ConfigBuilder {
         dnsStage: Int,
         routing: String = "all",
         appsMode: String = "off",
-        apps: List<String> = emptyList()
+        apps: List<String> = emptyList(),
+        dnsServer: String = "cf",
+        mux: Boolean = false
     ): String {
         val outbounds = JSONArray()
         val members = JSONArray()
@@ -243,7 +268,7 @@ object ConfigBuilder {
             outbounds.put(chained(obA, detour, "chain$i"))
             members.put("chain$i")
         }
-        if (members.length() == 0) return emptySafe(own, dnsStage, routing, appsMode, apps)
+        if (members.length() == 0) return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
 
         outbounds.put(urltest(members, 100))
         val selMembers = JSONArray()
@@ -251,7 +276,7 @@ object ConfigBuilder {
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(outbounds, TAG_MAIN, dnsStage, routing, appsMode, apps)
+        return wrap(outbounds, TAG_MAIN, dnsStage, routing, appsMode, apps, dnsServer, mux)
     }
 
     /** Nothing to route with: still produce a valid config (direct only). */
@@ -260,11 +285,13 @@ object ConfigBuilder {
         stage: Int = 0,
         routing: String = "all",
         appsMode: String = "off",
-        apps: List<String> = emptyList()
+        apps: List<String> = emptyList(),
+        dnsServer: String = "cf",
+        mux: Boolean = false
     ): String {
         val list = JSONArray()
         if (own != null) list.put(own)
         list.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(list, if (own != null) TAG_OWN else "direct", stage, routing, appsMode, apps)
+        return wrap(list, if (own != null) TAG_OWN else "direct", stage, routing, appsMode, apps, dnsServer, mux)
     }
 }

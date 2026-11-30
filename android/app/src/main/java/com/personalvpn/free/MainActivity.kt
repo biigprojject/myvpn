@@ -38,6 +38,9 @@ import com.personalvpn.free.core.Net
 import com.personalvpn.free.core.Prefs
 import com.personalvpn.free.core.PvVpnService
 import com.personalvpn.free.core.Sources
+import android.graphics.Bitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -106,7 +109,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var routeLan: TextView
     private lateinit var routeIran: TextView
     private lateinit var appsBtn: TextView
-    private lateinit var amoledBox: android.widget.CheckBox
+    private lateinit var themeDark: TextView
+    private lateinit var themeAmoled: TextView
+    private lateinit var themeLight: TextView
+    private lateinit var sessionText: TextView
+    private lateinit var dnsSpinner: Spinner
+    private lateinit var muxBox: CheckBox
+    private lateinit var scanBtn: TextView
+    private lateinit var showQrBtn: TextView
+    private var sessionStart = 0L
+
+    private val cameraPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) launchScan() else toast(getString(R.string.qr_no_camera))
+        }
     private lateinit var aggressiveBox: CheckBox
     private lateinit var ownLinkField: EditText
     private lateinit var saveBtn: TextView
@@ -132,6 +148,11 @@ class MainActivity : AppCompatActivity() {
 
     /** every string comes from values/ or values-fa/, chosen here */
     override fun attachBaseContext(newBase: Context) {
+        // 3 Pro: force the chosen theme (light / dark / amoled) over the system
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+            if (Prefs.theme(newBase) == "light") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+            else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+        )
         super.attachBaseContext(Lang.wrap(newBase))
     }
 
@@ -170,7 +191,7 @@ class MainActivity : AppCompatActivity() {
 
         drawer = findViewById(R.id.drawer)
         // 3 Pro: pure-black AMOLED option
-        if (Prefs.amoled(this)) {
+        if (Prefs.theme(this) == "amoled") {
             val black = 0xFF000000.toInt()
             window.decorView.setBackgroundColor(black)
             findViewById<View>(R.id.drawer)?.setBackgroundColor(black)
@@ -181,7 +202,14 @@ class MainActivity : AppCompatActivity() {
         routeLan = findViewById(R.id.routeLan)
         routeIran = findViewById(R.id.routeIran)
         appsBtn = findViewById(R.id.appsBtn)
-        amoledBox = findViewById(R.id.amoledBox)
+        themeDark = findViewById(R.id.themeDark)
+        themeAmoled = findViewById(R.id.themeAmoled)
+        themeLight = findViewById(R.id.themeLight)
+        sessionText = findViewById(R.id.sessionText)
+        dnsSpinner = findViewById(R.id.dnsSpinner)
+        muxBox = findViewById(R.id.muxBox)
+        scanBtn = findViewById(R.id.scanBtn)
+        showQrBtn = findViewById(R.id.showQrBtn)
         menuBtn = findViewById(R.id.menuBtn)
         closeBtn = findViewById(R.id.closeBtn)
         closeDrawerBtn = findViewById(R.id.closeDrawerBtn)
@@ -295,11 +323,18 @@ class MainActivity : AppCompatActivity() {
         routeIran.setOnClickListener { pickRouting("bypassiran") }
         paintRouting()
         appsBtn.setOnClickListener { showAppsDialog() }
-        amoledBox.isChecked = Prefs.amoled(this)
-        amoledBox.setOnCheckedChangeListener { _, v ->
-            Prefs.setAmoled(this, v)
-            recreate()
+        themeDark.setOnClickListener { pickTheme("dark") }
+        themeAmoled.setOnClickListener { pickTheme("amoled") }
+        themeLight.setOnClickListener { pickTheme("light") }
+        paintTheme()
+        muxBox.isChecked = Prefs.mux(this)
+        muxBox.setOnCheckedChangeListener { _, v ->
+            Prefs.setMux(this, v)
+            applyAndReconnect()
         }
+        setupDnsSpinner()
+        scanBtn.setOnClickListener { startQrScan() }
+        showQrBtn.setOnClickListener { showMyQr() }
         detailText.setOnClickListener { showServerPicker() }
 
         updateUrlField.setOnEditorActionListener { _, actionId, _ ->
@@ -326,6 +361,8 @@ class MainActivity : AppCompatActivity() {
             recheckPlan()
         }
         render(Core.state.value)
+        // 3 Pro: a deep link (jungleman:// / vless:// …) imports on launch
+        intent?.dataString?.let { handleImported(it) }
     }
 
     // -------------------------------------------------------------- language
@@ -343,7 +380,7 @@ class MainActivity : AppCompatActivity() {
         val fa = Lang.current(this) == Lang.FA
         fun chip(v: TextView, on: Boolean) {
             v.setBackgroundResource(if (on) R.drawable.jg_chip_on else R.drawable.jg_chip)
-            v.setTextColor(if (on) 0xFF8FD14F.toInt() else 0xFFB9D3C4.toInt())
+            v.setTextColor(if (on) col(R.color.lime) else col(R.color.jsoft))
         }
         chip(langEn, !fa)
         chip(langFa, fa)
@@ -403,7 +440,7 @@ class MainActivity : AppCompatActivity() {
     /** The code box turns red and shakes — the clearest way to say "this is wrong". */
     private fun flashInput(message: String) {
         hintText.text = message
-        hintText.setTextColor(0xFFFF8A80.toInt())
+        hintText.setTextColor(col(R.color.jred))
         inputRow.setBackgroundResource(R.drawable.jg_input_err)
         val x = inputRow.translationX
         inputRow.animate().translationX(x + 12f).setDuration(55).withEndAction {
@@ -414,7 +451,7 @@ class MainActivity : AppCompatActivity() {
         inputRow.postDelayed({
             if (inputRow.isAttachedToWindow) {
                 inputRow.setBackgroundResource(R.drawable.jg_input)
-                hintText.setTextColor(0x70FFFFFF)
+                hintText.setTextColor(col(R.color.jdim))
                 hintText.text = getString(R.string.card_hint)
             }
         }, 1600)
@@ -440,7 +477,7 @@ class MainActivity : AppCompatActivity() {
         val stable = mode == ConfigBuilder.MODE_STABLE
         fun chip(v: TextView, on: Boolean) {
             v.setBackgroundResource(if (on) R.drawable.jg_chip_on else R.drawable.jg_chip)
-            v.setTextColor(if (on) 0xFF8FD14F.toInt() else 0xFFB9D3C4.toInt())
+            v.setTextColor(if (on) col(R.color.lime) else col(R.color.jsoft))
         }
         chip(modeFast, fast)
         chip(modeStable, stable)
@@ -466,7 +503,7 @@ class MainActivity : AppCompatActivity() {
         val r = Prefs.routing(this)
         fun chip(v: TextView, on: Boolean) {
             v.setBackgroundResource(if (on) R.drawable.jg_chip_on else R.drawable.jg_chip)
-            v.setTextColor(if (on) 0xFF8FD14F.toInt() else 0xFFB9D3C4.toInt())
+            v.setTextColor(if (on) col(R.color.lime) else col(R.color.jsoft))
         }
         chip(routeAll, r == "all")
         chip(routeLan, r == "bypasslan")
@@ -559,6 +596,151 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---------------------------------------------------- 3 Pro: theme / dns
+    private fun pickTheme(t: String) {
+        Prefs.setTheme(this, t)
+        recreate()      // attachBaseContext re-applies the night mode
+    }
+
+    private fun paintTheme() {
+        val t = Prefs.theme(this)
+        fun chip(v: TextView, on: Boolean) {
+            v.setBackgroundResource(if (on) R.drawable.jg_chip_on else R.drawable.jg_chip)
+            v.setTextColor(if (on) col(R.color.lime) else col(R.color.jsoft))
+        }
+        chip(themeDark, t == "dark")
+        chip(themeAmoled, t == "amoled")
+        chip(themeLight, t == "light")
+    }
+
+    private fun setupDnsSpinner() {
+        val opts = listOf("cf", "google", "quad9", "local")
+        val labels = listOf("Cloudflare (1.1.1.1)", "Google (8.8.8.8)", "Quad9 (9.9.9.9)", "Local (phone)")
+        dnsSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
+            .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        dnsSpinner.setSelection(opts.indexOf(Prefs.dnsServer(this)).coerceAtLeast(0))
+        dnsSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                val want = opts[pos]
+                if (want != Prefs.dnsServer(this@MainActivity)) {
+                    Prefs.setDnsServer(this@MainActivity, want)
+                    applyAndReconnect()
+                }
+            }
+            override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+        }
+    }
+
+    // ---------------------------------------------------- 3 Pro: QR + import
+    private fun startQrScan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchScan()
+        else cameraPermission.launch(Manifest.permission.CAMERA)
+    }
+
+    private var scanCamera: android.hardware.Camera? = null
+
+    /** live camera preview decoded frame-by-frame with zxing (no extra app needed) */
+    private fun launchScan() {
+        val surface = android.view.SurfaceView(this)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.qr_prompt)
+            .setView(surface)
+            .setOnDismissListener { stopScan() }
+            .show()
+        surface.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+            override fun surfaceCreated(h: android.view.SurfaceHolder) {
+                try {
+                    @Suppress("DEPRECATION")
+                    val cam = android.hardware.Camera.open()
+                    scanCamera = cam
+                    cam.setPreviewDisplay(h)
+                    cam.setDisplayOrientation(90)
+                    cam.setPreviewCallback { data, camera ->
+                        val size = camera.parameters.previewSize ?: return@setPreviewCallback
+                        val src = com.google.zxing.PlanarYUVLuminanceSource(
+                            data, size.width, size.height, 0, 0, size.width, size.height, false)
+                        val bmp = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(src))
+                        val res = runCatching {
+                            com.google.zxing.qrcode.QRCodeReader().decode(bmp)
+                        }.getOrNull()
+                        if (res != null && res.text.isNotBlank()) {
+                            dialog.dismiss()
+                            handleImported(res.text)
+                        }
+                    }
+                    cam.startPreview()
+                } catch (e: Exception) {
+                    toast(getString(R.string.qr_no_camera))
+                    dialog.dismiss()
+                }
+            }
+            override fun surfaceChanged(h: android.view.SurfaceHolder, f: Int, w: Int, hh: Int) {}
+            override fun surfaceDestroyed(h: android.view.SurfaceHolder) { stopScan() }
+        })
+    }
+
+    private fun stopScan() {
+        runCatching {
+            scanCamera?.setPreviewCallback(null)
+            scanCamera?.stopPreview()
+            scanCamera?.release()
+        }
+        scanCamera = null
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        intent?.dataString?.let { handleImported(it) }
+    }
+
+    /** a scanned / deep-linked / pasted payload: a code, or one own-server link */
+    private fun handleImported(raw: String) {
+        val text = raw.trim()
+        if (looksLikeCode(text)) {
+            updateUrlField.setText(normalizeCode(text))
+            saveCode()
+            startFlow(Prefs.subKey(this), connectAfter = false)
+            toast(getString(R.string.import_code))
+            return
+        }
+        if (text.contains("://")) {
+            Prefs.setOwnLink(this, text)
+            ownLinkField.setText(text)
+            toast(getString(R.string.import_link))
+            return
+        }
+        toast(getString(R.string.import_bad))
+    }
+
+    /** show the customer's own code as a QR, so another phone can scan it */
+    private fun showMyQr() {
+        val code = Prefs.subKey(this)
+        if (code.isBlank()) {
+            toast(getString(R.string.e_need_code))
+            return
+        }
+        val matrix = QRCodeWriter().encode(code, BarcodeFormat.QR_CODE, 512, 512)
+        val bmp = Bitmap.createBitmap(512, 512, Bitmap.Config.RGB_565)
+        for (x in 0 until 512) for (y in 0 until 512) {
+            bmp.setPixel(x, y, if (matrix[x, y]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+        }
+        val iv = ImageView(this).apply {
+            setImageBitmap(bmp)
+            setBackgroundColor(0xFFFFFFFF.toInt())
+            setPadding(40, 40, 40, 40)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.qr_title)
+            .setView(iv)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun humanSize(b: Long): String {
+        val mb = b / 1048576.0
+        return if (mb < 1024) String.format("%.1f MB", mb) else String.format("%.2f GB", mb / 1024)
+    }
+
     // --------------------------------------------------------------- the flow
     /** The big button: save what is typed, verify it with the seller, then connect. */
     private fun powerTap() {
@@ -607,8 +789,10 @@ class MainActivity : AppCompatActivity() {
      */
     private fun looksLikeCode(s: String): Boolean {
         val n = normalizeCode(s)
-        return n.matches(Regex("JM-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}")) ||
-            n.matches(Regex("JM-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}"))
+        // full alnum alphabet: legacy / hand-typed codes may contain 0 and 1.
+        // What must NEVER pass is a link, a sentence, a phone number, etc.
+        return n.matches(Regex("JM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}")) ||
+            n.matches(Regex("JM-[A-Z0-9]{4}-[A-Z0-9]{4}"))
     }
 
     /** PASTE: clipboard -> field -> live check, in one tap. */
@@ -1174,7 +1358,7 @@ class MainActivity : AppCompatActivity() {
             }
         )
         btnLabel.setTextColor(
-            if (s.running || busy) 0xFF0B1D0E.toInt() else 0xFFF2FBF5.toInt()
+            if (s.running || busy) col(R.color.jink) else col(R.color.jwhite)
         )
         halo.setBackgroundResource(
             if (s.running) R.drawable.jg_halo_on else R.drawable.jg_halo_off
@@ -1209,6 +1393,17 @@ class MainActivity : AppCompatActivity() {
         } else {
             s.message
         }
+        // 3 Pro: live session card — duration + total traffic this session
+        if (s.running && sessionStart == 0L) sessionStart = System.currentTimeMillis()
+        if (!s.running) sessionStart = 0L
+        sessionText.text = if (s.running && sessionStart > 0) {
+            val secs = (System.currentTimeMillis() - sessionStart) / 1000
+            val mm = secs / 60
+            val ss = secs % 60
+            getString(R.string.session_line, mm, ss, humanSize(s.totalDown), humanSize(s.totalUp))
+        } else {
+            getString(R.string.session_idle)
+        }
         logText.text = s.logs.takeLast(16).joinToString("\n")
     }
 
@@ -1219,6 +1414,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(m: String) = Toast.makeText(this, m, Toast.LENGTH_SHORT).show()
+
+    /** theme-aware colour (light / dark / amoled) */
+    private fun col(id: Int): Int = androidx.core.content.ContextCompat.getColor(this, id)
 
     // --------------------------------------------------------------- helpers
     private fun versionName(): String = runCatching {

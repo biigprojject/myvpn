@@ -6,7 +6,7 @@
     </item>
     <item android:height="1dp" android:gravity="bottom">
         <shape android:shape="rectangle">
-            <solid android:color="#0FFFFFFF" />
+            <solid android:color="#0F1E2B22" />
         </shape>
     </item>
 </layer-list>

@@ -411,6 +411,9 @@ function codeMessage(c, intro) {
 /** the card-to-card payment bubble, with wallet / discount / cancel underneath */
 async function payMessage(env, cfg, chat, order, u) {
   const kb = [];
+  if (env.ZARINPAL_MERCHANT && (await env.DB.get('self:url'))) {
+    kb.push([{ text: RLM + '💳 پرداخت آنلاین (آنی)', callback_data: 'o:online:' + order.id }]);
+  }
   if (order.kind !== 'topup' && u && u.wallet >= order.price) {
     kb.push([{ text: RLM + `💰 پرداخت آنی از کیف پول (${money(u.wallet)})`, callback_data: 'w:pay:' + order.id }]);
   }
@@ -668,6 +671,11 @@ async function approveOrder(env, order) {
       mine.push(h);
       await putJSON(env, 'tg:' + order.tg, mine);
     }
+    // optional: give this customer a personal, traffic-limited config on the panel
+    if (env.MARZBAN_URL && await marzbanCreate(env, customer, order.days || 30)) {
+      customer.panel = customer.code;
+      await putJSON(env, custKey(h), customer);
+    }
   }
   if (order.discount) {
     const d = await getJSON(env, 'disc:' + order.discount, null);
@@ -716,6 +724,79 @@ async function salesReport(env) {
     }
   }
   return sums;
+}
+
+// ------------------------------------------- online payment + server panel
+// Both are OPTIONAL and env-gated: with no keys the bot behaves exactly as
+// before (card-to-card + shared list). Add the keys and they switch on.
+//   ZARINPAL_MERCHANT            → real online payment, auto-verified
+//   MARZBAN_URL/USER/PASS/INBOUNDS, GB_PER_DAY → per-user config + traffic quota
+const rial = (toman) => Number(toman || 0) * 10;
+const panelBase = (env) => String(env.MARZBAN_URL || '').replace(/\/$/, '');
+
+async function zarinRequest(env, order, callback) {
+  const r = await fetch('https://payment.zarinpal.com/pg/v4/payment/request.json', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      merchant_id: env.ZARINPAL_MERCHANT, amount: rial(order.price),
+      description: 'JungleMan ' + order.kind + ' ' + order.id,
+      callback_url: callback, metadata: { order_id: order.id },
+    }),
+  });
+  const j = await r.json().catch(() => null);
+  return j && j.data && j.data.code === 100 ? j.data.authority : null;
+}
+async function zarinVerify(env, authority, amount) {
+  const r = await fetch('https://payment.zarinpal.com/pg/v4/payment/verify.json', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ merchant_id: env.ZARINPAL_MERCHANT, amount: rial(amount), authority }),
+  });
+  const j = await r.json().catch(() => null);
+  return !!(j && j.data && (j.data.code === 100 || j.data.code === 101));
+}
+
+async function marzbanToken(env) {
+  const cached = await getJSON(env, 'mb:token', null);
+  if (cached && cached.exp > Date.now()) return cached.t;
+  const r = await fetch(panelBase(env) + '/api/admin/token', {
+    method: 'POST', body: new URLSearchParams({ username: env.MARZBAN_USER, password: env.MARZBAN_PASS }),
+  });
+  const j = await r.json().catch(() => null);
+  if (!j || !j.access_token) return null;
+  await putJSON(env, 'mb:token', { t: j.access_token, exp: Date.now() + 20 * 60 * 1000 });
+  return j.access_token;
+}
+async function marzbanCreate(env, customer, days) {
+  if (!panelBase(env) || !env.MARZBAN_INBOUNDS) return false;
+  const t = await marzbanToken(env);
+  if (!t) return false;
+  const inbounds = {};
+  String(env.MARZBAN_INBOUNDS).split(',').map((s) => s.trim()).filter(Boolean)
+    .forEach((tag) => { inbounds[tag] = ['vless']; });
+  const gb = Number(env.GB_PER_DAY || 5);
+  const expire = Math.floor(new Date(customer.exp + 'T12:00:00Z').getTime() / 1000);
+  const r = await fetch(panelBase(env) + '/api/user', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t },
+    body: JSON.stringify({
+      username: customer.code, status: 'active',
+      proxies: { vless: {} }, inbounds,
+      data_limit: days * gb * 1024 * 1024 * 1024,
+      data_limit_reset_strategy: 'no_reset', expire,
+    }),
+  });
+  return r.ok;
+}
+async function marzbanSub(env, username) {
+  const r = await fetch(panelBase(env) + '/sub/' + encodeURIComponent(username));
+  if (!r.ok) return '';
+  const raw = (await r.text()).trim();
+  // Marzban returns base64 of the link list; decode to plain lines
+  try {
+    const dec = atob(raw);
+    if (dec.includes('://')) return dec;
+  } catch { /* already plain */ }
+  return raw.includes('://') ? raw : '';
 }
 
 // ---------------------------------------------------------------- cron
@@ -794,6 +875,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/' ) {
+      await env.DB.put('self:url', url.origin);
       return new Response('JungleMan bot is running\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
 
@@ -814,7 +896,44 @@ export default {
       return jr({ ok: set.ok, hook, set, info: info.result || null });
     }
 
-    if (url.pathname === '/ping') return jr({ pong: true, ts: Date.now() });
+    if (url.pathname === '/ping') {
+      await env.DB.put('self:url', url.origin);
+      return jr({ pong: true, ts: Date.now() });
+    }
+
+    // ZarinPal return URL: verify, then deliver automatically
+    if (url.pathname === '/paycb') {
+      const authority = url.searchParams.get('Authority') || '';
+      const status = url.searchParams.get('Status') || '';
+      const html = (t) => new Response(
+        '<html><body style="font-family:sans-serif;text-align:center;padding:40px">' + t + '</body></html>',
+        { headers: { 'content-type': 'text/html; charset=utf-8' } });
+      const oid = await env.DB.get('auth:' + authority);
+      const order = oid ? await getJSON(env, 'o:' + oid, null) : null;
+      if (!order || status !== 'OK') return html('پرداخت ناموفق ❌ به ربات برگرد.');
+      if (order.status === 'done') return html('این پرداخت قبلاً انجام شده ✅');
+      if (!(await zarinVerify(env, authority, order.price))) return html('تأیید درگاه ناموفق ❌');
+      if (order.kind === 'topup') {
+        const u = await getUser(env, order.tg);
+        u.wallet += order.price;
+        await saveUser(env, u);
+        await finishOrder(env, order);
+        await recordTx(env, { tg: order.tg, kind: 'topup', amount: order.price, order: order.id, method: 'gateway' });
+        await say(env, order.tg, '💰 کیف پول شارژ شد ✅ موجودی: ' + money(u.wallet), KB.menu());
+      } else {
+        const res = await approveOrder(env, order);
+        if (res.ok) {
+          await finishOrder(env, order);
+          await recordTx(env, {
+            tg: order.tg, kind: order.kind === 'renew' ? 'renew' : 'buy', amount: order.price,
+            days: order.days, code: res.customer.code, order: order.id, method: 'gateway',
+          });
+          await say(env, order.tg, codeMessage(res.customer, '🎉 <b>پرداخت آنلاین تأیید شد</b>'), KB.menu());
+        }
+      }
+      await env.DB.delete('auth:' + authority);
+      return html('پرداخت موفق ✅ کد در ربات فرستاده شد.');
+    }
 
     // public: who sells this app. The Android drawer asks once and remembers,
     // so the SUPPORT / RENEW button never needs a new APK when the bot is renamed.
@@ -860,6 +979,20 @@ export default {
       const r = await lookup(env, url.searchParams.get('code'));
       if (r.state !== 'ok') {
         return jr({ ok: false, state: r.state, exp: r.exp || '' }, 403);
+      }
+      // panel customers get their OWN traffic-limited config, not the shared list
+      if (panelBase(env)) {
+        const hh = await sha256(normalizeCode(url.searchParams.get('code')));
+        const cc = await getJSON(env, custKey(hh), null);
+        if (cc && cc.panel) {
+          const p = await marzbanSub(env, cc.panel);
+          if (p) {
+            return new Response(p, {
+              status: 200,
+              headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+            });
+          }
+        }
       }
       const list = await env.DB.get('list:text');
       if (!list) return jr({ ok: false, state: 'empty' }, 503);
@@ -1255,6 +1388,26 @@ export async function onCallback(env, cb) {
       return;
     }
     return answerCb(env, cb.id, '');
+  }
+
+  if (data.startsWith('o:online:')) {
+    const id = data.slice(9);
+    const order = await getJSON(env, 'o:' + id, null);
+    if (!order || String(order.tg) !== String(chat) || order.status !== 'await_receipt') {
+      return answerCb(env, cb.id, 'سفارش پیدا نشد');
+    }
+    const base = await env.DB.get('self:url');
+    if (!base) return answerCb(env, cb.id, 'درگاه تنظیم نشده');
+    const authority = await zarinRequest(env, order, base + '/paycb');
+    if (!authority) return answerCb(env, cb.id, 'درگاه پاسخ نداد — کارت‌به‌کارت کن');
+    order.status = 'await_pay';
+    order.authority = authority;
+    await putJSON(env, 'o:' + id, order);
+    await env.DB.put('auth:' + authority, id);
+    await answerCb(env, cb.id, '');
+    return say(env, chat,
+      '💳 <b>پرداخت آنلاین</b>\nروی دکمه بزن و پرداخت کن؛ به‌محض تأیید درگاه، کد خودکار همین‌جا می‌آید.',
+      [[{ text: RLM + '💳 رفتن به درگاه', url: 'https://payment.zarinpal.com/pg/StartPay/' + authority }]]);
   }
 
   if (data.startsWith('d:ask:')) {

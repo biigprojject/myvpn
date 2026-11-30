@@ -9,7 +9,7 @@
                 android:startColor="#FF3A6B39"
                 android:centerColor="#FF1D3D20"
                 android:endColor="#FF0A1C10" />
-            <stroke android:width="1dp" android:color="#22FFFFFF" />
+            <stroke android:width="1dp" android:color="#221E2B22" />
         </shape>
     </item>
     <item
@@ -18,7 +18,7 @@
         android:right="9dp"
         android:bottom="9dp">
         <shape android:shape="oval">
-            <stroke android:width="1dp" android:color="#10FFFFFF" />
+            <stroke android:width="1dp" android:color="#101E2B22" />
         </shape>
     </item>
 </layer-list>
