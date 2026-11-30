@@ -142,7 +142,8 @@ def check(core, cfg, label):
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
         json.dump(cfg, fh, ensure_ascii=False, indent=1)
         path = fh.name
-    res = subprocess.run([str(core), "check", "-c", path], capture_output=True, text=True)
+    res = subprocess.run([str(core), "check", "-c", path], capture_output=True,
+                         text=True, errors="replace")
     if res.returncode != 0:
         out = (res.stderr or res.stdout).strip()
         tail = out.splitlines()[-1] if out else "?"

@@ -31,7 +31,15 @@ jobs:
           ./sing-box version
 
       - name: Validate every config shape
-        run: python tools/config_selftest.py --core ./sing-box
+        run: |
+          python tools/config_selftest.py --core ./sing-box > selftest.log 2>&1 || {
+            cat selftest.log
+            while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::$line"
+            done < selftest.log
+            exit 1
+          }
+          cat selftest.log
 
       - name: Unit tests
         run: |
