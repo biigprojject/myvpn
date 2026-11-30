@@ -183,4 +183,11 @@
     <string name="nav_logs">Logs</string>
     <string name="nav_settings">Settings</string>
     <string name="hint_not_connected">Tap the button above after pasting your code</string>
+    <string name="sec_servers">ELITE SERVERS — 5 × 5 COUNTRIES</string>
+    <string name="srv_auto">⚡ Automatic — fastest wins</string>
+    <string name="country_US">United States</string>
+    <string name="country_KR">South Korea</string>
+    <string name="country_AE">UAE</string>
+    <string name="country_DE">Germany</string>
+    <string name="country_FI">Finland</string>
 </resources>

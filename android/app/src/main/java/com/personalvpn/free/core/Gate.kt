@@ -47,6 +47,8 @@ object Gate {
     }
 
     fun state(ctx: Context): String {
+        // free era: no subscription lock — the app is free for everyone
+        if (Prefs.freeMode(ctx)) return OK
         val code = Prefs.subKey(ctx)
         if (code.isBlank()) return NO_CODE
         if (Prefs.planState(ctx) == REVOKED) return REVOKED

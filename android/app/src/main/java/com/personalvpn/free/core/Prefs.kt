@@ -112,6 +112,10 @@ object Prefs {
     fun dnsServer(ctx: Context): String = sp(ctx).getString("dns_server", "cf") ?: "cf"
     fun setDnsServer(ctx: Context, v: String) = sp(ctx).edit().putString("dns_server", v).apply()
 
+    // ---- free era: no code required, everyone connects
+    fun freeMode(ctx: Context): Boolean = sp(ctx).getBoolean("free_mode", true)
+    fun setFreeMode(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("free_mode", v).apply()
+
     // ---- 3 Pro: multiplexing (mux) on the outbounds
     fun mux(ctx: Context): Boolean = sp(ctx).getBoolean("mux", false)
     fun setMux(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("mux", v).apply()

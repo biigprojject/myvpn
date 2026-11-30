@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -147,8 +148,10 @@ def main():
     ap.add_argument("--deep", type=int, default=30, help="how many get a speed test")
     ap.add_argument("--push-url", default="", help="Worker base URL: list is POSTed to <url>/ingest")
     ap.add_argument("--push-secret", default="", help="value of the Worker's INGEST_SECRET")
-    ap.add_argument("--countries", default="US,KR",
-                    help="only publish configs whose exit IP is in these countries (comma-separated). empty = no geo filter")
+    ap.add_argument("--countries", default="US,KR,AE,DE,FI",
+                    help="only keep configs whose exit IP is in these countries (comma-separated). empty = no geo filter")
+    ap.add_argument("--top-per-country", type=int, default=1,
+                    help="publish only N best configs per country")
     ap.add_argument("--max-candidates", type=int, default=320,
                     help="cap on how many configs get tested (keeps CI bounded)")
     ap.add_argument("--own-link", default="", help="optional: pin your own server first")
@@ -201,14 +204,43 @@ def main():
             geo_note = {"allowed": sorted(allowed), "status": "geo unavailable, kept unfiltered"}
         elif geos is not None:
             before = len(alive)
-            alive = [c for c in alive if c.exit_ip and geos.get(c.exit_ip, "") in allowed]
-            if own and own.alive and own not in alive:
-                alive = [own] + alive
-            geo_note = {"allowed": sorted(allowed), "status": "ok",
-                        "before": before, "after": len(alive), "resolved": len(geos)}
-            print(f"      geo filter {sorted(allowed)}: {before} -> {len(alive)}")
+            geos_by_cfg = {}
+            for c in alive:
+                cc = geos.get(c.exit_ip or "", "")
+                if cc in allowed:
+                    c.country = cc
+                    geos_by_cfg[id(c)] = cc
+            kept = [c for c in alive if geos_by_cfg.get(id(c))]
+            # one strongest config per country, in the order the seller listed
+            order = [x.strip().upper() for x in str(getattr(args, "countries", "") or "").split(",") if x.strip()]
+            picked = []
+            for cc in order:
+                picked.extend([c for c in kept if geos_by_cfg[id(c)] == cc][: max(1, args.top_per_country)])
+            if own and own.alive and own not in picked:
+                picked = [own] + picked
+            alive = picked
+            counts = {}
+            for c in alive:
+                cc = getattr(c, "country", "own" if c is own else "?")
+                counts[cc] = counts.get(cc, 0) + 1
+            geo_note = {"allowed": order, "status": "ok",
+                        "before": before, "after": len(alive), "resolved": len(geos),
+                        "per_country": counts}
+            print(f"      geo filter {order}: {before} -> {len(alive)}  {counts}")
 
     print(f"      {len(alive)} alive")
+
+    def with_country_tag(raw, cc, spd):
+        name = cc if not spd else f"{cc} · {spd:.0f}Mbps"
+        base = raw.split("#", 1)[0]
+        return base + "#" + urllib.parse.quote(name, safe="")
+
+    # the seller curated exactly one per country; flag it for the app UI
+    alive = [c for c in alive]
+    for c in alive:
+        cc = getattr(c, "country", "")
+        if cc:
+            c.raw = with_country_tag(c.raw, cc, c.speed_mbps)
 
     print("[4/4] write bundle")
     published = alive[:args.limit]
