@@ -1,0 +1,67 @@
+name: worker-check
+
+# Seconds-fast wiring test for the seller's Cloudflare Worker. Run it from
+# Actions -> worker-check -> Run workflow whenever the app says "no configs".
+#
+# It answers three questions WITHOUT touching any data:
+#   1. is WORKER_URL set and is the new Worker code live?   (GET /ping)
+#   2. is WORKER_SECRET set, and does it carry stray whitespace?
+#   3. does the Worker ACCEPT that secret?                  (POST /ingest, empty body)
+#
+# An empty probe can never overwrite the list: the Worker checks the secret
+# FIRST and only then rejects an empty body with 400 "empty list" — so
+# HTTP 400 means the secret is correct, HTTP 403 means it is not.
+# The verdict is emitted as an annotation so it is readable everywhere.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe the Worker
+        env:
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+        run: |
+          set -u
+          fail() { echo "::error title=worker-check::$1"; exit 1; }
+
+          [ -n "${WORKER_URL}" ]    || fail "repo secret WORKER_URL is missing or empty"
+          [ -n "${WORKER_SECRET}" ] || fail "repo secret WORKER_SECRET is missing or empty"
+          BASE="${WORKER_URL%/}"
+
+          # same trimming the collector does, so the probe mirrors a real push
+          SECRET=$(printf '%s' "${WORKER_SECRET}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          RAWLEN=${#WORKER_SECRET}
+          LEN=${#SECRET}
+          WS="no"
+          [ "$RAWLEN" = "$LEN" ] || WS="YES (raw $RAWLEN chars, trimmed $LEN)"
+
+          PING=$(curl -sS -m 20 -o /tmp/ping -w '%{http_code}' "$BASE/ping" 2>/tmp/err || true)
+          if [ "$PING" != "200" ]; then
+            fail "GET /ping -> HTTP $PING $(cat /tmp/err /tmp/ping 2>/dev/null | head -c 120 | tr '\n' ' ') — check WORKER_URL and that bot/worker.js is deployed"
+          fi
+
+          CODE=$(curl -sS -m 20 -o /tmp/body -w '%{http_code}' -X POST "$BASE/ingest" \
+            -H "x-ingest-secret: ${SECRET}" --data '' 2>/tmp/err2 || true)
+          BODY=$(head -c 160 /tmp/body 2>/dev/null | tr '\n' ' ')
+
+          case "$CODE" in
+            400)
+              echo "::notice title=worker-check::OK — /ping 200; ingest secret ACCEPTED (400 'empty list' is the right answer to an empty probe). WORKER_SECRET: $LEN chars, stray whitespace: $WS. The collector can push."
+              ;;
+            403)
+              fail "ingest secret REJECTED (HTTP 403, body: $BODY). WORKER_SECRET: $LEN chars, stray whitespace: $WS. Fix: Cloudflare -> jungleman-bot -> Settings -> Variables and Secrets -> a Secret named exactly INGEST_SECRET must exist and its value must equal the GitHub WORKER_SECRET character for character."
+              ;;
+            404|405)
+              fail "POST /ingest -> HTTP $CODE (body: $BODY) — this Worker has no /ingest route; deploy the current bot/worker.js or fix WORKER_URL"
+              ;;
+            *)
+              fail "POST /ingest -> HTTP $CODE (body: $BODY) $(head -c 120 /tmp/err2 2>/dev/null | tr '\n' ' ')"
+              ;;
+          esac

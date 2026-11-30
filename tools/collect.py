@@ -9,6 +9,7 @@ import argparse
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,7 +54,11 @@ def push_list(base: str, secret: str, text: str, timeout: int = 40) -> str:
     Nothing plaintext is published on GitHub any more: the Worker is the only
     place a client can get the list, and only with a live subscription code.
     """
-    url = base.rstrip("/") + "/ingest"
+    # a stray space/newline pasted into a secret must not turn into a 403
+    url = base.strip().rstrip("/") + "/ingest"
+    secret = secret.strip()
+    if not secret:
+        return "FAILED push secret is empty"
     req = urllib.request.Request(
         url,
         data=text.encode("utf-8"),
@@ -67,6 +72,15 @@ def push_list(base: str, secret: str, text: str, timeout: int = 40) -> str:
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read().decode("utf-8", "replace")[:300]
+    except urllib.error.HTTPError as e:
+        # the Worker's own answer ("bad ingest secret", "too big", ...) is the
+        # useful part — keep it in stats.json instead of a bare status line
+        body = ""
+        try:
+            body = e.read().decode("utf-8", "replace")[:200]
+        except Exception:                       # noqa: BLE001
+            pass
+        return f"FAILED HTTP {e.code}: {body or e.reason}"
     except Exception as e:                      # noqa: BLE001 - report, never crash the run
         return f"FAILED {type(e).__name__}: {e}"
 
