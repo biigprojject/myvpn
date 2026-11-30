@@ -9,6 +9,7 @@ import argparse
 import json
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -46,12 +47,38 @@ def load_keys(path):
 
 
 
+def push_list(base: str, secret: str, text: str, timeout: int = 40) -> str:
+    """Hands the tested list to the seller's Worker (Cloudflare KV).
+
+    Nothing plaintext is published on GitHub any more: the Worker is the only
+    place a client can get the list, and only with a live subscription code.
+    """
+    url = base.rstrip("/") + "/ingest"
+    req = urllib.request.Request(
+        url,
+        data=text.encode("utf-8"),
+        method="POST",
+        headers={
+            "content-type": "text/plain; charset=utf-8",
+            "x-ingest-secret": secret,
+            "user-agent": "jungleman-collector",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read().decode("utf-8", "replace")[:300]
+    except Exception as e:                      # noqa: BLE001 - report, never crash the run
+        return f"FAILED {type(e).__name__}: {e}"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=200, help="max links to publish")
     ap.add_argument("--out", default=str(ROOT / "data"))
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--deep", type=int, default=30, help="how many get a speed test")
+    ap.add_argument("--push-url", default="", help="Worker base URL: list is POSTed to <url>/ingest")
+    ap.add_argument("--push-secret", default="", help="value of the Worker's INGEST_SECRET")
     ap.add_argument("--max-candidates", type=int, default=320,
                     help="cap on how many configs get tested (keeps CI bounded)")
     ap.add_argument("--own-link", default="", help="optional: pin your own server first")
@@ -98,7 +125,16 @@ def main():
     print("[4/4] write bundle")
     published = alive[:args.limit]
     links = [c.raw for c in published if c.raw]
-    (out / "best.txt").write_text("\n".join(links) + ("\n" if links else ""), encoding="utf-8")
+    bundle = "\n".join(links) + ("\n" if links else "")
+    (out / "best.txt").write_text(bundle, encoding="utf-8")
+
+    # ---- hard layer: the list goes to the Worker, not to a public branch
+    push_state = "skipped (no --push-url / --push-secret)"
+    if args.push_url and args.push_secret and links:
+        push_state = push_list(args.push_url, args.push_secret, bundle)
+        print(f"      push {args.push_url.rstrip('/')}/ingest -> {push_state}")
+    elif links:
+        print("      WARNING: list not pushed — set WORKER_URL / WORKER_SECRET secrets")
 
     rows = []
     for c in published:
@@ -132,6 +168,7 @@ def main():
         "tiers": tiers,
         "best_speed_mbps": max((c.speed_mbps for c in published), default=0),
         "seconds": round(time.time() - t0, 1),
+        "push": push_state,
     }
     (out / "stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(stats, ensure_ascii=False))

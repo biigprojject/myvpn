@@ -17,6 +17,24 @@
 
 ---
 
+## Language / زبان
+
+The app ships **two languages in one APK**:
+
+| | |
+|---|---|
+| English | `android/app/src/main/res/values/strings.xml` (default) |
+| فارسی | `android/app/src/main/res/values-fа/strings.xml` |
+
+> folder name is `values-fa` (Latin letters **f a**, not Cyrillic).
+
+* The app opens in the phone's language. Persian phone → Persian app.
+* Inside the app: **drawer → EN | فارسی**. The choice is saved and the whole
+  screen (including right-to-left layout) flips instantly.
+* Both files must always have the **same keys**. `python3 tools/audit_app.py`
+  fails the build if one key is missing from either language, if any key used
+  in Kotlin/layout is undefined, or if the layout has hardcoded text.
+
 ## چطور سریع راه بیفتد
 
 ### ۱) ربات گیت‌هاب را روشن کن (اختیاری ولی به‌شدت پیشنهادی)

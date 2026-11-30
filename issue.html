@@ -3,164 +3,234 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JungleMan — ساخت کد اشتراک</title>
+<title>JungleMan — پنل کد اشتراک</title>
 <style>
   :root{
-    --bg:#EDE5D9; --card:#F7F2E9; --line:#DFD2C0; --ink:#2B2320; --soft:#5A4C42;
+    --bg:#EDE5D9; --card:#FBF7EF; --line:#DFD2C0; --ink:#2B2320; --soft:#5A4C42;
     --muted:#8A7B6C; --orange:#F07848; --orange2:#FFA379; --green:#2FA968; --red:#DB5546;
+    --blue:#3C6E9F; --amber:#C2803A;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;line-height:1.9}
-  .wrap{max-width:880px;margin:0 auto;padding:22px 16px 80px}
-  h1{font-size:23px;margin:0 0 4px}
-  .sub{color:var(--muted);font-size:13.5px;margin:0 0 20px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 16px;
-        box-shadow:0 6px 0 #E2D6C4, 0 12px 24px rgba(43,35,32,.06)}
-  label{display:block;font-size:12.5px;color:var(--soft);font-weight:bold;margin:12px 0 6px}
-  input,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#FFFDF8;
-        color:var(--ink);font:inherit;font-size:14.5px;outline:none}
-  input:focus,select:focus{border-color:var(--orange2);box-shadow:0 0 0 3px rgba(240,120,72,.14)}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:Tahoma,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.85;font-size:15.5px}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 14px 90px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;
+        box-shadow:0 5px 0 #E4D8C6, 0 12px 22px rgba(43,35,32,.06)}
+  .card h2{font-size:15.5px;margin:0 0 10px}
+  label{display:block;font-size:12px;color:var(--soft);font-weight:bold;margin:10px 0 5px}
+  input,select,textarea{width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--line);
+        background:#FFFDF8;color:var(--ink);font:inherit;font-size:14px;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--orange2);box-shadow:0 0 0 3px rgba(240,120,72,.13)}
   .row{display:flex;gap:10px;flex-wrap:wrap}
-  .row > *{flex:1;min-width:150px}
-  button{font:inherit;font-weight:bold;border-radius:14px;border:none;cursor:pointer;padding:13px 18px}
-  .primary{background:linear-gradient(180deg,var(--orange2),var(--orange));color:#2B2320;
-           box-shadow:0 5px 0 #CE5A26, 0 10px 20px rgba(240,120,72,.28);flex:0 0 auto}
-  .primary:active{transform:translateY(3px);box-shadow:0 2px 0 #CE5A26}
-  .ghost{background:#FFFDF8;border:1px solid var(--line);color:var(--soft);box-shadow:0 4px 0 #E2D6C4}
-  .ghost:active{transform:translateY(2px);box-shadow:0 2px 0 #E2D6C4}
-  .tiny{font-size:12px;padding:8px 12px;border-radius:10px}
-  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
-  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
-  th{color:var(--muted);font-size:11.5px;font-weight:normal}
+  .row > .f{flex:1 1 150px}
+  button{font:inherit;font-weight:bold;border-radius:12px;border:none;cursor:pointer;padding:11px 15px;
+         background:#FFFDF8;border:1px solid var(--line);color:var(--soft);box-shadow:0 4px 0 #E2D6C4}
+  button:active{transform:translateY(2px);box-shadow:0 2px 0 #E2D6C4}
+  button.go{background:linear-gradient(180deg,var(--orange2),var(--orange));color:#2B2320;
+            border:none;box-shadow:0 4px 0 #CE5A26}
+  button.tiny{padding:6px 10px;font-size:12px;border-radius:9px;box-shadow:0 3px 0 #E2D6C4}
+  button.danger{color:#9C3527}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .stat{flex:1 1 120px;background:#F2EADC;border:1px solid var(--line);border-radius:13px;padding:9px 12px}
+  .stat b{display:block;font-size:19px;line-height:1.3}
+  .stat span{font-size:11.5px;color:var(--muted)}
+  .stat.warn b{color:var(--amber)} .stat.bad b{color:var(--red)} .stat.good b{color:var(--green)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 7px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+  th{color:var(--muted);font-size:11.5px;font-weight:normal;position:sticky;top:0;background:#FBF7EF;z-index:2}
+  tr.revoked td{opacity:.55}
+  tr.expired td{background:#FDF3EF}
   code,.mono{font-family:"Courier New",monospace;direction:ltr;display:inline-block;word-break:break-all}
-  .codebig{font-family:"Courier New",monospace;direction:ltr;font-size:20px;font-weight:bold;
-      background:#FFFDF8;border:1px dashed var(--line);border-radius:12px;padding:12px 14px;
-      letter-spacing:1px;text-align:center;margin:10px 0}
-  .linkbox{background:#FFFDF8;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:12px}
-  .ok{background:#EAF6EF;border:1px solid #BFE3CC;color:#1F6B42;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
-  .warn{background:#FDF1EC;border:1px solid #F3C8B7;color:#8A4126;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
-  .info{background:#EEF3FB;border:1px solid #C9D8EF;color:#2A4A72;border-radius:14px;padding:12px 14px;font-size:13px;margin-top:12px}
-  .chip{display:inline-block;font-size:11.5px;padding:3px 10px;border-radius:99px;background:#EFE7DA;color:var(--soft)}
+  .chip{display:inline-block;font-size:11px;padding:2px 9px;border-radius:99px;background:#EFE7DA;color:var(--soft);white-space:nowrap}
   .chip.green{background:#DDF1E5;color:#1F6B42}
   .chip.red{background:#FBE0DA;color:#9C3527}
-  h2{font-size:16px;margin:22px 0 6px}
-  .num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:#EFE7DA;
-       color:var(--soft);font-size:12px;margin-left:6px}
-  .steps li{margin:8px 0;font-size:13.5px;color:var(--soft)}
-  pre{background:#FFFDF8;border:1px solid var(--line);border-radius:12px;padding:10px 12px;overflow:auto;
-      font-size:12px;direction:ltr;text-align:left}
+  .chip.amber{background:#FBEEDA;color:#8A5A1F}
+  .box{border-radius:13px;padding:10px 13px;font-size:12.5px;margin:10px 0}
+  .ok{background:#EAF6EF;border:1px solid #BFE3CC;color:#1F6B42}
+  .warn{background:#FDF1EC;border:1px solid #F3C8B7;color:#8A4126}
+  .info{background:#EEF3FB;border:1px solid #C9D8EF;color:#2A4A72}
+  pre{background:#FFFDF8;border:1px solid var(--line);border-radius:11px;padding:10px;overflow:auto;
+      font-size:11.5px;direction:ltr;text-align:left;max-height:220px}
+  .codebig{font-family:"Courier New",monospace;direction:ltr;font-size:20px;font-weight:bold;text-align:center;
+      background:#FFFDF8;border:2px dashed var(--orange2);border-radius:13px;padding:12px;letter-spacing:1.3px;margin:9px 0}
+  .pager{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-size:13px;color:var(--muted)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+  .tab{padding:7px 13px;border-radius:11px;background:#F2EADC;border:1px solid var(--line);font-size:12.5px;cursor:pointer}
+  .tab.on{background:#FFFDF8;border-color:var(--orange2);font-weight:bold}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:6px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .tools button{flex:1 1 140px}
+  .nowrap{white-space:nowrap}
+  @media (max-width:640px){
+    th:nth-child(5),td:nth-child(5){display:none}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <h1>ساخت کد اشتراک برای مشتری</h1>
-  <p class="sub">آفلاین کار می‌کند. کدی می‌سازد که هیچ اشاره‌ای به گیت‌هاب ندارد؛ خودِ اپ می‌داند از کجا لیست را بگیرد.</p>
+  <h1>پنل کد اشتراک JungleMan</h1>
+  <p class="sub">این صفحه کاملاً آفلاین است. کل مشتری‌ها در همین مرورگر ذخیره می‌شوند و با یک کلیک، فایل
+    <code>users.json</code> کامل را می‌سازد — برای هر تعداد مشتری، از ۱۰ تا ۱۰۰۰ و بیشتر.</p>
 
+  <div class="stats" id="stats"></div>
+  <div id="dirty"></div>
+
+  <!-- ==================== new codes ==================== -->
   <div class="card">
+    <h2>۱) ساخت کد تازه</h2>
     <div class="row">
-      <div>
+      <div class="f">
         <label>اسم یا شمارهٔ مشتری</label>
-        <input id="name" placeholder="مثلا ali یا 0912xxxxxxx" spellcheck="false">
+        <input id="name" placeholder="مثلا ali یا 09121234567" spellcheck="false">
       </div>
-      <div>
+      <div class="f">
         <label>مدت اشتراک</label>
         <select id="days">
-          <option value="30">۳۰ روز</option>
-          <option value="90" selected>۹۰ روز</option>
+          <option value="1">۱ روز</option>
+          <option value="5">۵ روز</option>
+          <option value="10">۱۰ روز</option>
+          <option value="15">۱۵ روز</option>
+          <option value="20">۲۰ روز</option>
+          <option value="30" selected>۳۰ روز</option>
+          <option value="60">۶۰ روز</option>
+          <option value="90">۹۰ روز</option>
+          <option value="120">۱۲۰ روز</option>
           <option value="180">۱۸۰ روز</option>
           <option value="365">۳۶۵ روز</option>
-          <option value="7">۷ روز (تست)</option>
         </select>
       </div>
+      <div class="f" style="flex:0 1 110px">
+        <label>چند کد؟</label>
+        <input id="qty" type="number" min="1" max="200" value="1">
+      </div>
+      <div class="f" style="flex:0 1 140px">
+        <label>قیمت (اختیاری)</label>
+        <input id="price" placeholder="150000">
+      </div>
     </div>
-    <div class="row" style="margin-top:16px">
-      <button class="primary" id="gen">ساختن کد</button>
-      <button class="ghost" id="json">کپی همهٔ خطوط users.json</button>
-      <button class="ghost" id="csv">خروجی CSV</button>
-      <button class="ghost" id="wipe">پاک کردن لیست</button>
+    <label>یادداشت (اختیاری)</label>
+    <input id="note" placeholder="مثلا: تلگرام / معرف: رضا">
+    <label>کد موجود را به لیست اضافه کن (کلید قدیمی / کد دستی)</label>
+    <div class="row">
+      <div class="f" style="flex:2 1 240px">
+        <input id="addcode" placeholder="JM-XXXX-XXXX-XXXX" spellcheck="false" dir="ltr">
+      </div>
+      <div class="f" style="flex:1 1 130px">
+        <input id="addexp" placeholder="2099-12-31" spellcheck="false" dir="ltr">
+      </div>
+      <div class="f" style="flex:0 1 150px">
+        <button id="addCode">افزودن کد موجود</button>
+      </div>
+    </div>
+    <div class="hint">تاریخ انقضا YYYY-MM-DD؛ اگر خالی بماند، از «مدت اشتراک» بالا حساب می‌شود.</div>
+    <div class="tools">
+      <button class="go" id="gen">ساختن کد</button>
+      <button id="exportJson">ساخت users.json</button>
+      <button id="backup">پشتیبان کامل (JSON)</button>
+      <button id="restore">بازگردانی پشتیبان</button>
     </div>
     <div id="out"></div>
   </div>
 
+  <!-- ==================== list ==================== -->
   <div class="card">
-    <h2 style="margin-top:0">مشتری‌ها <span class="chip" id="count">۰</span></h2>
-    <p class="sub" style="margin:0">فقط در همین مرورگر ذخیره می‌شود. هر چند وقت یک‌بار CSV بگیر.</p>
+    <h2>۲) مشتری‌ها</h2>
+    <div class="row">
+      <div class="f" style="flex:2 1 220px">
+        <input id="search" placeholder="جست‌وجو: اسم / کد / یادداشت" spellcheck="false">
+      </div>
+      <div class="f" style="flex:1 1 150px">
+        <select id="filter">
+          <option value="all">همه</option>
+          <option value="active">فعال</option>
+          <option value="soon">تا ۷ روز دیگر تمام می‌شود</option>
+          <option value="expired">تمام‌شده</option>
+          <option value="revoked">باطل‌شده</option>
+        </select>
+      </div>
+      <div class="f" style="flex:1 1 150px">
+        <select id="sort">
+          <option value="exp">نزدیک‌ترین انقضا</option>
+          <option value="new">تازه‌ترین</option>
+          <option value="name">اسم</option>
+        </select>
+      </div>
+      <div class="f" style="flex:0 1 120px">
+        <label>تمدید گروهی (روز)</label>
+        <select id="bulkDays">
+          <option value="1">۱</option><option value="5">۵</option><option value="10">۱۰</option>
+          <option value="15">۱۵</option><option value="20">۲۰</option><option value="30" selected>۳۰</option>
+          <option value="60">۶۰</option><option value="90">۹۰</option><option value="120">۱۲۰</option>
+          <option value="180">۱۸۰</option><option value="365">۳۶۵</option>
+        </select>
+      </div>
+    </div>
+    <div class="tools">
+      <button id="undo">↩ برگرداندن آخرین تغییر</button>
+      <button id="renewExpired">تمدید همهٔ تمام‌شده‌ها</button>
+      <button id="pruneRevoked" class="danger">حذف باطل‌شده‌ها</button>
+      <button id="csv">خروجی CSV</button>
+      <button id="wipe" class="danger">پاک کردن همه</button>
+    </div>
     <div id="list"></div>
+    <div class="pager" id="pager"></div>
   </div>
 
+  <!-- ==================== help ==================== -->
   <div class="card">
-    <h2 style="margin-top:0">روش کار — ۳ قدم برای هر مشتری</h2>
-    <ol class="steps">
-      <li><span class="num">۱</span> اینجا کد بساز (مثلاً <code class="mono">JM-7F3A-2C91</code>) و
-        خط آمادهٔ <b>users.json</b> را کپی کن.</li>
-      <li><span class="num">۲</span> در گیت‌هاب فایل <code class="mono">users.json</code> را باز کن
-        (مداد = Edit) و خط تازه را داخل لیست <code>"keys"</code> بچسبان ← Commit.
-        بعد در صفحهٔ Actions ورک‌فلوی <b>collect-configs</b> را یک‌بار <b>Run workflow</b> کن
-        (یا تا ۱۵ دقیقه صبر کن).</li>
-      <li><span class="num">۳</span> کد را برای مشتری بفرست. مشتری: اپ را باز می‌کند ←
-        <b>☰</b> ← کد را در کادر می‌چسباند ← <b>SAVE</b> ← <b>UPDATE</b> ← <b>FAST</b> ←
-        <b>CONNECT</b>.</li>
+    <h2>۳) روزمره — دقیقاً چه کار کنم</h2>
+    <ol style="font-size:13.5px;padding-inline-start:20px">
+      <li><b>کد تازه:</b> اسم + مدت ← «ساختن کد» ← «کپی کد» و «کپی پیام» ← برای مشتری بفرست.</li>
+      <li><b>انتشار:</b> «ساخت users.json» ← کپی ← در گیت‌هاب فایل <code>users.json</code> ← مداد ←
+        پاک کردن همه ← چسباندن ← Commit ← Actions ← <b>collect-configs</b> ← Run workflow.
+        (یا فقط تا ۱۵ دقیقه صبر کن؛ خودش اجرا می‌شود.)</li>
+      <li><b>تمدید:</b> همان مشتری ← دکمهٔ <b>+تمدید</b>. <b>کدش عوض نمی‌شود</b>؛ فقط تاریخ جلو می‌رود و
+        بعد از آپدیت users.json، اپ خودش ادامه می‌دهد — لازم نیست چیزی به مشتری بدهی.</li>
+      <li><b>باطل کردن:</b> همان ردیف ← <b>باطل</b> ← users.json را دوباره بساز و منتشر کن.</li>
+      <li><b>پشتیبان:</b> هر هفته «پشتیبان کامل (JSON)» را بگیر؛ اگر مرورگر پاک شود از همان برمی‌گردانی.</li>
     </ol>
-    <div class="info">
-      <b>پیام آماده برای مشتری</b>
-      <div class="linkbox" id="msg">اول یک کد بساز تا پیام هم آماده شود.</div>
-      <button class="ghost tiny" id="copymsg" style="margin-top:8px">کپی پیام</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h2 style="margin-top:0">باطل کردن (وقتی پول نداد یا اشتراکش تمام شد)</h2>
-    <ol class="steps">
-      <li><span class="num">۱</span> در <code class="mono">users.json</code> خط همان مشتری را پیدا کن.</li>
-      <li><span class="num">۲</span> یا <code class="mono">"active": false</code> بگذار، یا کل خط را پاک کن ← Commit.</li>
-      <li><span class="num">۳</span> در Actions ← <b>collect-configs</b> ← <b>Run workflow</b>
-        (۱ تا ۳ دقیقه). اگر صبر نکنی، حداکثر ۱۵ دقیقه بعد خودش اجرا می‌شود.</li>
-      <li><span class="num">۴</span> از آن لحظه، اپ مشتری در اولین باز شدن، کد را رد می‌کند و
-        <b>قطع</b> می‌شود: <code class="mono">This code is not active</code>.</li>
-    </ol>
-    <div class="ok">
-      <b>آنلاین هم می‌شود قطع کرد:</b> در همین صفحه دکمهٔ <b>باطل</b> کنار هر مشتری، فقط برای خودت
-      خط را با <code>"active": false</code> در کلیپ‌بورد می‌گذارد تا سریع در users.json بچسبانی.
-    </div>
-  </div>
-
-  <div class="card">
-    <h2 style="margin-top:0">چه چیزی تضمین می‌شود</h2>
-    <div class="ok">
-      <b>می‌دهد:</b> هیچ لینکی از گیت‌هاب به مشتری نشان داده نمی‌شود (فقط یک код مثل
-      <code class="mono">JM-7F3A-2C91</code>) · هر کد فقط با اجازهٔ تو کار می‌کند · باطل‌کردن
-      واقعاً کار می‌کند (اپ کد باطل را رد می‌کند و قطع می‌شود) · تاریخ انقضا هم هست.
-    </div>
-    <div class="warn">
-      <b>نمی‌دهد:</b> اگر مشتری گوشی را آفلاین نگه دارد یا نسخهٔ قدیمی اپ را حفظ کند، تا وقتی آنلاین
-      نشده باطل‌شدن را نمی‌بیند (اپ تا ۷ روز «آخرین جواب سالم» را نگه می‌دارد تا در قطعی گیت‌هاب
-      مشتری بی‌گناه قطع نشود). برای کنترل صد‌درصد و شمارش دستگاه، سرور لازم است.
-    </div>
+    <div class="box info">فقط <b>اثر انگشت</b> کد در users.json می‌رود (SHA-256)، پس مخزن عمومی
+      کدها را لو نمی‌دهد. خودِ کدها فقط در همین مرورگر و پشتیبان‌های تو هستند.</div>
+    <div class="box warn">اگر مرورگر را پاک کنی یا با مرورگر دیگری باز کنی، لیست خالی است —
+      پس اول از پشتیبان بازیابی کن (دکمهٔ «بازگردانی پشتیبان»).</div>
   </div>
 
 </div>
 
 <script>
 (function () {
-  var KEY = 'jungleman_codes_v2';
+  'use strict';
+
+  var KEY = 'jungleman_panel_v3';
+  // در پیش‌نمایشِ داخل برنامه، localStorage بسته است → نباید هر بار alert بدهد
+  var STORAGE_OK = (function () {
+    try { window.localStorage.setItem('__t', '1'); window.localStorage.removeItem('__t'); return true; }
+    catch (e) { return false; }
+  })();
+  var ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   // no 0/O/1/I
+  var PAGE = 40;
+  var page = 0;
+
   var $ = function (id) { return document.getElementById(id); };
-  var rows = [];
-  try { rows = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { rows = []; }
+  var state = { customers: [] };
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) {} }
-  function rand(n) {
-    var a = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', out = '';
-    for (var i = 0; i < n; i++) out += a[Math.floor(Math.random() * a.length)];
-    return out;
-  }
+  // کلید خودت — همیشه داخل users.json می‌ماند تا قفل نشوی
+  var OWNER = { code: 'JM-MYFH-CBQ9-LSLY',
+                h: '42d83d9055bf9cc1f0473941263695f105de733ded1321d3a233b4fe2708f472',
+                exp: '2099-12-31', name: 'OWNER (خودم)' };
+  var UNDO = null;   // آخرین وضعیت، برای برگرداندن اشتباهات
+  function snapshot() { UNDO = JSON.stringify(state.customers); }
 
-  // ---- tiny SHA-256 (works offline, no crypto.subtle needed) ----
+  // ---------------------------------------------------------------- crypto
   function sha256(ascii) {
     function rightRotate(v, n) { return (v >>> n) | (v << (32 - n)); }
     var mathPow = Math.pow, maxWord = mathPow(2, 32), result = '',
-        words = [], asciiBitLength = ascii.length * 8, hash = sha256.h = sha256.h || [],
-        k = sha256.k = sha256.k || [], primeCounter = k.length;
+        words = [], asciiBitLength = ascii.length * 8,
+        hash = sha256.h = sha256.h || [], k = sha256.k = sha256.k || [],
+        primeCounter = k.length;
     for (var candidate = 2; primeCounter < 64; candidate++) {
       var isPrime = true;
       for (var factor = 2; factor * factor <= candidate; factor++) {
@@ -185,8 +255,7 @@
       var w = words.slice(block, block += 16), oldHash = hash;
       hash = hash.slice(0, 8);
       for (var r = 0; r < 64; r++) {
-        var w15 = w[r - 15], w2 = w[r - 2];
-        var a = hash[0], e = hash[4];
+        var w15 = w[r - 15], w2 = w[r - 2], a = hash[0], e = hash[4];
         var temp1 = hash[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
           ((e & hash[5]) ^ ((~e) & hash[6])) + k[r] +
           (w[r] = (r < 16) ? w[r] : (
@@ -208,25 +277,109 @@
     }
     return result;
   }
+
+  function randStr(n) {
+    var out = '';
+    if (window.crypto && window.crypto.getRandomValues) {
+      var buf = new Uint8Array(n);
+      window.crypto.getRandomValues(buf);
+      for (var i = 0; i < n; i++) out += ALPHA[buf[i] % ALPHA.length];
+    } else {
+      for (var j = 0; j < n; j++) out += ALPHA[Math.floor(Math.random() * ALPHA.length)];
+    }
+    return out;
+  }
+  function newCode() { return 'JM-' + randStr(4) + '-' + randStr(4) + '-' + randStr(4); }
   function normCode(c) {
-    var raw = c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    var raw = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     var body = raw.indexOf('JM') === 0 ? raw.slice(2) : raw;
     if (body.length >= 12) return 'JM-' + body.slice(0, 4) + '-' + body.slice(4, 8) + '-' + body.slice(8, 12);
     if (body.length === 8) return 'JM-' + body.slice(0, 4) + '-' + body.slice(4);
-    return c.toUpperCase();
+    return String(c || '').toUpperCase();
+  }
+  function hashOf(code) { return sha256(normCode(code)); }
+
+  // ---------------------------------------------------------------- dates
+  function today12() {
+    var n = new Date();
+    return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate(), 12, 0, 0, 0));
   }
   function iso(d) { return d.toISOString().slice(0, 10); }
-  function addDays(n) {
-    var d = new Date(); d.setUTCHours(12, 0, 0, 0); d.setUTCDate(d.getUTCDate() + Number(n)); return d;
+  function parseIso(s) { return new Date(String(s) + 'T12:00:00Z'); }
+  function addDays(date, n) {
+    var d = new Date(date.getTime()); d.setUTCDate(d.getUTCDate() + Number(n || 0)); return d;
   }
-  function faNum(n) { return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; }); }
-  function daysBetween(expIso) {
-    var now = new Date(); now.setUTCHours(12, 0, 0, 0);
-    return Math.round((new Date(expIso + 'T12:00:00Z') - now) / 86400000) + 1;
+  function daysLeft(expIso) {
+    return Math.round((parseIso(expIso) - today12()) / 86400000);
   }
+  function leftText(left) {
+    if (left > 0) return faNum(left) + ' روز';
+    if (left === 0) return 'امروز آخرین روز';
+    return 'گذشته';
+  }
+  function faNum(n) {
+    return String(n).replace(/[0-9]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; });
+  }
+
+  // ---------------------------------------------------------------- storage
+  function save(clean) {
+    if (!clean) state.dirty = true;
+    if (!STORAGE_OK) return false;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      alert('حافظهٔ مرورگر پر شد! همین حالا «پشتیبان کامل» را بگیر و بعد مشتری‌های قدیمی/باطل را حذف کن.');
+      return false;
+    }
+  }
+  function load() {
+    if (!STORAGE_OK) { ensureOwner(); return; }
+    try {
+      var raw = localStorage.getItem(KEY);
+      var data = raw ? JSON.parse(raw) : null;
+      state.customers = (data && data.customers) || [];
+      state.dirty = !!(data && data.dirty);
+      state.published = (data && data.published) || '';
+      state.customers.forEach(function (c) {
+        if (!c.id) c.id = c.code || String(Math.random());
+        if (!c.exp) c.exp = iso(today12());
+        c.active = c.active !== false;
+      });
+    } catch (e) { state.customers = []; }
+    ensureOwner();
+  }
+  function ensureOwner() {
+    var has = state.customers.some(function (c) { return c.h === OWNER.h; });
+    if (has) return;
+    state.customers.unshift({ id: 'owner', name: OWNER.name, code: OWNER.code, h: OWNER.h,
+      exp: OWNER.exp, active: true, price: 0, note: 'کلید خودم', created: iso(today12()), locked: true });
+    save();
+  }
+
+  // ---------------------------------------------------------------- status
+  function statusOf(c) {
+    if (!c.active) return 'revoked';
+    var left = daysLeft(c.exp);
+    if (left < 0) return 'expired';
+    if (left <= 7) return 'soon';
+    return 'active';
+  }
+  function chipFor(c) {
+    var left = daysLeft(c.exp);
+    if (!c.active) return '<span class="chip red">باطل</span>';
+    if (left < 0) return '<span class="chip red">تمام شده</span>';
+    if (left <= 7) return '<span class="chip amber">' + leftText(left) + '</span>';
+    return '<span class="chip green">' + leftText(left) + '</span>';
+  }
+
+  // ---------------------------------------------------------------- clipboard
   function copy(text, btn) {
-    var done = function () { if (btn) { var o = btn.textContent; btn.textContent = 'کپی شد ✓';
-      setTimeout(function () { btn.textContent = o; }, 1200); } };
+    var done = function () {
+      if (!btn) return;
+      var o = btn.textContent; btn.textContent = 'کپی شد ✓';
+      setTimeout(function () { btn.textContent = o; }, 1100);
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, fb);
     } else fb();
@@ -238,114 +391,431 @@
       document.body.removeChild(t); done();
     }
   }
-  function jsonLine(r) {
-    return '  { "h": "' + r.h + '", "exp": "' + r.exp + '", "active": ' +
-      (r.active ? 'true' : 'false') + ', "name": "' + r.name + '" }';
-  }
-  function message(r) {
+
+  function message(c) {
+    var left = daysLeft(c.exp);
     return 'اشتراک JungleMan\n\n' +
       '۱) فایل APK را نصب کن.\n' +
       '۲) اپ را باز کن و بالا-چپ ☰ را بزن.\n' +
       '۳) این کد را در کادر Auto-update URL بچسبان:\n\n' +
-      '   ' + r.code + '\n\n' +
+      '   ' + c.code + '\n\n' +
       '۴) SAVE → UPDATE → FAST → CONNECT.\n' +
-      'اعتبار: تا ' + r.exp + ' (' + faNum(daysBetween(r.exp)) + ' روز).\n';
+      'اعتبار: تا ' + c.exp + (left >= 0 ? ' (' + faNum(left) + ' روز)' : '') + '.\n' +
+      'هر وقت تمام شد، همین کد را با تمدید تازه‌سازی می‌کنم — لازم نیست چیزی عوض کنی.\n';
+  }
+
+  // ---------------------------------------------------------------- users.json
+  function usersJson() {
+    var keys = [];
+    state.customers.forEach(function (c) {
+      var h = String(c.h || '');
+      if (!/^[0-9a-f]{64}$/.test(h)) {
+        if (!c.code) return;                 // سطر خراب نادیده گرفته می‌شود
+        h = hashOf(c.code);
+      }
+      keys.push('  { "h": "' + h + '", "exp": "' + c.exp + '", "active": ' +
+        (c.active && daysLeft(c.exp) >= 0 ? 'true' : 'false') + ', "name": ' +
+        JSON.stringify(String(c.name).slice(0, 24)) + ' }');
+    });
+    return '{\n "keys_enforced": true,\n "keys": [\n' + keys.join(',\n') + '\n ]\n}\n';
+  }
+
+  // ---------------------------------------------------------------- render
+  function visible() {
+    var q = ($('search').value || '').trim().toLowerCase();
+    var f = $('filter').value;
+    var sort = $('sort').value;
+    var out = state.customers.filter(function (c) {
+      if (q) {
+        var hay = (c.name + ' ' + c.code + ' ' + (c.note || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      if (f === 'all') return true;
+      var s = statusOf(c);
+      if (f === 'active') return s === 'active' || s === 'soon';
+      return s === f;
+    });
+    out.sort(function (a, b) {
+      if (sort === 'name') return String(a.name).localeCompare(String(b.name), 'fa');
+      if (sort === 'new') return String(b.created || '').localeCompare(String(a.created || ''));
+      return parseIso(a.exp) - parseIso(b.exp);
+    });
+    return out;
+  }
+
+  function renderStats() {
+    var t = state.customers.length, act = 0, soon = 0, exp = 0, rev = 0, money = 0;
+    state.customers.forEach(function (c) {
+      var s = statusOf(c);
+      if (s === 'active') act++;
+      else if (s === 'soon') { act++; soon++; }
+      else if (s === 'expired') exp++;
+      else rev++;
+      if (c.price) money += Number(c.price) || 0;
+    });
+    $('stats').innerHTML =
+      '<div class="stat"><b>' + faNum(t) + '</b><span>کل مشتری‌ها</span></div>' +
+      '<div class="stat good"><b>' + faNum(act) + '</b><span>فعال</span></div>' +
+      '<div class="stat warn"><b>' + faNum(soon) + '</b><span>تا ۷ روز تمام می‌شود</span></div>' +
+      '<div class="stat bad"><b>' + faNum(exp) + '</b><span>تمام‌شده</span></div>' +
+      '<div class="stat bad"><b>' + faNum(rev) + '</b><span>باطل</span></div>' +
+      '<div class="stat"><b>' + faNum(money.toLocaleString('en-US')) + '</b><span>جمع قیمت‌ها</span></div>';
+  }
+
+  function renderDirty() {
+    var el = $('dirty');
+    if (!el) return;
+    if (!STORAGE_OK) {
+      el.innerHTML = '<div class="box warn">این فقط <b>پیش‌نمایش</b> است و ذخیره نمی‌کند. ' +
+        'فایل <code>issue.html</code> را دانلود کن و روی کامپیوتر خودت باز کن — آن‌جا همه‌چیز ذخیره می‌شود.</div>';
+      return;
+    }
+    if (state.dirty) {
+      el.innerHTML = '<div class="box warn">⚠️ تغییرهای جدید <b>هنوز منتشر نشده</b> — «ساخت users.json» ← کپی ← ' +
+        'در گیت‌هاب Commit ← Actions ‹<b>collect-configs</b>› ← Run workflow.</div>';
+    } else if (state.published) {
+      el.innerHTML = '<div class="box ok">✔ users.json آخرین بار در <code>' + escapeHtml(state.published) +
+        '</code> منتشر شد — چیزی معلق نیست.</div>';
+    } else {
+      el.innerHTML = '';
+    }
   }
 
   function render() {
-    $('count').textContent = faNum(rows.length);
-    var box = $('list');
-    if (!rows.length) { box.innerHTML = '<p class="sub" style="margin:6px 0">هنوز کدی نساخته‌ای.</p>'; return; }
-    var html = '<table><tr><th>مشتری</th><th>کد</th><th>انقضا</th><th>وضعیت</th><th></th></tr>';
-    rows.slice().reverse().forEach(function (r) {
-      var left = daysBetween(r.exp);
-      var chip = !r.active ? '<span class="chip red">باطل</span>'
-        : (left < 0 ? '<span class="chip red">تمام شده</span>'
-                    : '<span class="chip green">' + faNum(left) + ' روز</span>');
-      html += '<tr><td>' + r.name + '</td><td><code class="mono">' + r.code + '</code></td>' +
-        '<td><code class="mono">' + r.exp + '</code></td><td>' + chip + '</td>' +
-        '<td><button class="ghost tiny" data-act="code" data-k="' + r.code + '">کپی کد</button> ' +
-        '<button class="ghost tiny" data-act="json" data-k="' + r.code + '">خط users.json</button> ' +
-        '<button class="ghost tiny" data-act="kill" data-k="' + r.code + '">باطل</button></td></tr>';
-    });
-    box.innerHTML = html + '</table>';
-    Array.prototype.forEach.call(box.querySelectorAll('[data-act]'), function (b) {
-      b.onclick = function () {
-        var code = b.getAttribute('data-k');
-        var r = rows.filter(function (x) { return x.code === code; })[0];
-        var act = b.getAttribute('data-act');
-        if (act === 'code') copy(r.code, b);
-        else if (act === 'json') copy(jsonLine(r), b);
-        else {
-          r.active = false; save(); render();
-          copy(jsonLine(r), null);
-          alert('خط «باطل» در کلیپ‌بورد است. آن را در users.json جایگزین خط قبلی کن و collect-configs را Run بزن.');
-        }
-      };
+    renderStats();
+    renderDirty();
+    var rows = visible();
+    var pages = Math.max(1, Math.ceil(rows.length / PAGE));
+    if (page >= pages) page = pages - 1;
+    if (page < 0) page = 0;
+    var slice = rows.slice(page * PAGE, page * PAGE + PAGE);
+
+    if (!rows.length) {
+      $('list').innerHTML = '<p class="sub" style="margin:8px 0">چیزی پیدا نشد.</p>';
+    } else {
+      var html = '<table><tr><th>مشتری</th><th>کد</th><th>انقضا</th><th>وضعیت</th><th>یادداشت</th><th></th></tr>';
+      slice.forEach(function (c) {
+        var s = statusOf(c);
+        var cls = s === 'revoked' ? 'revoked' : (s === 'expired' ? 'expired' : '');
+        var left = daysLeft(c.exp);
+        html += '<tr class="' + cls + '">' +
+          '<td>' + escapeHtml(c.name) + '</td>' +
+          '<td><code class="mono">' + c.code + '</code></td>' +
+          '<td class="nowrap"><code class="mono">' + c.exp + '</code><br><span class="chip">' +
+            leftText(left) + '</span></td>' +
+          '<td>' + chipFor(c) + '</td>' +
+          '<td style="font-size:11.5px;color:#8A7B6C">' + escapeHtml(c.note || '') + '</td>' +
+          '<td class="nowrap">' +
+            '<button class="tiny" data-a="copycode" data-id="' + c.id + '">کد</button> ' +
+            '<button class="tiny" data-a="copymsg" data-id="' + c.id + '">پیام</button> ' +
+            '<button class="tiny" data-a="renew" data-id="' + c.id + '">+تمدید</button> ' +
+            (c.locked
+              ? '<span class="chip">🔒 کلید خودم</span>'
+              : '<button class="tiny danger" data-a="' + (c.active ? 'revoke' : 'restore') + '" data-id="' + c.id + '">' +
+                  (c.active ? 'باطل' : 'فعال') + '</button> ' +
+                '<button class="tiny danger" data-a="del" data-id="' + c.id + '">حذف</button>') +
+          '</td></tr>';
+      });
+      $('list').innerHTML = html + '</table>';
+
+      Array.prototype.forEach.call($('list').querySelectorAll('[data-a]'), function (b) {
+        b.onclick = function () { action(b.getAttribute('data-a'), b.getAttribute('data-id'), b); };
+      });
+    }
+
+    $('pager').innerHTML = rows.length
+      ? '<button class="tiny" id="prev">قبلی</button>' +
+        '<span>صفحهٔ ' + faNum(page + 1) + ' از ' + faNum(pages) + ' · ' + faNum(rows.length) + ' نفر</span>' +
+        '<button class="tiny" id="next">بعدی</button>' +
+        (pages > 3 ? '<input id="jump" type="number" min="1" max="' + pages +
+          '" placeholder="صفحه" style="width:82px;padding:6px 8px;font-size:12px">' : '')
+      : '';
+    if ($('prev')) $('prev').onclick = function () { if (page > 0) { page--; render(); } };
+    if ($('next')) $('next').onclick = function () { if ((page + 1) * PAGE < rows.length) { page++; render(); } };
+    if ($('jump')) $('jump').onchange = function () {
+      var v = Math.floor(Number($('jump').value));
+      if (!isFinite(v)) return;
+      page = Math.max(0, Math.min(pages - 1, v - 1));
+      render();
+    };
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
     });
   }
 
+  function find(id) {
+    for (var i = 0; i < state.customers.length; i++) if (state.customers[i].id === id) return state.customers[i];
+    return null;
+  }
+
+  function action(kind, id, btn) {
+    var c = find(id);
+    if (!c) return;
+    if (kind === 'copycode') copy(c.code, btn);
+    else if (kind === 'copymsg') copy(message(c), btn);
+    else if (kind === 'renew') {
+      var add = Number($('bulkDays').value || 30);
+      snapshot();
+      c.exp = iso(addDays(parseIso(c.exp) > today12() ? parseIso(c.exp) : today12(), add));
+      c.active = true;
+      save(); render();
+      flash('تمدید شد تا ' + c.exp + ' — کد عوض نشد؛ فقط users.json را دوباره منتشر کن.');
+    } else if (kind === 'revoke') {
+      if (c.locked) { flash('کلید خودت را باطل نکن.', true); return; }
+      snapshot(); c.active = false; save(); render();
+      flash('باطل شد. برای اثر واقعی، users.json را دوباره بساز و منتشر کن.');
+    } else if (kind === 'restore') {
+      c.active = true;
+      if (daysLeft(c.exp) < 0) c.exp = iso(addDays(today12(), Number($('bulkDays').value || 30)));
+      save(); render();
+    } else if (kind === 'del') {
+      if (c.locked) { flash('این کلید خودت است و پاک نمی‌شود.', true); return; }
+      if (!confirm('این مشتری از لیست پاک شود؟ (بعدش باید users.json را دوباره منتشر کنی)')) return;
+      snapshot();
+      state.customers = state.customers.filter(function (x) { return x.id !== id; });
+      save(); render();
+    }
+  }
+
+  function flash(msg, isErr) {
+    $('out').innerHTML = '<div class="box ' + (isErr ? 'warn' : 'ok') + '">' + escapeHtml(msg) + '</div>';
+  }
+
+  // ---------------------------------------------------------------- generate
+  function makeOne(name, days, price, note) {
+    var code, guard = 0;
+    do { code = newCode(); guard++; }
+    while (state.customers.some(function (c) { return c.code === code; }) && guard < 50);
+    var exp = iso(addDays(today12(), days));
+    return {
+      id: 'c' + Date.now() + '-' + randStr(4),
+      name: name, code: code, h: hashOf(code), exp: exp, active: true,
+      price: price ? Number(price) || 0 : 0, note: note || '',
+      created: iso(today12())
+    };
+  }
+
   $('gen').onclick = function () {
-    var name = $('name').value.trim() || 'user';
-    var days = Number($('days').value || 90);
-    if (rows.some(function (r) { return r.name === name && r.active; }) &&
-        !confirm('برای این اسم یک کد فعال دیگر هم هست. باز هم بسازم؟')) return;
-    var code = 'JM-' + rand(4) + '-' + rand(4) + '-' + rand(4);
-    var hash = sha256(normCode(code));
-    var exp = iso(addDays(days));
-    var r = { name: name, code: code, h: hash, exp: exp, active: true, at: iso(new Date()) };
-    rows.push(r); save(); render();
-    $('msg').innerHTML = '<code class="mono">' + r.code + '</code>';
+    var name = ($('name').value || '').trim() || 'user';
+    var days = Number($('days').value || 30);
+    var qty = Math.max(1, Math.min(200, Number($('qty').value || 1)));
+    var price = ($('price').value || '').trim();
+    var note = ($('note').value || '').trim();
+    var made = [];
+    for (var i = 0; i < qty; i++) {
+      var nm = qty > 1 ? (name + ' ' + (i + 1)) : name;
+      var c = makeOne(nm, days, price, note);
+      state.customers.push(c);
+      made.push(c);
+    }
+    save(); render();
+    var first = made[0];
     $('out').innerHTML =
-      '<div class="ok"><b>کد ساخته شد برای ' + r.name + '</b>' +
-      '<div class="codebig">' + r.code + '</div>' +
-      '<div class="sub">این را برای مشتری بفرست (هیچ اشاره‌ای به گیت‌هاب ندارد).</div>' +
-      '<button class="ghost tiny" id="cp1">کپی کد</button> ' +
-      '<button class="ghost tiny" id="cp2">کپی پیام مشتری</button>' +
-      '<div class="sub" style="margin-top:14px">و این خط را در <code class="mono">users.json</code> بچسبان:</div>' +
-      '<pre id="jl">' + jsonLine(r) + '</pre>' +
-      '<button class="ghost tiny" id="cp3">کپی خط users.json</button></div>';
-    $('cp1').onclick = function () { copy(r.code, $('cp1')); };
-    $('cp2').onclick = function () { copy(message(r), $('cp2')); };
-    $('cp3').onclick = function () { copy(jsonLine(r), $('cp3')); };
-    $('name').value = '';
+      '<div class="box ok"><b>' + (made.length > 1 ? faNum(made.length) + ' کد ساخته شد' : 'کد ساخته شد') +
+      ' · اعتبار تا ' + first.exp + '</b></div>' +
+      (made.length === 1
+        ? '<div class="codebig">' + first.code + '</div>' +
+          '<div class="tools">' +
+          '<button class="tiny" id="c1">کپی کد</button>' +
+          '<button class="tiny" id="c2">کپی پیام مشتری</button>' +
+          '<button class="tiny" id="c3">کپی خط users.json</button></div>'
+        : '<pre>' + made.map(function (c) { return c.code + '  ' + c.name; }).join('\n') + '</pre>' +
+          '<div class="tools"><button class="tiny" id="cAll">کپی همهٔ کدهای ساخته‌شده</button></div>') +
+      '<div class="box info">یادت نرود: «ساخت users.json» ← کپی ← در گیت‌هاب بچسبان ← ' +
+      '<b>collect-configs</b> → Run workflow. وگرنه کد کار نمی‌کند.</div>';
+    if (made.length > 1) {
+      $('cAll').onclick = function () {
+        copy(made.map(function (c) { return c.code + '  ' + c.name; }).join('\n'), $('cAll'));
+      };
+    }
+    if (made.length === 1) {
+      $('c1').onclick = function () { copy(first.code, $('c1')); };
+      $('c2').onclick = function () { copy(message(first), $('c2')); };
+      $('c3').onclick = function () {
+        copy('  { "h": "' + first.h + '", "exp": "' + first.exp + '", "active": true, "name": ' +
+             JSON.stringify(String(first.name).slice(0, 24)) + ' }', $('c3'));
+      };
+    }
+    $('name').value = ''; $('note').value = ''; $('price').value = ''; $('qty').value = '1';
   };
 
-  $('copymsg').onclick = function () {
-    var r = rows[rows.length - 1];
-    if (!r) { alert('اول یک کد بساز.'); return; }
-    copy(message(r), $('copymsg'));
+  $('addCode').onclick = function () {
+    var raw = ($('addcode').value || '').trim();
+    if (!raw) { flash('کد را بچسبان.', true); return; }
+    var code = normCode(raw), h = hashOf(code);
+    if (state.customers.some(function (c) { return c.h === h; })) { flash('این کد قبلاً در لیست است.', true); return; }
+    var expRaw = ($('addexp').value || '').trim();
+    var exp = /^\d{4}-\d{2}-\d{2}$/.test(expRaw) ? expRaw : iso(addDays(today12(), Number($('days').value || 30)));
+    snapshot();
+    state.customers.push({
+      id: 'c' + Date.now() + '-' + randStr(4),
+      name: ($('name').value || '').trim() || 'user', code: code, h: h, exp: exp,
+      active: true, price: 0, note: 'دستی', created: iso(today12())
+    });
+    save(); render();
+    $('addcode').value = ''; $('addexp').value = '';
+    flash('کد ' + code + ' اضافه شد — اعتبار تا ' + exp + '.');
   };
 
-  $('json').onclick = function () {
-    if (!rows.length) { alert('لیست خالی است.'); return; }
-    var body = rows.map(jsonLine).join(',\n');
-    copy('{\n "keys_enforced": true,\n "keys": [\n' + body + '\n ]\n}', $('json'));
+  $('undo').onclick = function () {
+    if (!UNDO) { flash('چیزی برای برگرداندن نیست.', true); return; }
+    var back = JSON.parse(UNDO);
+    UNDO = null;
+    state.customers = back;
+    ensureOwner();
+    save(); render();
+    flash('آخرین تغییر برگردانده شد.');
+  };
+
+  // Enter در کادر اسم = ساختن کد
+  $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('gen').click(); });
+  $('addcode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('addCode').click(); });
+
+  // ---------------------------------------------------------------- exports
+  $('exportJson').onclick = function () {
+    if (!state.customers.length) { flash('لیست خالی است.', true); return; }
+    var json = usersJson();
+    var keyCount = (json.match(/"h":/g) || []).length;
+    $('out').innerHTML =
+      '<div class="box info"><b>users.json کامل — ' + faNum(keyCount) + ' کلید</b><br>' +
+      'در گیت‌هاب فایل <code>users.json</code> ← مداد (Edit) ← Ctrl+A ← Delete ← این را بچسبان ← Commit.</div>' +
+      '<pre>' + escapeHtml(json) + '</pre>' +
+      '<div class="tools"><button id="cj">کپی users.json</button>' +
+      '<button id="dj">دانلود users.json</button></div>';
+    $('cj').onclick = function () {
+      copy(json, $('cj'));
+      state.dirty = false;
+      state.published = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' (UTC)';
+      save(true); render();
+      flash('کپی شد. حالا در گیت‌هاب فایل users.json را عوض کن و Commit بزن ← Actions ← collect-configs ← Run workflow.');
+    };
+    $('dj').onclick = function () { download('users.json', json, 'application/json'); };
+  };
+
+  $('backup').onclick = function () {
+    download('jungleman-backup-' + iso(today12()) + '.json',
+      JSON.stringify({ version: 3, saved: new Date().toISOString(), customers: state.customers }, null, 1),
+      'application/json');
+    flash('پشتیبان دانلود شد. یک نسخه در گوگل‌درایو هم بگذار.');
+  };
+
+  $('restore').onclick = function () {
+    var box = document.createElement('div');
+    box.className = 'box info';
+    box.innerHTML = '<b>محتوای فایل پشتیبان را اینجا بچسبان:</b>' +
+      '<textarea id="pasted" rows="5" placeholder="{ ... }"></textarea>' +
+      '<div class="tools"><button id="doRestore">بازیابی</button></div>';
+    $('out').innerHTML = '';
+    $('out').appendChild(box);
+    $('doRestore').onclick = function () {
+      try {
+        var data = JSON.parse($('pasted').value);
+        var list = data.customers || data;
+        if (!Array.isArray(list)) throw new Error('bad');
+        var added = 0;
+        list.forEach(function (c) {
+          if (!c || !c.code) return;
+          var dup = state.customers.some(function (x) { return x.code === c.code; });
+          if (dup) return;
+          state.customers.push({
+            id: c.id || ('c' + Date.now() + '-' + randStr(4)),
+            name: c.name || 'user', code: normCode(c.code),
+            h: c.h || hashOf(c.code), exp: c.exp || iso(today12()),
+            active: c.active !== false, price: c.price || 0, note: c.note || '',
+            created: c.created || iso(today12())
+          });
+          added++;
+        });
+        save(); render();
+        flash(faNum(added) + ' مشتری بازیابی شد.');
+      } catch (e) {
+        flash('فایل پشتیبان درست نبود.', true);
+      }
+    };
   };
 
   $('csv').onclick = function () {
-    if (!rows.length) { alert('لیست خالی است.'); return; }
-    var lines = ['name,code,expires,active'];
-    rows.forEach(function (r) {
-      lines.push([r.name, r.code, r.exp, r.active ? 'yes' : 'no'].map(function (v) {
-        return '"' + String(v).replace(/"/g, '""') + '"';
-      }).join(','));
+    if (!state.customers.length) { flash('لیست خالی است.', true); return; }
+    var lines = ['name,code,expires,days_left,status,price,note,created'];
+    state.customers.forEach(function (c) {
+      lines.push([c.name, c.code, c.exp, daysLeft(c.exp), statusOf(c), c.price || '', c.note || '', c.created || '']
+        .map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(','));
     });
-    var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'jungleman-customers.csv';
-    a.click();
+    download('jungleman-customers.csv', '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
+  };
+
+  function download(name, text, mime) {
+    try {
+      var blob = new Blob([text], { type: mime });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      return true;
+    } catch (e) {
+      flash('مرورگر اجازهٔ دانلود نداد. با دکمهٔ «پشتیبان کامل (JSON)» دوباره بگیر.', true);
+      return false;
+    }
+  }
+
+  // ---------------------------------------------------------------- bulk
+  $('renewExpired').onclick = function () {
+    var add = Number($('bulkDays').value || 30);
+    snapshot();
+    var n = 0;
+    state.customers.forEach(function (c) {
+      if (daysLeft(c.exp) < 0 || !c.active) {
+        c.exp = iso(addDays(today12(), add));
+        c.active = true;
+        n++;
+      }
+    });
+    save(); render();
+    flash(n ? faNum(n) + ' مشتری تمدید شد تا ' + add + ' روز.' : 'چیزی برای تمدید نبود.');
+  };
+
+  $('pruneRevoked').onclick = function () {
+    var n = state.customers.filter(function (c) { return !c.active && !c.locked; }).length;
+    if (!n) { flash('مشتری باطل‌شده‌ای نیست.'); return; }
+    if (!confirm(faNum(n) + ' مشتری باطل‌شده حذف شوند؟')) return;
+    snapshot();
+    state.customers = state.customers.filter(function (c) { return c.active || c.locked; });
+    save(); render();
+    flash(faNum(n) + ' ردیف حذف شد.');
   };
 
   $('wipe').onclick = function () {
-    if (!confirm('همهٔ کدهای این مرورگر پاک شوند؟ (CSV گرفته‌ای؟)')) return;
-    rows = []; save(); render(); $('out').innerHTML = '';
+    if (!confirm('همهٔ مشتری‌ها پاک شوند؟ (پشتیبان گرفته‌ای؟)')) return;
+    if (!confirm('مطمئنی؟ (کلید خودت می‌ماند — و یک پشتیبان هم خودکار دانلود می‌شود)')) return;
+    snapshot();
+    download('jungleman-backup-before-wipe-' + iso(today12()) + '.json',
+      JSON.stringify({ version: 3, saved: new Date().toISOString(), customers: state.customers }, null, 1),
+      'application/json');
+    state.customers = state.customers.filter(function (c) { return c.locked; });
+    save(); render();
+    flash('لیست پاک شد — کلید خودت باقی ماند.');
   };
 
+  var searchTimer = null;
+  $('search').addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { page = 0; render(); }, 140);
+  });
+  ['filter', 'sort'].forEach(function (id) {
+    $(id).addEventListener('change', function () { page = 0; render(); });
+  });
+
+  // first run hint
+  load();
+  if (!state.customers.length) {
+    $('out').innerHTML = '<div class="box info">اولین بار است؟ شروع کن: یک اسم بنویس و «ساختن کد» را بزن. ' +
+      'همه‌چیز خودکار در همین مرورگر ذخیره می‌شود.</div>';
+  }
   render();
-  var last = rows[rows.length - 1];
-  if (last) $('msg').innerHTML = '<code class="mono">' + last.code + '</code>';
 })();
 </script>
 </body>

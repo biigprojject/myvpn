@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>راهنمای ساده — ۲.۹.۲</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1f16;color:#e8f3ec;
+       font-family:Tahoma,"Segoe UI","IRANSans",system-ui,sans-serif;
+       line-height:2;font-size:19px}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:30px;line-height:1.5;margin:0 0 6px;color:#b6ff5c}
+  .sub{color:#8fb3a0;font-size:16px;margin:0 0 26px}
+  .card{background:#12291d;border:1px solid #1e4433;border-radius:16px;
+        padding:18px 20px;margin:0 0 16px}
+  .step{display:flex;gap:14px;align-items:flex-start}
+  .num{flex:0 0 42px;height:42px;border-radius:50%;background:#b6ff5c;color:#0d1f16;
+       font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center}
+  .step h2{font-size:21px;margin:2px 0 4px;color:#fff}
+  .step p{margin:0;color:#cfe6d8}
+  .do{background:#0a1a12;border-right:4px solid #b6ff5c;border-radius:0 10px 10px 0;
+      padding:10px 14px;margin:12px 0 0;font-size:17px;color:#dff3e6}
+  .do b{color:#b6ff5c}
+  .ok{color:#8fb3a0;font-size:16px;margin:10px 0 0}
+  ul{margin:8px 0 0;padding-inline-start:22px}
+  li{margin:0 0 6px}
+  .tag{display:inline-block;background:#1e4433;color:#b6ff5c;border-radius:8px;
+       padding:1px 9px;font-size:15px;margin-inline-start:6px}
+  .note{background:#1a2b12;border:1px solid #3a5a20;border-radius:16px;padding:16px 20px}
+  .note h2{font-size:20px;margin:0 0 8px;color:#d9ff9e}
+  code{background:#0a1a12;color:#b6ff5c;padding:2px 7px;border-radius:6px;
+       font-family:ui-monospace,Consolas,monospace;font-size:16px;direction:ltr;
+       display:inline-block}
+  .big{font-size:22px;color:#b6ff5c;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>راهنمای ساده — نسخه ۲٫۹٫۲</h1>
+  <p class="sub">فقط همین ۶ قدم. هر قدم یک کار.</p>
+
+  <div class="note" style="margin-bottom:26px">
+    <h2>در این نسخه چه چیزی عوض شد؟</h2>
+    <ul>
+      <li>برنامه <b>دو زبانه</b> شد: انگلیسی و فارسی.</li>
+      <li>زبان را خودش از گوشی می‌فهمد؛ از داخل منو هم می‌شود عوض کرد.</li>
+      <li>ربات و پنل فروش: <b>هیچ تغییری نکردند</b>. دست‌نزن.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">۱</div><div>
+      <h2>فایل را باز کن</h2>
+      <p>زیپ <code>jungleman-2.9.2-FULL-ALL-FILES.zip</code> را روی کامپیوتر باز کن (Extract).</p>
+      <p class="ok">اگر نسخه ۲٫۹٫۱ را قبلاً آپلود کرده‌ای، همان زیپ کوچک را بزن:
+        <code>jungleman-2.9.2-ONLY-CHANGED.zip</code> — ۱۲ فایل است و بقیه‌اش دست‌نخورده می‌ماند.</p>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">۲</div><div>
+      <h2>آدرس Worker خودت را بگذار</h2>
+      <p>فایل <code>android/app/src/main/assets/endpoint.txt</code> را با Notepad باز کن.</p>
+      <div class="do">کل متن را پاک کن و <b>فقط</b> آدرس Worker خودت را بنویس. ذخیره کن.</div>
+      <p class="ok">مثال درست: <code>https://my-bot.workers.dev</code> — بدون فاصله، بدون اسلش آخر.</p>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">۳</div><div>
+      <h2>فایل‌ها را در گیت‌هاب آپلود کن</h2>
+      <p>ریپوی خودت را باز کن → <span class="tag">Add file</span> <span class="tag">Upload files</span> → همه فایل‌ها را بریز → <span class="tag">Commit changes</span></p>
+      <p class="ok">مهم: پوشه‌ها باید همان‌جای قبلی باشند. چیزی را جابه‌جا نکن.</p>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">۴</div><div>
+      <h2>APK بساز</h2>
+      <p>تب <span class="tag">Actions</span> → <span class="tag">BUILD APK</span> → <span class="tag">Run workflow</span></p>
+      <p class="ok">۵ دقیقه صبر کن. بعد پایین همان صفحه، APK را دانلود کن.</p>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">۵</div><div>
+      <h2>روی گوشی نصب کن</h2>
+      <p>APK را روی گوشی بریز و نصب کن. اگر پرسید «نصب از منابع ناشناس»، اجازه بده.</p>
+      <p class="ok">روی نسخه قبلی نصب می‌شود؛ لازم نیست برنامه را پاک کنی.</p>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="step"><div class="num">۶</div><div>
+      <h2>زبان را امتحان کن</h2>
+      <p>برنامه را باز کن → گوشه بالا <span class="tag">☰</span> را بزن → بالای منو: <b>EN</b> | <b>فارسی</b></p>
+      <div class="do">فارسی را بزن. باید کل صفحه فارسی شود و از راست‌چین شود.</div>
+      <p class="ok">انتخابت ذخیره می‌شود. دفعه بعد هم همان زبان می‌ماند.</p>
+    </div></div>
+  </div>
+
+  <div class="note">
+    <h2>فقط همین ۳ چیز را چک کن</h2>
+    <ul>
+      <li>برنامه باز می‌شود و بالا <b>JUNGLEMAN VPN</b> نوشته است.</li>
+      <li>پایین صفحه کوچک نوشته <b>v2.9.2</b>.</li>
+      <li>منو → فارسی → همه چیز فارسی و راست‌چین می‌شود.</li>
+    </ul>
+    <p style="margin:14px 0 0">اگر هر کدام نشد، همان عکس صفحه را برایم بفرست.</p>
+  </div>
+
+  <p style="text-align:center;color:#4f6d5c;font-size:15px;margin-top:28px">
+    <span class="big">۶ قدم. تمام.</span>
+  </p>
+
+</div>
+</body>
+</html>
