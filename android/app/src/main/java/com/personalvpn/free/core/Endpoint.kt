@@ -44,5 +44,8 @@ object Endpoint {
 
     fun sub(base: String, code: String) = "$base/sub?code=$code"
 
+    /** free era: the curated 5-server list, no code needed */
+    fun free(base: String) = "$base/free"
+
     fun info(base: String) = "$base/info"
 }

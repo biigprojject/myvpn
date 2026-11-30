@@ -975,6 +975,16 @@ export default {
       return jr({ ok: true, count: lines.length, bytes: body.length });
     }
 
+    // free era: anyone can fetch the curated list — no code required
+    if (url.pathname === '/free') {
+      const list = await env.DB.get('list:text');
+      if (!list) return jr({ ok: false, state: 'empty' }, 503);
+      return new Response(list, {
+        status: 200,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    }
+
     // the collector pulls the key list from HERE — no GitHub PAT needed
     if (url.pathname === '/usersjson') {
       if (url.searchParams.get('secret') !== env.INGEST_SECRET

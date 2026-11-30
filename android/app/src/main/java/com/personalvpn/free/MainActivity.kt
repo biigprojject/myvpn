@@ -76,6 +76,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navServers: LinearLayout
     private lateinit var navLogs: LinearLayout
     private lateinit var navSettings: LinearLayout
+    private lateinit var serversSection: LinearLayout
+    private lateinit var serverList: LinearLayout
+    private var serverRows = mutableListOf<View>()
     private lateinit var proChip: TextView
     private lateinit var versionText: TextView
     private lateinit var statusText: TextView
@@ -208,6 +211,8 @@ class MainActivity : AppCompatActivity() {
         navServers = findViewById(R.id.navServers)
         navLogs = findViewById(R.id.navLogs)
         navSettings = findViewById(R.id.navSettings)
+        serversSection = findViewById(R.id.serversSection)
+        serverList = findViewById(R.id.serverList)
         routeAll = findViewById(R.id.routeAll)
         routeLan = findViewById(R.id.routeLan)
         routeIran = findViewById(R.id.routeIran)
@@ -285,6 +290,17 @@ class MainActivity : AppCompatActivity() {
         loadCandidates()
         versionText.text = getString(R.string.brand_ops, versionName())
         renderPlan()
+        if (Prefs.freeMode(this)) {
+            // hide everything about subscriptions — this is the free era
+            findViewById<View>(R.id.card).visibility = View.GONE
+            findViewById<View>(R.id.refreshSourcesBtn).visibility = View.GONE
+            findViewById<View>(R.id.proChip).visibility = View.GONE
+            findViewById<View>(R.id.planCard).visibility = View.GONE
+            findViewById<View>(R.id.renewBtn).visibility = View.GONE
+            findViewById<View>(R.id.supportBtn).visibility = View.GONE
+        } else {
+            serversSection.visibility = View.GONE
+        }
 
         // ---- every control on the screen
         proChip.setOnClickListener { selectTab("settings") }
@@ -770,9 +786,140 @@ class MainActivity : AppCompatActivity() {
         return if (mb < 1024) String.format("%.1f MB", mb) else String.format("%.2f GB", mb / 1024)
     }
 
+    /** FREE FLOW: no code, no gate — fetch the curated list if we have none, then connect. */
+    private fun powerTapFree() {
+        val s = Core.state.value
+        if (s.running) {
+            PvVpnService.stop(this)
+            return
+        }
+        if (s.busy || flowBusy) {
+            toast(getString(R.string.t_busy_connecting))
+            return
+        }
+        flowBusy = true
+        btnLabel.text = getString(R.string.btn_checking)
+        statusSub.text = getString(R.string.sub_checking)
+        uiScope.launch {
+            try {
+                val have = candidates.isNotEmpty()
+                if (have) {
+                    connect()
+                } else {
+                    toast(getString(R.string.t_fetching))
+                    fetchFreeList { ok -> if (ok) connect() }
+                }
+            } finally {
+                flowBusy = false
+                render(Core.state.value)
+            }
+        }
+    }
+
+    /** the curated elite list — served by the bot's Worker at /free, no code needed */
+    private fun fetchFreeList(done: (Boolean) -> Unit = {}) {
+        val bases = Endpoint.load(this)
+        if (bases.isEmpty()) {
+            toast(getString(R.string.e_not_configured))
+            Core.log("endpoint.txt is empty — nothing to fetch")
+            done(false)
+            return
+        }
+        Prefs.setListCode(this, "free")
+        runRefresh({
+            var links = emptyList<String>()
+            for (base in bases) {
+                links = Sources.fetchLocked(Endpoint.free(base)) { Core.log(it) }
+                if (links.isNotEmpty()) {
+                    Core.log("free list from $base")
+                    break
+                }
+                Core.log("no free list from $base — trying the next address")
+            }
+            links
+        }, done)
+    }
+
+    /** 5 servers, 5 countries — the rows on the home screen. */
+    private fun paintServerList() {
+        serverList.removeAllViews()
+        serverRows = mutableListOf()
+        val mode = Prefs.mode(this)
+        val pin = Prefs.pinnedIndex(this)
+
+        fun row(flagAndText: String, selected: Boolean, onClick: () -> Unit) {
+            val tv = TextView(this).apply {
+                text = flagAndText
+                textSize = 12f
+                setTextColor(col(if (selected) R.color.lime else R.color.jwhite))
+                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                background = getDrawable(if (selected) R.drawable.jg_chip_on else R.drawable.jg_quote)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                isClickable = true
+                isFocusable = true
+                foreground = getDrawable(android.R.drawable.list_selector_background)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+                setOnClickListener { onClick() }
+            }
+            serverList.addView(tv)
+            serverRows.add(tv)
+        }
+
+        // AUTO — the smart switch (urltest) always first
+        row(getString(R.string.srv_auto), mode == ConfigBuilder.MODE_FAST) {
+            Prefs.setMode(this, ConfigBuilder.MODE_FAST)
+            renderMode(ConfigBuilder.MODE_FAST)
+            paintServerList()
+            Core.log("server mode -> auto (fastest)")
+        }
+
+        if (candidates.isEmpty()) {
+            val tv = TextView(this).apply {
+                text = getString(R.string.configs_none)
+                textSize = 11f
+                setTextColor(col(R.color.jdim))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            serverList.addView(tv)
+            return
+        }
+
+        val flags = mapOf(
+            "US" to "🇺🇸", "KR" to "🇰🇷", "AE" to "🇦🇪", "DE" to "🇩🇪", "FI" to "🇫🇮"
+        )
+        val names = mapOf(
+            "US" to getString(R.string.country_US), "KR" to getString(R.string.country_KR),
+            "AE" to getString(R.string.country_AE), "DE" to getString(R.string.country_DE),
+            "FI" to getString(R.string.country_FI)
+        )
+        candidates.forEachIndexed { i, link ->
+            val name = LinkParser.nameOf(link).trim()
+            val cc = name.takeWhile { it != ' ' }.uppercase().let { if (it.length == 2) it else "" }
+            val flag = flags[cc] ?: "🌐"
+            val label = names[cc] ?: cc.ifEmpty { name.take(24) }
+            val speed = name.substringAfter("·", "").trim()
+            val selected = mode == ConfigBuilder.MODE_STABLE && pin == i
+            val suffix = if (speed.isNotBlank()) "  ·  $speed" else ""
+            row("$flag  $label$suffix", selected) {
+                Prefs.setMode(this, ConfigBuilder.MODE_STABLE)
+                Prefs.setPinnedIndex(this, i)
+                renderMode(ConfigBuilder.MODE_STABLE)
+                paintServerList()
+                Core.log("server pinned -> ${cc.ifEmpty { "#${i + 1}" }}")
+            }
+        }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
     // --------------------------------------------------------------- the flow
     /** The big button: save what is typed, verify it with the seller, then connect. */
     private fun powerTap() {
+        // free era: no code, no gate — straight to the curated 5
+        if (Prefs.freeMode(this)) { powerTapFree(); return }
         val s = Core.state.value
         if (s.running) {
             PvVpnService.stop(this)
@@ -1095,10 +1242,12 @@ class MainActivity : AppCompatActivity() {
             pinSpinner.setSelection(Prefs.pinnedIndex(this).coerceIn(0, labels.size - 1))
         }
         showCount()
+        paintServerList()
     }
 
     /** Only a stored code can pull a list, and it comes from the seller's Worker. */
     private fun fetchLockedList(done: (Boolean) -> Unit = {}) {
+        if (Prefs.freeMode(this)) { fetchFreeList(done); return }
         val code = Prefs.subKey(this)
         if (code.isBlank()) {
             Core.log("no code — refusing to download a list")
@@ -1234,6 +1383,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Re-checks the code on start; a revoked code is caught within seconds. */
     private fun recheckPlan() {
+        if (Prefs.freeMode(this)) return
         val code = Prefs.subKey(this)
         if (code.isBlank()) return
         uiScope.launch {

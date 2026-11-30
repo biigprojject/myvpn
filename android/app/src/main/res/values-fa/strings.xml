@@ -183,4 +183,11 @@
     <string name="nav_logs">گزارش</string>
     <string name="nav_settings">تنظیمات</string>
     <string name="hint_not_connected">بعد از چسباندن کد، دکمهٔ بالا را بزن</string>
+    <string name="sec_servers">سرورهای گلچین — ۵ کشور</string>
+    <string name="srv_auto">⚡ خودکار — سریع‌ترین انتخاب می‌شود</string>
+    <string name="country_US">آمریکا</string>
+    <string name="country_KR">کره‌جنوبی</string>
+    <string name="country_AE">امارات</string>
+    <string name="country_DE">آلمان</string>
+    <string name="country_FI">فنلاند</string>
 </resources>
