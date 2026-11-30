@@ -1,1 +1,1 @@
-https://PASTE-YOUR-WORKER-URL.workers.dev
+https://jungleman-bot.feri63616.workers.dev
