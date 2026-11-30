@@ -20,7 +20,7 @@ object Sources {
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
         conn.instanceFollowRedirects = true
-        conn.setRequestProperty("User-Agent", "JungleMan/1.0")
+        conn.setRequestProperty("User-Agent", "JungleVPN/4.0")
         return try {
             if (conn.responseCode !in 200..299) {
                 throw IllegalStateException("HTTP ${conn.responseCode}")

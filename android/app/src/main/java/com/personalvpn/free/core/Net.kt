@@ -136,7 +136,7 @@ object Net {
         conn.readTimeout = timeoutMs
         // a Worker on a custom domain usually answers with a 301 first
         conn.instanceFollowRedirects = true
-        conn.setRequestProperty("User-Agent", "JungleMan/1.7")
+        conn.setRequestProperty("User-Agent", "Jungle VPN/4.0")
         return conn
     }
 
@@ -160,7 +160,7 @@ object Net {
     fun exitIp(timeoutMs: Int = 8_000): String? = try {
         val s = connectViaProxy("api.ipify.org", 80, false, timeoutMs)
         s.getOutputStream().write(
-            "GET / HTTP/1.1\r\nHost: api.ipify.org\r\nConnection: close\r\nUser-Agent: JungleMan\r\n\r\n"
+            "GET / HTTP/1.1\r\nHost: api.ipify.org\r\nConnection: close\r\nUser-Agent: JungleVPN\r\n\r\n"
                 .toByteArray()
         )
         val text = s.getInputStream().readBytes().toString(Charsets.UTF_8)

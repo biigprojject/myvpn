@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
-import androidx.drawerlayout.widget.DrawerLayout
 import com.personalvpn.free.core.ConfigBuilder
 import com.personalvpn.free.core.Core
 import com.personalvpn.free.core.Prefs
@@ -36,11 +35,14 @@ class HomeScreenTest {
     private lateinit var activity: MainActivity
 
     private val everyControl = listOf(
-        R.id.menuBtn, R.id.proChip, R.id.connectBtn, R.id.pasteBtn, R.id.helpLink,
-        R.id.refreshBtn, R.id.refreshSourcesBtn, R.id.updateText,
+        R.id.proChip, R.id.connectBtn, R.id.pasteBtn, R.id.helpLink,
+        R.id.refreshBtn, R.id.refreshSourcesBtn, R.id.updateText, R.id.saveBtn,
         R.id.modeFast, R.id.modeStable, R.id.modeEmergency, R.id.langEn, R.id.langFa,
-        R.id.saveBtn, R.id.selfTestBtn, R.id.shareLogBtn, R.id.supportBtn,
-        R.id.renewBtn, R.id.closeBtn, R.id.closeDrawerBtn
+        R.id.selfTestBtn, R.id.shareLogBtn, R.id.supportBtn, R.id.renewBtn,
+        R.id.navHome, R.id.navServers, R.id.navLogs, R.id.navSettings,
+        R.id.routeAll, R.id.routeLan, R.id.routeIran, R.id.appsBtn,
+        R.id.themeDark, R.id.themeAmoled, R.id.themeLight,
+        R.id.scanBtn, R.id.showQrBtn
     )
 
     @Before
@@ -65,8 +67,8 @@ class HomeScreenTest {
 
     @Test
     fun theRealScreenIsOnShowNotTheCrashPage() {
-        val drawer = activity.findViewById<View>(R.id.drawer)
-        if (drawer == null) {
+        val root = activity.findViewById<View>(R.id.rootLayout)
+        if (root == null) {
             val f = java.io.File(activity.filesDir, "last-crash.txt")
             val why = if (f.exists()) f.readText() else "(no crash file)"
             throw AssertionError("the activity replaced its screen with the crash page:\n" + why)
@@ -97,41 +99,38 @@ class HomeScreenTest {
         assertTrue(activity.findViewById<View>(R.id.refreshSourcesBtn).hasOnClickListeners())
     }
 
-    // ---------------------------------------------------------------- drawer
+    // ------------------------------------------------------- bottom navigation
     @Test
-    fun hamburgerOpensTheDrawerAndItsClosersAreWired() {
-        val drawer = activity.findViewById<DrawerLayout>(R.id.drawer)
-        assertDrawer(drawer, false)
+    fun theFourTabsSwitchTheVisiblePane() {
+        fun visible(id: Int) = activity.findViewById<View>(id).visibility == View.VISIBLE
 
-        // the hamburger opens it
-        activity.findViewById<View>(R.id.menuBtn).performClick()
-        idle(600)
-        assertDrawer(drawer, true)
-        drawer.closeDrawers()
-        idle(600)
+        // starts on HOME
+        assertTrue(visible(R.id.homePane))
 
-        // and so does the PRO chip in the header
+        activity.findViewById<View>(R.id.navServers).performClick()
+        idle(100)
+        assertTrue(visible(R.id.serversPane))
+        assertFalse(visible(R.id.homePane))
+
+        activity.findViewById<View>(R.id.navLogs).performClick()
+        idle(100)
+        assertTrue(visible(R.id.logsPane))
+
+        activity.findViewById<View>(R.id.navSettings).performClick()
+        idle(100)
+        assertTrue(visible(R.id.settingsPane))
+
+        // the PRO chip jumps to SETTINGS (it shows the plan state)
+        activity.findViewById<View>(R.id.navHome).performClick()
+        idle(100)
+        assertTrue(visible(R.id.homePane))
         activity.findViewById<View>(R.id.proChip).performClick()
-        idle(600)
-        assertDrawer(drawer, true)
+        idle(100)
+        assertTrue(visible(R.id.settingsPane))
 
-        // Both closers are wired and safe to press. DrawerLayout's *closing*
-        // animation never completes under Robolectric (it waits for frames the
-        // paused looper does not produce), so the state after the click is not
-        // asserted here; the wiring is, and pressing it must not throw.
-        for (id in listOf(R.id.closeBtn, R.id.closeDrawerBtn)) {
-            val v = activity.findViewById<View>(id)
-            assertTrue("$id must be clickable", v.isClickable)
-            assertTrue("$id must be wired", v.hasOnClickListeners())
-            v.performClick()
-            idle(200)
-        }
-    }
-
-    private fun assertDrawer(drawer: DrawerLayout, open: Boolean) {
-        val isOpen = drawer.isDrawerOpen(android.view.Gravity.START)
-        if (open) assertTrue("drawer should be open", isOpen)
-        else assertFalse("drawer should be closed", isOpen)
+        activity.findViewById<View>(R.id.navHome).performClick()
+        idle(100)
+        assertTrue(visible(R.id.homePane))
     }
 
     // ---------------------------------------------------------------- power
@@ -291,7 +290,7 @@ class HomeScreenTest {
         assertEquals(fa.getString(R.string.card_hint),
             fa.findViewById<TextView>(R.id.hintText).text.toString())
 
-        // Persian also mirrors the screen: the drawer and every margin follow the language
+        // Persian also mirrors the screen: everything follows the language
         assertEquals(View.LAYOUT_DIRECTION_RTL, fa.resources.configuration.layoutDirection)
         fa.finish()
         Prefs.setLanguage(activity, Lang.EN)
