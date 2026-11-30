@@ -13,8 +13,8 @@ android {
         applicationId = "com.personalvpn.free"
         minSdk = 24
         targetSdk = 34
-        versionCode = 18
-        versionName = "2.6"
+        versionCode = 23
+        versionName = "2.9.2"
         ndk {
             // the shipped libbox.aar contains all four, keep the APK small
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -60,6 +60,42 @@ android {
     packaging {
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES")
     }
+
+    /** the screen test needs the real resources (Robolectric) */
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+/**
+ * Fails the build if the seller forgot to put the Worker address in
+ * app/src/main/assets/endpoint.txt. A build without it would ship an app that
+ * can never fetch a config — red build is much better than a broken APK.
+ */
+val checkEndpoint by tasks.registering {
+    doLast {
+        val f = file("src/main/assets/endpoint.txt")
+        val url = if (f.exists()) {
+            f.readLines().map { it.trim() }.firstOrNull { it.startsWith("http") } ?: ""
+        } else ""
+        if (url.isBlank() || url.contains("PASTE-YOUR")) {
+            throw GradleException(
+                "endpoint.txt is empty.\n" +
+                "Put ONE line with your Worker URL in app/src/main/assets/endpoint.txt, e.g.\n" +
+                "  https://jungleman-bot.YOURNAME.workers.dev\n" +
+                "(آدرس Worker خودت را در فایل endpoint.txt بگذار — بدون آن اپ هیچ لیستی نمی‌گیرد.)"
+            )
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(checkEndpoint) }
+
+/** the JVM test that clicks every button; a small heap is enough and keeps CI happy */
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    maxHeapSize = "700m"
+    testLogging { showStandardStreams = false }
 }
 
 dependencies {
@@ -70,4 +106,10 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // JVM tests that click every button on the real screen (see src/test)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("androidx.test:core:1.5.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }

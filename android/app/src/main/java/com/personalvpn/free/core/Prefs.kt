@@ -58,6 +58,19 @@ object Prefs {
     fun setGood(ctx: Context, tags: String, hash: Int) =
         sp(ctx).edit().putString("good_tags", tags).putInt("good_hash", hash).apply()
 
+    // ---- app language: "en" or "fa" (empty = follow the phone)
+    fun language(ctx: Context): String = sp(ctx).getString("lang", "").orEmpty()
+    fun setLanguage(ctx: Context, tag: String) = sp(ctx).edit().putString("lang", tag).apply()
+
+    // ---- the seller's bot, learned from the Worker (/info)
+    fun botHandle(ctx: Context): String = sp(ctx).getString("bot_handle", "").orEmpty()
+    fun botHandleAt(ctx: Context): Long = sp(ctx).getLong("bot_handle_at", 0L)
+    fun setBotHandle(ctx: Context, h: String) =
+        sp(ctx).edit()
+            .putString("bot_handle", h.trim().removePrefix("@"))
+            .putLong("bot_handle_at", System.currentTimeMillis())
+            .apply()
+
     // ---- bookkeeping
     fun lastRefresh(ctx: Context): Long = sp(ctx).getLong("last_refresh", 0L)
     fun setLastRefresh(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_refresh", v).apply()

@@ -1,4 +1,140 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    English is the default. values-fa/strings.xml holds the whole Persian app —
+    same keys, same order, so a missing line fails loudly instead of silently.
+-->
 <resources>
     <string name="app_name">JungleMan</string>
+
+    <!-- ===== header -->
+    <string name="brand_name">JUNGLEMAN VPN</string>
+    <string name="brand_short">JUNGLEMAN</string>
+    <string name="brand_tag">WILD · ENCRYPTED · ALIVE</string>
+    <string name="brand_ops">v%1$s · WILD OPS ACTIVE</string>
+    <string name="menu_open">Menu</string>
+    <string name="menu_close">Close</string>
+
+    <!-- ===== plan chip + states -->
+    <string name="chip_pro">PRO</string>
+    <string name="chip_no_code">NO CODE</string>
+    <string name="chip_blocked">BLOCKED</string>
+    <string name="chip_expired">EXPIRED</string>
+
+    <string name="st_disconnected">DISCONNECTED</string>
+    <string name="st_connecting">CONNECTING…</string>
+    <string name="st_connected">CONNECTED</string>
+    <string name="st_limited">LIMITED</string>
+
+    <string name="sub_tap">· Tap to connect</string>
+    <string name="sub_secure">· Securing tunnel</string>
+    <string name="sub_protected">· Protected · Encrypted</string>
+    <string name="sub_no_traffic">· No traffic yet</string>
+    <string name="sub_checking">· Checking your code</string>
+
+    <string name="btn_connect">TAP TO CONNECT</string>
+    <string name="btn_disconnect">TAP TO DISCONNECT</string>
+    <string name="btn_connecting">CONNECTING…</string>
+    <string name="btn_checking">CHECKING…</string>
+
+    <!-- ===== the code card -->
+    <string name="card_title">Private Access</string>
+    <string name="card_how">How to get?</string>
+    <string name="card_hint">Code only — checked live, nothing else leaves this phone</string>
+    <string name="code_hint">JM-XXXX-XXXX-XXXX</string>
+    <string name="paste">PASTE</string>
+    <string name="pasted">PASTED ✓</string>
+    <string name="update">UPDATE</string>
+    <string name="full_test">FULL TEST</string>
+    <string name="footer">© 2026 Jungleman VPN · Zero logs. Wild and free.</string>
+
+    <!-- ===== detail line under the button -->
+    <string name="mode_fast_line">Fast · auto switch</string>
+    <string name="mode_stable_line">Stable · fixed server</string>
+    <string name="mode_emergency_line">Emergency · deep fragmentation</string>
+    <string name="line_route">%1$s · %2$s</string>
+    <string name="line_route_ms">%1$s · %2$s · %3$d ms</string>
+    <string name="line_speed">Exit IP %1$s · ↓%2$s/s  ↑%3$s/s</string>
+    <string name="line_speed_no_ip">↓%1$s/s  ↑%2$s/s</string>
+
+    <!-- ===== drawer -->
+    <string name="lang_label">LANGUAGE</string>
+    <string name="lang_en">EN</string>
+    <string name="lang_fa">فارسی</string>
+    <string name="plan_none">No code saved yet — paste the code from the bot in the box above.</string>
+    <string name="plan_revoked">Code %1$s is blocked — contact support.</string>
+    <string name="plan_expired">Subscription %1$s has ended — renew it.</string>
+    <string name="plan_ok_days">Code %1$s is active · %2$d days left</string>
+    <string name="plan_ok_forever">Code %1$s is active · no end date</string>
+    <string name="plan_unknown">Code %1$s is saved — not checked yet.</string>
+
+    <string name="sec_mode">CONNECTION MODE</string>
+    <string name="mode_fast">FAST</string>
+    <string name="mode_stable">STABLE</string>
+    <string name="mode_emergency">EMERG.</string>
+    <string name="pinned_server">Pinned server</string>
+    <string name="hint_fast">Picks the fastest healthy server and switches silently when one dies.</string>
+    <string name="hint_stable">Locked to one server. If it drops it re-dials the same one, so your IP never changes.</string>
+    <string name="hint_emergency">TLS fragmentation + two-hop paths for heavy filtering. Slower, but it gets through.</string>
+    <string name="aggressive">Strict fragmentation (TCP segment)</string>
+
+    <string name="sec_own">PRIVATE SERVER (OPTIONAL)</string>
+    <string name="own_hint">vless://…</string>
+
+    <string name="sec_tools">TOOLS</string>
+    <string name="save_check">SAVE &amp; CHECK CODE</string>
+    <string name="self_test">SELF TEST</string>
+    <string name="share_log">SHARE LOG</string>
+    <string name="support_renew">SUPPORT / RENEW</string>
+    <string name="close">CLOSE</string>
+    <string name="renew">RENEW</string>
+
+    <string name="sec_activity">ACTIVITY</string>
+    <string name="configs_none">No configs saved yet</string>
+    <string name="configs_count">%1$d configs saved · %2$s</string>
+    <string name="configs_count_plain">%1$d configs saved</string>
+
+    <string name="update_ready">Version %1$s is ready — tap to install</string>
+    <string name="dl_title">JungleMan %1$s</string>
+    <string name="share_log_title">Share log</string>
+    <string name="share_log_subject">JungleMan log</string>
+
+    <!-- ===== toasts -->
+    <string name="t_saved">Saved</string>
+    <string name="t_code_ok">Code is active ✓</string>
+    <string name="t_fetching">Getting the config list…</string>
+    <string name="t_configs_ready">%1$d configs ready</string>
+    <string name="t_nothing">Nothing received</string>
+    <string name="t_mode_changed">Mode changed — reconnecting</string>
+    <string name="t_busy_connecting">Connecting… one moment</string>
+    <string name="t_busy_update">Already updating</string>
+    <string name="t_busy_test">Already testing</string>
+    <string name="t_offline_check">No internet — cannot check the code</string>
+    <string name="t_offline_test">No internet — cannot run the test</string>
+    <string name="t_selftest">Test started — result in ACTIVITY</string>
+    <string name="t_bot_lookup">Looking up the support bot…</string>
+    <string name="t_battery">Battery: allow background for JungleMan</string>
+    <string name="t_allow_install">Allow installing updates, then tap again</string>
+    <string name="t_downloading">Downloading %1$s…</string>
+    <string name="t_dl_failed">Download failed — opening the browser</string>
+    <string name="t_dl_slow">Download is taking long — open the notification</string>
+    <string name="t_dl_nostart">Could not start the download — opening the browser</string>
+    <string name="t_open_file">Open the file from Files: %1$s</string>
+    <string name="t_vpn_denied">VPN permission denied</string>
+
+    <!-- ===== errors (the code box turns red for these) -->
+    <string name="e_need_code">Paste your code first, then tap the button</string>
+    <string name="e_need_code_update">Paste your code first, then UPDATE</string>
+    <string name="e_need_code_test">FULL TEST needs a code</string>
+    <string name="e_clip_empty">Clipboard is empty — copy the code from the bot message</string>
+    <string name="e_link">That is a link — the bot gives you a JM-… code</string>
+    <string name="e_not_code">That does not look like a code (JM-XXXX-XXXX-XXXX)</string>
+    <string name="e_enter_code">Enter your code (JM-XXXX-XXXX-XXXX)</string>
+    <string name="e_no_endpoint">This build has no server address — tell the seller</string>
+    <string name="e_not_configured">This build is not set up — tell the seller</string>
+    <string name="e_revoked">This code is not active — contact the seller</string>
+    <string name="e_expired">Subscription ended — renew it</string>
+    <string name="e_offline_nolist">Check your internet — no configs on this phone yet</string>
+    <string name="e_update_first">Tap UPDATE first so the configs arrive</string>
+    <string name="e_bot_unknown">Ask the seller for the bot address — check your internet</string>
+    <string name="e_no_browser">No app could open that link</string>
 </resources>

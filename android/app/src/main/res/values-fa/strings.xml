@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    نسخهٔ فارسی — کلید‌ها کاملاً مثل values/strings.xml هستند.
+    هر خطی که ترجمه نشود، انگلیسی نشان داده می‌شود (هیچ‌وقت خالی نمی‌ماند).
+-->
+<resources>
+    <string name="app_name">جنگل‌من</string>
+
+    <!-- ===== هدر -->
+    <string name="brand_name">جنگل‌من VPN</string>
+    <string name="brand_short">جنگل‌من</string>
+    <string name="brand_tag">وحشی · رمزنگاری‌شده · زنده</string>
+    <string name="brand_ops">نسخهٔ %1$s · عملیات وحشی فعال</string>
+    <string name="menu_open">منو</string>
+    <string name="menu_close">بستن</string>
+
+    <!-- ===== پلاک اشتراک -->
+    <string name="chip_pro">فعال</string>
+    <string name="chip_no_code">بدون کد</string>
+    <string name="chip_blocked">مسدود</string>
+    <string name="chip_expired">تمام‌شده</string>
+
+    <string name="st_disconnected">قطع است</string>
+    <string name="st_connecting">دارد وصل می‌شود…</string>
+    <string name="st_connected">وصل شد</string>
+    <string name="st_limited">محدود</string>
+
+    <string name="sub_tap">· برای وصل شدن بزن</string>
+    <string name="sub_secure">· دارد تونل را می‌بندد</string>
+    <string name="sub_protected">· محافظت‌شده · رمزنگاری‌شده</string>
+    <string name="sub_no_traffic">· هنوز ترافیکی نیست</string>
+    <string name="sub_checking">· دارد کدت را چک می‌کند</string>
+
+    <string name="btn_connect">برای وصل شدن بزن</string>
+    <string name="btn_disconnect">برای قطع کردن بزن</string>
+    <string name="btn_connecting">دارد وصل می‌شود…</string>
+    <string name="btn_checking">دارد چک می‌کند…</string>
+
+    <!-- ===== کارت کد -->
+    <string name="card_title">دسترسی خصوصی</string>
+    <string name="card_how">از کجا بگیرم؟</string>
+    <string name="card_hint">فقط کد — همان لحظه چک می‌شود، چیز دیگری از گوشی بیرون نمی‌رود</string>
+    <string name="code_hint">JM-XXXX-XXXX-XXXX</string>
+    <string name="paste">چسباندن</string>
+    <string name="pasted">چسبید ✓</string>
+    <string name="update">به‌روزرسانی</string>
+    <string name="full_test">تست کامل</string>
+    <string name="footer">© ۲۰۲۶ جنگل‌من · بدون هیچ لاگ. وحشی و آزاد.</string>
+
+    <!-- ===== خط وضعیت زیر دکمه -->
+    <string name="mode_fast_line">سریع · تغییر خودکار سرور</string>
+    <string name="mode_stable_line">پایدار · سرور ثابت</string>
+    <string name="mode_emergency_line">اضطراری · تکه‌تکه کردن عمیق</string>
+    <string name="line_route">%1$s · %2$s</string>
+    <string name="line_route_ms">%1$s · %2$s · %3$d میلی‌ثانیه</string>
+    <string name="line_speed">IP خروجی %1$s · ↓%2$s/ث  ↑%3$s/ث</string>
+    <string name="line_speed_no_ip">↓%1$s/ث  ↑%2$s/ث</string>
+
+    <!-- ===== منو -->
+    <string name="lang_label">زبان</string>
+    <string name="lang_en">English</string>
+    <string name="lang_fa">فارسی</string>
+    <string name="plan_none">هنوز کدی ثبت نشده — کد ربات را در کادر بالا بچسبان.</string>
+    <string name="plan_revoked">کد %1$s مسدود شده — با پشتیبانی تماس بگیر.</string>
+    <string name="plan_expired">اشتراک %1$s تمام شده — تمدیدش کن.</string>
+    <string name="plan_ok_days">کد %1$s فعال است · %2$d روز مانده</string>
+    <string name="plan_ok_forever">کد %1$s فعال است · بدون تاریخ پایان</string>
+    <string name="plan_unknown">کد %1$s ثبت شده — هنوز بررسی نشده.</string>
+
+    <string name="sec_mode">حالت اتصال</string>
+    <string name="mode_fast">سریع</string>
+    <string name="mode_stable">پایدار</string>
+    <string name="mode_emergency">اضطراری</string>
+    <string name="pinned_server">سرور قفل‌شده</string>
+    <string name="hint_fast">سریع‌ترین سرور سالم را انتخاب می‌کند و اگر یکی از کار افتاد بی‌صدا عوض می‌کند.</string>
+    <string name="hint_stable">به یک سرور قفل می‌شود؛ اگر قطع شد همان را دوباره امتحان می‌کند تا IP عوض نشود.</string>
+    <string name="hint_emergency">برای فیلترینگ سنگین: تکه‌تکه کردن TLS و مسیر دو مرحله‌ای. کندتر، ولی رد می‌شود.</string>
+    <string name="aggressive">تکه‌تکه کردن سخت‌گیرانه (TCP segment)</string>
+
+    <string name="sec_own">سرور شخصی (اختیاری)</string>
+    <string name="own_hint">vless://…</string>
+
+    <string name="sec_tools">ابزارها</string>
+    <string name="save_check">ذخیره و بررسی کد</string>
+    <string name="self_test">تست خودکار</string>
+    <string name="share_log">فرستادن گزارش</string>
+    <string name="support_renew">پشتیبانی / تمدید</string>
+    <string name="close">بستن</string>
+    <string name="renew">تمدید</string>
+
+    <string name="sec_activity">فعالیت</string>
+    <string name="configs_none">هیچ کانفیگی ذخیره نشده</string>
+    <string name="configs_count">%1$d کانفیگ ذخیره شده · %2$s</string>
+    <string name="configs_count_plain">%1$d کانفیگ ذخیره شده</string>
+
+    <string name="update_ready">نسخهٔ %1$s آماده است — بزن تا نصب شود</string>
+    <string name="dl_title">جنگل‌من %1$s</string>
+    <string name="share_log_title">فرستادن گزارش</string>
+    <string name="share_log_subject">گزارش جنگل‌من</string>
+
+    <!-- ===== پیام‌های کوتاه -->
+    <string name="t_saved">ذخیره شد</string>
+    <string name="t_code_ok">کد فعال است ✓</string>
+    <string name="t_fetching">لیست کانفیگ‌ها را می‌گیرم…</string>
+    <string name="t_configs_ready">%1$d کانفیگ آماده است</string>
+    <string name="t_nothing">چیزی دریافت نشد</string>
+    <string name="t_mode_changed">حالت عوض شد — دوباره وصل می‌شوم</string>
+    <string name="t_busy_connecting">دارم وصل می‌شوم… یک لحظه</string>
+    <string name="t_busy_update">همین حالا در حال به‌روزرسانی است</string>
+    <string name="t_busy_test">همین حالا در حال تست است</string>
+    <string name="t_offline_check">بدون اینترنت نمی‌توانم کد را چک کنم</string>
+    <string name="t_offline_test">بدون اینترنت نمی‌توانم تست کنم</string>
+    <string name="t_selftest">تست شروع شد — نتیجه در «فعالیت»</string>
+    <string name="t_bot_lookup">دارم آدرس پشتیبانی را می‌گیرم…</string>
+    <string name="t_battery">باتری: برای جنگل‌من اجازهٔ پس‌زمینه بده</string>
+    <string name="t_allow_install">اجازهٔ نصب را بده، بعد دوباره بزن</string>
+    <string name="t_downloading">دانلود %1$s…</string>
+    <string name="t_dl_failed">دانلود نشد — مرورگر را باز می‌کنم</string>
+    <string name="t_dl_slow">دانلود طول کشید — اعلان را ببین</string>
+    <string name="t_dl_nostart">دانلود شروع نشد — مرورگر را باز می‌کنم</string>
+    <string name="t_open_file">فایل را از Files باز کن: %1$s</string>
+    <string name="t_vpn_denied">اجازهٔ VPN داده نشد</string>
+
+    <!-- ===== خطاها (کادر کد قرمز می‌شود) -->
+    <string name="e_need_code">اول کدت را بچسبان، بعد دکمه را بزن</string>
+    <string name="e_need_code_update">اول کدت را بچسبان، بعد «به‌روزرسانی»</string>
+    <string name="e_need_code_test">برای تست کامل اول کد لازم است</string>
+    <string name="e_clip_empty">کلیپ‌بورد خالی است — کد را از پیام ربات کپی کن</string>
+    <string name="e_link">این یک لینک است — ربات کد JM-… می‌دهد</string>
+    <string name="e_not_code">این شبیه کد نیست (JM-XXXX-XXXX-XXXX)</string>
+    <string name="e_enter_code">کدت را وارد کن (JM-XXXX-XXXX-XXXX)</string>
+    <string name="e_no_endpoint">این نسخه آدرس سرور ندارد — به فروشنده بگو</string>
+    <string name="e_not_configured">این نسخه تنظیم نشده — به فروشنده بگو</string>
+    <string name="e_revoked">این کد فعال نیست — با فروشنده تماس بگیر</string>
+    <string name="e_expired">اشتراک تمام شده — تمدید کن</string>
+    <string name="e_offline_nolist">اینترنت را چک کن — هنوز هیچ کانفیگی روی گوشی نیست</string>
+    <string name="e_update_first">اول «به‌روزرسانی» را بزن تا کانفیگ‌ها بیایند</string>
+    <string name="e_bot_unknown">آدرس ربات را از فروشنده بگیر — اینترنت را چک کن</string>
+    <string name="e_no_browser">برنامه‌ای برای باز کردن این لینک نبود</string>
+</resources>

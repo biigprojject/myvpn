@@ -426,7 +426,17 @@ class PvVpnService : VpnService(), CommandServerHandler {
     private fun autoRefreshAndRetry() {
         // Never leave the app with nothing to try: the bot publishes a
         // pre-tested, latency-sorted list every 15 minutes.
-        val url = Prefs.updateUrl(this).ifBlank { DEFAULT_LIST_URL }
+        val code = Prefs.subKey(this)
+        if (code.isBlank()) {
+            fail("Enter your subscription code (menu ☰)")
+            return
+        }
+        Endpoint.load(this)
+        if (!Endpoint.configured) {
+            fail("App is not set up — contact the seller")
+            return
+        }
+        val url = Endpoint.sub(code)
         if (refreshing) return
         if (System.currentTimeMillis() - Prefs.lastRefresh(this) < 4 * 60_000) {
             fail("No server works — tap FULL TEST")
@@ -742,13 +752,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
     companion object {
         const val ACTION_STOP = "com.personalvpn.free.STOP"
 
-        /** the config list (the app builds this address from a short code) */
-        const val DEFAULT_LIST_URL =
-            "https://raw.githubusercontent.com/biologyism/myvpn/data/best.txt"
-
-        /** published allow-list: which codes are paid, valid and not revoked */
-        const val KEYS_URL =
-            "https://raw.githubusercontent.com/biologyism/myvpn/data/stats.json"
+        /**
+         * Nothing is hard-coded here any more. The only address the app knows
+         * is in assets/endpoint.txt (the seller's Worker), and every request
+         * to it carries the customer's code — see core/Endpoint.kt.
+         */
 
         /** true while the service is up; the Quick Settings tile reads this */
         @Volatile var alive = false

@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PersonalVPN" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/orange</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">@color/green</item>
-        <item name="colorSurface">@color/clay</item>
-        <item name="colorOnSurface">@color/ink</item>
-        <item name="colorOutline">@color/line</item>
-        <item name="android:statusBarColor">@color/clay_bg</item>
-        <item name="android:navigationBarColor">@color/clay_bg</item>
-        <item name="android:windowBackground">@drawable/clay_bg</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+    <style name="Theme.PersonalVPN" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/lime</item>
+        <item name="colorOnPrimary">@color/jink</item>
+        <item name="colorSecondary">@color/lime2</item>
+        <item name="colorSurface">@color/jbg_top</item>
+        <item name="colorOnSurface">@color/jwhite</item>
+        <item name="colorOutline">#26FFFFFF</item>
+        <item name="android:statusBarColor">@color/jbg</item>
+        <item name="android:navigationBarColor">@color/jbg</item>
+        <item name="android:windowBackground">@drawable/jg_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
     </style>
 </resources>
