@@ -443,6 +443,10 @@ class MainActivity : AppCompatActivity() {
                 flashInput(getString(R.string.e_link))
                 return
             }
+            if (!looksLikeCode(typed)) {
+                flashInput(getString(R.string.e_not_code))
+                return
+            }
             val n = normalizeCode(typed)
             if (n != code) {
                 Prefs.setSub(this, n, Prefs.subExp(this))
@@ -458,6 +462,18 @@ class MainActivity : AppCompatActivity() {
             return
         }
         startFlow(code, connectAfter = true)
+    }
+
+    /**
+     * True only for text that really is a subscription code: JM-XXXX-XXXX-XXXX
+     * (or the old JM-XXXX-XXXX), using the code alphabet (no 0/O/1/I).
+     * Random clipboard text — a link, a phone number, a sentence — must NEVER
+     * be turned into a fake "code" and saved over the customer's real one.
+     */
+    private fun looksLikeCode(s: String): Boolean {
+        val n = normalizeCode(s)
+        return n.matches(Regex("JM-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}")) ||
+            n.matches(Regex("JM-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}"))
     }
 
     /** PASTE: clipboard -> field -> live check, in one tap. */
@@ -478,11 +494,13 @@ class MainActivity : AppCompatActivity() {
             flashInput(getString(R.string.e_link))
             return
         }
-        val code = normalizeCode(raw)
-        if (code.replace("-", "").length < 6) {
+        // HARD RULE: only a real JM code may enter the box. Anything else in
+        // the clipboard is rejected here — the saved code stays untouched.
+        if (!looksLikeCode(raw)) {
             flashInput(getString(R.string.e_not_code))
             return
         }
+        val code = normalizeCode(raw)
         updateUrlField.setText(code)
         updateUrlField.setSelection(code.length)
         pasteBtn.text = getString(R.string.pasted)
@@ -507,12 +525,14 @@ class MainActivity : AppCompatActivity() {
             flashInput(getString(R.string.e_link))
             return false
         }
-        val code = normalizeCode(typed)
-        if (code.replace("-", "").length < 6) {
+        // only a real JM-shaped code may be saved — random text can never
+        // overwrite the customer's working code (the old bug)
+        if (!looksLikeCode(typed)) {
             flashInput(getString(R.string.e_enter_code))
             updateUrlField.requestFocus()
             return false
         }
+        val code = normalizeCode(typed)
         if (code != Prefs.subKey(this)) {
             // a different code must not inherit the previous code's configs
             Gate.forget(this, code)
@@ -939,6 +959,22 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         collectJob = uiScope.launch { Core.state.collect { render(it) } }
+    }
+
+    /**
+     * Coming back to the app must ALWAYS show the saved code — never whatever
+     * happens to sit in the clipboard or was left half-typed in the box.
+     * A different, fully-typed NEW code is kept (the customer may be switching
+     * codes on purpose); anything else is reset to the stored one.
+     */
+    override fun onResume() {
+        super.onResume()
+        val saved = Prefs.subKey(this)
+        val shown = updateUrlField.text.toString().trim()
+        if (saved.isNotBlank() && shown != saved && !looksLikeCode(shown)) {
+            updateUrlField.setText(saved)
+            Core.log("code box restored to the saved code on resume")
+        }
     }
 
     override fun onStop() {

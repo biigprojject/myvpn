@@ -2,18 +2,23 @@
  * JungleMan — Telegram sales bot, running on a Cloudflare Worker (free plan).
  *
  * What it does
- *   1. shows the plans, takes card-to-card payment, asks for the receipt
- *   2. sends the order to YOU (the seller) with ✅ / ❌ buttons
+ *   1. registers every user by Telegram id, keeps a wallet + purchase history
+ *   2. shows the plans, takes card-to-card payment OR instant wallet payment,
+ *      asks for the receipt, sends the order to YOU with ✅ / ❌ buttons
  *   3. on ✅ it mints a code, stores it in KV (private) and rewrites
  *      users.json in your public repo with SHA-256 hashes only
  *   4. hands the code to the buyer with 4 simple steps
  *   5. /renew extends the same code, /ban kills it instantly
+ *   6. wallet top-ups, discount codes, refunds (wallet credit), tickets,
+ *      FAQ auto-answers, expiry reminders, auto-renew, daily backups —
+ *      the reminders/backups run on a Cron Trigger (add one, see below)
  *
  * Bindings / variables (Workers → Settings → Variables)
  *   KV namespace   DB               (required)
  *   Secret  BOT_TOKEN              from @BotFather
- *   Secret  ADMIN_ID               your numeric Telegram id
+ *   Secret  ADMIN_ID               your numeric Telegram id (owner)
  *   Secret  WEBHOOK_SECRET         any random string (also used by /init)
+ *   Secret  INGEST_SECRET          the collector pushes the list with this
  *   Secret  GH_TOKEN               GitHub fine-grained PAT, Contents: read & write
  *   Var     GH_REPO                biologyism/myvpn
  *   Var     GH_PATH                users.json
@@ -21,6 +26,12 @@
  *   Var     CARD_NAME              owner name on the card
  *   Var     PANEL_PASS             password for /export and /import
  *   Var     PRICES (optional)      {"30":250000,...} — otherwise the defaults
+ *   Var     HELPERS (optional)     "123,456" — staff ids: may approve orders
+ *                                  and answer tickets, nothing dangerous
+ *
+ * Cron Trigger (Workers → Settings → Trigger Events → Cron Triggers)
+ *   add  0 * * * *  (hourly): expiry reminders, auto-renew from wallet,
+ *   and one encrypted-in-KV + sent-to-admin backup per day.
  *
  * Worker routes
  *   GET  /            health text
@@ -93,6 +104,10 @@ export function faNum(n) {
   return String(n).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
 }
 const money = (n) => faNum(Number(n || 0).toLocaleString('en-US').replace(/,/g, '٬')) + ' تومان';
+/** accepts Persian/Arabic digits too, so a typed «۲۵۰۰۰۰» just works */
+const enDigits = (s) => String(s || '')
+  .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+  .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
 function b64utf8(s) {
   const bytes = new TextEncoder().encode(s);
@@ -130,6 +145,7 @@ async function listKeys(env, prefix) {
   return out;
 }
 const custKey = (h) => 'c:' + h;
+const userKey = (id) => 'u:' + id;
 
 async function allCustomers(env) {
   const keys = await listKeys(env, 'c:');
@@ -141,6 +157,68 @@ async function allCustomers(env) {
   return rows;
 }
 
+/** every Telegram user is registered once, by id — wallet and flags live here */
+async function getUser(env, id) {
+  return (await getJSON(env, userKey(id), null)) || {
+    id: String(id), name: '', username: '', joined: iso(todayNoon()),
+    wallet: 0, banned: false, autoRenew: false,
+  };
+}
+async function ensureUser(env, from) {
+  const id = String(from.id);
+  const u = await getUser(env, id);
+  const name = [from.first_name, from.last_name].filter(Boolean).join(' ').slice(0, 40);
+  if (!u.name || u.username !== (from.username || '')) {
+    u.name = u.name || name;
+    u.username = from.username || u.username || '';
+    await putJSON(env, userKey(id), u);
+  } else if (!(await env.DB.get(userKey(id)))) {
+    await putJSON(env, userKey(id), u);
+  }
+  return u;
+}
+const saveUser = (env, u) => putJSON(env, userKey(u.id), u);
+
+/** every money movement is written down once, and indexed per user */
+async function recordTx(env, { tg, kind, amount, days, code, order, method, note }) {
+  const ts = Date.now();
+  const key = 'tx:' + ts + ':' + randStr(3).toLowerCase();
+  const tx = {
+    ts, tg: String(tg || ''), kind, amount: Number(amount || 0),
+    days: Number(days || 0), code: code || '', order: order || '',
+    method: method || '', note: note || '',
+  };
+  await putJSON(env, key, tx);
+  if (tg) {
+    const idx = await getJSON(env, 'utx:' + tg, []);
+    idx.push(key);
+    while (idx.length > 60) idx.shift();
+    await putJSON(env, 'utx:' + tg, idx);
+  }
+  return key;
+}
+async function userTxs(env, tg, n = 12) {
+  const idx = await getJSON(env, 'utx:' + tg, []);
+  const out = [];
+  for (const k of idx.slice(-n).reverse()) {
+    const t = await getJSON(env, k, null);
+    if (t) out.push(t);
+  }
+  return out;
+}
+const TX_FA = {
+  buy: '🛒 خرید', renew: '♻️ تمدید', topup: '💰 شارژ کیف پول',
+  refund: '↩️ بازگشت وجه', credit: '🎁 اعتبار هدیه', 'wallet-auto': '🔁 تمدید خودکار',
+};
+
+/** admin activity log — who did what, kept to the last 300 entries */
+async function logAdmin(env, who, act) {
+  const log = await getJSON(env, 'alog', []);
+  log.push({ ts: Date.now(), who: String(who), act: String(act).slice(0, 160) });
+  while (log.length > 300) log.shift();
+  await putJSON(env, 'alog', log);
+}
+
 /** first-run defaults + the owner key (so publishing never locks you out) */
 export async function ensureInit(env) {
   let cfg = await getJSON(env, 'cfg', null);
@@ -149,10 +227,11 @@ export async function ensureInit(env) {
       prices: DEFAULT_PRICES,
       card: env.CARD || '6037-0000-0000-0000',
       cardName: env.CARD_NAME || 'JungleMan',
-      botOn: true,
+      botOn: true, hidden: [], outage: '',
     };
     await putJSON(env, 'cfg', cfg);
   }
+  if (!cfg.hidden) cfg.hidden = [];
   const owner = await getJSON(env, custKey(OWNER.h), null);
   if (!owner) {
     await putJSON(env, custKey(OWNER.h), {
@@ -253,12 +332,15 @@ export async function publish(env) {
 const KB = {
   menu: () => [[
     { text: RLM + '🛒 خرید اشتراک', callback_data: 'm:buy' },
-    { text: RLM + '🎫 اشتراک من', callback_data: 'm:status' },
+    { text: RLM + '🎫 اشتراک‌های من', callback_data: 'm:status' },
   ], [
     { text: RLM + '♻️ تمدید', callback_data: 'm:renew' },
-    { text: RLM + '📥 دانلود اپلیکیشن', callback_data: 'm:apk' },
+    { text: RLM + '💰 کیف پول', callback_data: 'm:wallet' },
   ], [
+    { text: RLM + '📥 دانلود اپ', callback_data: 'm:apk' },
     { text: RLM + '🎬 راهنمای تصویری', callback_data: 'm:guide' },
+  ], [
+    { text: RLM + '🎧 پشتیبانی', callback_data: 'm:support' },
     { text: RLM + '❓ راهنما', callback_data: 'm:help' },
   ]],
 };
@@ -266,23 +348,43 @@ const KB = {
 const HELP = `<b>راهنمای کوتاه</b>
 
 <b>۱.</b> «🛒 خرید اشتراک» را بزن و مدت را انتخاب کن.
-<b>۲.</b> مبلغ را کارت‌به‌کارت کن و <b>عکس رسید</b> را همین‌جا بفرست.
+<b>۲.</b> یا از <b>کیف پول</b> آنی پرداخت کن، یا کارت‌به‌کارت کن و <b>عکس رسید</b> را بفرست.
 <b>۳.</b> بعد از تأیید، کد اشتراکت می‌آید.
-<b>۴.</b> اپ را از دکمهٔ «📥 دانلود اپلیکیشن» بگیر و نصب کن.
-<b>۵.</b> اپ را باز کن، کد را در کادر <b>کد اشتراک</b> بچسبان، «ذخیره و بررسی کد» را بزن،
-بعد دکمهٔ گرد <b>CONNECT</b> را بزن. تمام.
+<b>۴.</b> اپ را از «📥 دانلود اپ» بگیر و نصب کن.
+<b>۵.</b> در اپ دکمهٔ <b>PASTE</b> را بزن (کد را از پیام ربات کپی کن)، بعد <b>UPDATE</b>،
+بعد دکمهٔ گرد <b>CONNECT</b>. تمام.
 
-<b>تمدید:</b> «♻️ تمدید»؛ همان کد جلو می‌رود و لازم نیست چیزی را عوض کنی.
-<b>وضعیت:</b> «🎫 اشتراک من».
-<b>تصویری:</b> «🎬 راهنمای تصویری» پنج عکس ساده است.
+<b>تمدید:</b> «♻️ تمدید»؛ همان کد جلو می‌رود.
+<b>کیف پول:</b> «💰 کیف پول» — شارژ کن تا خریدها آنی تحویل شوند.
+<b>تمدید خودکار:</b> در کیف پول روشنش کن؛ روز آخر از موجودی تمدید می‌شود.
+<b>تصویری:</b> «🎬 راهنمای تصویری» پنج عکس از خودِ اپ است.
+
+<b>سؤال‌های پرتکرار</b>
+🔹 <b>وصل نمی‌شود؟</b> اول UPDATE را بزن، بعد CONNECT. اگر نشد، FULL TEST و بعد-mode را عوض کن.
+🔹 <b>کد کار نمی‌کند؟</b> یعنی هنوز پرداخت تأیید نشده یا کد منقضی/باطل شده — «🎫 اشتراک‌های من».
+🔹 <b>سرعت کم است؟</b> UPDATE لیست تازه می‌گیرد؛ اپ خودش بهترین سرور را انتخاب می‌کند.
+🔹 <b>قطع شد؟</b> چند دقیقه صبر کن یا UPDATE؛ اختلال سراسری را همین‌جا اعلام می‌کنیم.
+🔹 <b>تمدید کردم، کد عوض می‌شود؟</b> نه؛ همان کد فقط جلو می‌رود.
 
 <b>یادت باشد:</b> این سرویس برای کارهای حساس نیست. بانک، ایمیل اصلی و حساب‌های مهم را
 با هیچ فیلترشکنی باز نکن. مسئولیت استفاده و رعایت قوانین محلی با خودت است.`;
 
+/** the plan ladder = the fixed DAYS plus any custom duration you priced */
+function planDays(cfg) {
+  const set = new Set(DAYS);
+  for (const k of Object.keys(cfg.prices || {})) {
+    const d = Number(k);
+    if (Number.isFinite(d) && d >= 1 && d <= 3650) set.add(d);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+const visibleDays = (cfg) => planDays(cfg).filter((d) => !(cfg.hidden || []).includes(d));
+
 function planRows(cfg, kind) {
+  const days = visibleDays(cfg);
   const rows = [];
-  for (let i = 0; i < DAYS.length; i += 3) {
-    rows.push(DAYS.slice(i, i + 3).map((d) => ({
+  for (let i = 0; i < days.length; i += 3) {
+    rows.push(days.slice(i, i + 3).map((d) => ({
       text: `${faNum(d)} روز · ${money(cfg.prices[String(d)] ?? DEFAULT_PRICES[String(d)])}`,
       callback_data: `b:${kind}:${d}`,
     })));
@@ -299,16 +401,75 @@ function codeMessage(c, intro) {
 
 <b>سه قدم تا اتصال</b>
 ۱. اپ را نصب کن: /apk
-۲. اپ را باز کن ← کادر «کد اشتراک» ← همین کد را بچسبان ← «ذخیره و بررسی کد»
-۳. دکمهٔ گرد <b>CONNECT</b> را بزن.
+۲. کد را از همین پیام کپی کن ← در اپ دکمهٔ <b>PASTE</b> را بزن (خودش ذخیره و بررسی می‌کند)
+۳. <b>UPDATE</b> را بزن، بعد دکمهٔ گرد <b>CONNECT</b>.
 
-گیر کردی؟ /guide پنج عکس ساده دارد.
+گیر کردی؟ /guide پنج عکس از خودِ اپ دارد.
 هر وقت تمام شد همین‌جا «♻️ تمدید» را بزن؛ کد عوض نمی‌شود.`;
 }
 
+/** the card-to-card payment bubble, with wallet / discount / cancel underneath */
+async function payMessage(env, cfg, chat, order, u) {
+  const kb = [];
+  if (order.kind !== 'topup' && u && u.wallet >= order.price) {
+    kb.push([{ text: RLM + `💰 پرداخت آنی از کیف پول (${money(u.wallet)})`, callback_data: 'w:pay:' + order.id }]);
+  }
+  if (order.kind !== 'topup') {
+    kb.push([{ text: RLM + '🏷 کد تخفیف دارم', callback_data: 'd:ask:' + order.id }]);
+  }
+  kb.push([{ text: RLM + '❌ لغو سفارش', callback_data: 'x:order:' + order.id }]);
+  const head = order.kind === 'topup' ? '<b>شارژ کیف پول</b>' : '<b>پرداخت</b>';
+  await say(env, chat,
+    head + '\n\n' +
+    `مبلغ: <b>${money(order.price)}</b>\n` +
+    `کارت: <code>${cfg.card || '—'}</code>\n` +
+    `به نام: <b>${esc(cfg.cardName || '')}</b>\n\n` +
+    'پس از واریز، <b>عکس رسید</b> را همین‌جا بفرست؛ یا ۴ رقم آخر کارت و ساعت واریز را بنویس.\n' +
+    `شمارهٔ سفارش: <code>${order.id}</code>` +
+    (order.discount ? `\n🏷 تخفیف اعمال شد: <code>${order.discount}</code>` : ''), kb);
+}
+
+async function walletMessage(env, chat, u) {
+  await say(env, chat,
+    '💰 <b>کیف پول</b>\n\n' +
+    `موجودی: <b>${money(u.wallet)}</b>\n` +
+    `تمدید خودکار: <b>${u.autoRenew ? 'روشن 🔁' : 'خاموش'}</b>\n\n` +
+    'با موجودی کیف پول، خرید و تمدید <b>آنی</b> تحویل می‌شود — بدون انتظار برای تأیید.\n' +
+    'تمدید خودکار: روز آخرِ هر اشتراک، اگر موجودی برسد خودش تمدید می‌شود.',
+    [[
+      { text: RLM + '➕ افزایش موجودی', callback_data: 'w:top' },
+      { text: RLM + '📜 سوابق خرید', callback_data: 'm:history' },
+    ], [
+      { text: RLM + (u.autoRenew ? '🔁 تمدید خودکار: خاموش کن' : '🔁 تمدید خودکار: روشن کن'), callback_data: 'w:auto' },
+    ]]);
+}
+
 // ---------------------------------------------------------------- customer flow
+async function openOrder(env, chat) {
+  const id = await env.DB.get('open:' + chat);
+  if (!id) return null;
+  const o = await getJSON(env, 'o:' + id, null);
+  if (!o || o.status === 'done' || o.status === 'rejected' || o.status === 'cancelled') {
+    await env.DB.delete('open:' + chat);
+    return null;
+  }
+  return o;
+}
+
 async function startBuy(env, cfg, chat, msgId, kind) {
-  const rows = planRows(cfg, kind);
+  // one open order per customer — no duplicate receipts, no double payments
+  const open = await openOrder(env, chat);
+  if (open) {
+    const t = '🧾 <b>یک سفارش باز داری</b>\n' +
+      `شماره: <code>${open.id}</code> — ${money(open.price)}\n` +
+      'تا وقتی این سفارش تأیید یا لغو نشده، سفارش تازه نمی‌شود ساخت.';
+    const kb = [[
+      { text: RLM + '🧾 ادامه همان سفارش', callback_data: 'go:order:' + open.id },
+      { text: RLM + '❌ لغو سفارش باز', callback_data: 'x:order:' + open.id },
+    ]];
+    if (msgId) await edit(env, chat, msgId, t, kb); else await say(env, chat, t, kb);
+    return;
+  }
   if (kind === 'renew') {
     const mine = await getJSON(env, 'tg:' + chat, []);
     if (!mine.length) {
@@ -316,6 +477,7 @@ async function startBuy(env, cfg, chat, msgId, kind) {
       return;
     }
   }
+  const rows = planRows(cfg, kind);
   const text = kind === 'renew'
     ? '♻️ <b>تمدید اشتراک</b>\nچند روز به اشتراکت اضافه شود؟ کدت عوض نمی‌شود، فقط تاریخ جلو می‌رود.'
     : '🛒 <b>خرید اشتراک</b>\nمدت را انتخاب کن:';
@@ -323,8 +485,8 @@ async function startBuy(env, cfg, chat, msgId, kind) {
   else await say(env, chat, text, rows);
 }
 
-async function askName(env, chat, kind, days) {
-  await putJSON(env, 's:' + chat, { step: 'name', kind, days });
+async function askName(env, chat, kind, days, code) {
+  await putJSON(env, 's:' + chat, { step: 'name', kind, days, code: code || '' });
   const price = await planPrice(env, days);
   await say(env, chat,
     `<b>${faNum(days)} روز</b> — ${money(price)}\n\n` +
@@ -336,40 +498,41 @@ async function planPrice(env, days) {
   return (cfg.prices && cfg.prices[String(days)]) ?? DEFAULT_PRICES[String(days)] ?? 0;
 }
 
-async function createOrder(env, chat, from, name, kind, days) {
+async function createOrder(env, chat, from, name, kind, days, code) {
+  const open = await openOrder(env, chat);
+  if (open) return { blocked: true, order: open };
   const cfg = await getJSON(env, 'cfg', { prices: DEFAULT_PRICES });
-  const price = (cfg.prices && cfg.prices[String(days)]) ?? DEFAULT_PRICES[String(days)] ?? 0;
+  const price = kind === 'topup' ? Number(days) : ((cfg.prices && cfg.prices[String(days)]) ?? DEFAULT_PRICES[String(days)] ?? 0);
   const id = 'o' + Date.now().toString(36) + randStr(3).toLowerCase();
   const order = {
     id, tg: String(chat), uname: from.username || '', name: String(name).slice(0, 40),
-    days: Number(days), price, kind, status: 'await_receipt', ts: Date.now(),
+    days: kind === 'topup' ? 0 : Number(days), price, basePrice: price,
+    kind, status: 'await_receipt', ts: Date.now(), code: code || '',
   };
   await putJSON(env, 'o:' + id, order);
+  await env.DB.put('open:' + chat, id);
   await putJSON(env, 's:' + chat, { step: 'receipt', order: id });
-  await say(env, chat,
-    '<b>پرداخت</b>\n\n' +
-    `مبلغ: <b>${money(price)}</b>\n` +
-    `کارت: <code>${cfg.card || '—'}</code>\n` +
-    `به نام: <b>${esc(cfg.cardName || '')}</b>\n\n` +
-    'پس از واریز، <b>عکس رسید</b> را همین‌جا بفرست؛ یا ۴ رقم آخر کارت و ساعت واریز را بنویس.\n' +
-    `شمارهٔ سفارش: <code>${id}</code>`, null);
-  return order;
+  const u = await ensureUser(env, from);
+  await payMessage(env, cfg, chat, order, u);
+  return { blocked: false, order };
 }
 
 async function customerStatus(env, chat) {
   const mine = await getJSON(env, 'tg:' + chat, []);
+  const cfg = await getJSON(env, 'cfg', {});
+  const banner = cfg.outage ? '⚠️ <b>اختلال اعلام‌شده:</b> ' + esc(cfg.outage) + '\n\n' : '';
   if (!mine.length) {
-    await say(env, chat, 'هنوز اشتراکی نداری. «🛒 خرید اشتراک» را بزن.', KB.menu());
+    await say(env, chat, banner + 'هنوز اشتراکی نداری. «🛒 خرید اشتراک» را بزن.', KB.menu());
     return;
   }
-  const parts = ['🎫 <b>اشتراک‌های تو</b>', ''];
+  const parts = [banner + '🎫 <b>اشتراک‌های تو</b>', ''];
   for (const h of mine) {
     const c = await getJSON(env, custKey(h), null);
     if (!c) continue;
     const left = daysLeft(c.exp);
     const st = c.active === false ? '⛔️ باطل' : (left < 0 ? '⌛️ تمام شده' : '✅ فعال');
-    parts.push(`<code>${c.code}</code>\n${st} — تا <b>${c.exp}</b>` +
-      (left >= 0 && c.active !== false ? ` (${faNum(left)} روز)` : ''));
+    parts.push(`<code>${c.code}</code>\n${st} — از <b>${c.created || '—'}</b> تا <b>${c.exp}</b>` +
+      (left >= 0 && c.active !== false ? ` (${faNum(left)} روز مانده)` : ''));
   }
   await say(env, chat, parts.join('\n'), KB.menu());
 }
@@ -378,36 +541,41 @@ async function customerStatus(env, chat) {
 const guideBase = (env) =>
   env.GUIDE_BASE || `https://raw.githubusercontent.com/${env.GH_REPO}/main/bot/guide`;
 
-/** five plain pictures; the wording travels in the captions so nothing is baked
- *  into an image and every line stays right-to-left and editable. */
+/** five highlights drawn on the REAL app screenshot (bot/guide/app-source.png);
+ *  the wording travels in the captions so nothing is baked into an image.
+ *  Cache keys are versioned (g:v2:…) so a new picture set replaces the old one
+ *  on every phone without anyone clearing anything. */
 const GUIDE_STEPS = [
   {
-    file: 'step1.png',
-    cap: '<b>قدم ۱ — نصب</b>\n' +
-      'فایل اپ را از دکمهٔ «📥 دانلود اپلیکیشن» بگیر، بازش کن و «نصب» را بزن.\n' +
-      'اگر گوشی پرسید «نصب از منبع ناشناس»، اجازه بده.',
+    file: 'step1.jpg',
+    cap: '<b>قدم ۱ — نصب و باز کردن اپ</b>\n' +
+      'فایل اپ را از «📥 دانلود اپ» بگیر، بازش کن و «نصب» را بزن.\n' +
+      'اگر گوشی پرسید «نصب از منبع ناشناس»، اجازه بده. بعد اپ را باز کن — همین صفحه می‌آید.',
   },
   {
-    file: 'step2.png',
-    cap: '<b>قدم ۲ — باز کردن اپ</b>\n' +
-      'اپ را باز کن. کادر کد همین صفحهٔ اول است؛ لازم نیست دنبال منو بگردی.',
+    file: 'step2.jpg',
+    cap: '<b>قدم ۲ — زدن کد</b>\n' +
+      'کد اشتراکت را از پیام ربات <b>کپی</b> کن، بعد در اپ دکمهٔ <b>PASTE</b> را بزن.\n' +
+      'خودش کد را ذخیره و بررسی می‌کند. (اگر دستی تایپ کردی، دکمهٔ GO کیبورد ذخیره‌اش می‌کند.)\n' +
+      'فقط کد واقعی JM-… قبول می‌شود؛ متن‌های دیگر کلیپ‌بورد رد می‌شوند.',
   },
   {
-    file: 'step3.png',
-    cap: '<b>قدم ۳ — زدن کد</b>\n' +
-      'کد اشتراکت را در کادر بچسبان و «ذخیره و بررسی کد» را بزن.\n' +
-      'اگر نوشت «کد فعال نیست»، یعنی هنوز پرداخت تأیید نشده.',
+    file: 'step3.jpg',
+    cap: '<b>قدم ۳ — گرفتن سرورها</b>\n' +
+      'دکمهٔ <b>UPDATE</b> را بزن تا لیست تازهٔ سرورها بیاید.\n' +
+      'هر وقت سرعت کم شد یا سروری قطع بود، همین UPDATE را بزن.',
   },
   {
-    file: 'step4.png',
+    file: 'step4.jpg',
     cap: '<b>قدم ۴ — اتصال</b>\n' +
-      'دکمهٔ گرد <b>CONNECT</b> را بزن. گوشی یک پیام VPN نشان می‌دهد؛ <b>OK</b> بزن.',
+      'دکمهٔ گرد وسط را بزن (وقتی قطع باشد نوشته <b>TAP TO CONNECT</b>).\n' +
+      'گوشی یک پیام VPN نشان می‌دهد؛ <b>OK</b> بزن.',
   },
   {
-    file: 'step5.png',
+    file: 'step5.jpg',
     cap: '<b>قدم ۵ — تمام</b>\n' +
-      'بالای صفحه می‌نویسد <b>ONLINE ✓</b> و دکمه به DISCONNECT تغییر می‌کند.\n' +
-      'برای قطع، همان دکمه را بزن.',
+      'بالای صفحه می‌نویسد <b>CONNECTED</b> و پایینش سرعت و IP خروجی می‌آید — یعنی وصلی ✅\n' +
+      'برای قطع، همان دکمهٔ گرد را بزن. <b>FULL TEST</b> هم کل مسیر را بررسی می‌کند.',
   },
 ];
 
@@ -430,32 +598,34 @@ async function sendGuide(env, chat) {
   for (let i = 0; i < GUIDE_STEPS.length; i++) {
     const step = GUIDE_STEPS[i];
     const n = i + 1;
-    const cached = await env.DB.get('g:' + n);
+    const ck = 'g:v2:' + n;
+    const cached = await env.DB.get(ck);
     const payload = { chat_id: chat, caption: rtl(step.cap), parse_mode: 'HTML' };
     const r = cached
       ? await tg(env, 'sendPhoto', Object.assign({ photo: cached }, payload))
       : await tg(env, 'sendPhoto', Object.assign({ photo: guideBase(env) + '/' + step.file }, payload));
     if (!cached && r.ok && r.result && Array.isArray(r.result.photo) && r.result.photo.length) {
-      await env.DB.put('g:' + n, r.result.photo[r.result.photo.length - 1].file_id);
+      await env.DB.put(ck, r.result.photo[r.result.photo.length - 1].file_id);
     }
   }
-  await say(env, chat, 'همین پنج قدم کافی است. اگر جایی گیر کردی، همین‌جا بنویس 👇', KB.menu());
+  await say(env, chat, 'همین پنج قدم کافی است. اگر جایی گیر کردی، «🎧 پشتیبانی» را بزن 👇', KB.menu());
 }
 
 // ---------------------------------------------------------------- admin side
 async function notifyAdmin(env, order, fileId, note) {
   if (!env.ADMIN_ID) return;
   const cfg = await getJSON(env, 'cfg', {});
-  const head = order.kind === 'renew' ? '♻️ <b>سفارش تمدید</b>' : '🛒 <b>سفارش تازه</b>';
+  const head = order.kind === 'renew' ? '♻️ <b>سفارش تمدید</b>'
+    : order.kind === 'topup' ? '💰 <b>شارژ کیف پول</b>' : '🛒 <b>سفارش تازه</b>';
   const body = `${head}
 
 شماره: <code>${order.id}</code>
 اسم: <b>${esc(order.name)}</b>
 یوزر: @${esc(order.uname || '—')} (id <code>${order.tg}</code>)
-مدت: <b>${faNum(order.days)} روز</b> — مبلغ: <b>${money(order.price)}</b>
-کارت مقصد: <code>${esc(cfg.card || '—')}</code>${note ? '\nیادداشت: ' + esc(note) : ''}`;
+${order.kind === 'topup' ? 'مبلغ شارژ' : `مدت: <b>${faNum(order.days)} روز</b> — مبلغ`}: <b>${money(order.price)}</b>
+کارت مقصد: <code>${esc(cfg.card || '—')}</code>${order.discount ? '\n🏷 تخفیف: <code>' + esc(order.discount) + '</code>' : ''}${note ? '\nیادداشت: ' + esc(note) : ''}`;
   const kb = [[
-    { text: '✅ تأیید و ساخت کد', callback_data: 'ap:' + order.id },
+    { text: '✅ تأیید', callback_data: 'ap:' + order.id },
     { text: '❌ رد', callback_data: 'rj:' + order.id },
   ]];
   if (fileId) {
@@ -477,6 +647,7 @@ async function approveOrder(env, order) {
     const base = (daysLeft(customer.exp) ?? -1) > 0 ? customer.exp : iso(todayNoon());
     customer.exp = addDaysIso(order.days, base);
     customer.active = true;
+    customer.lastDays = order.days;
     await putJSON(env, custKey(h), customer);
   } else {
     let code, h, guard = 0;
@@ -488,7 +659,8 @@ async function approveOrder(env, order) {
     const exp = addDaysIso(order.days);
     customer = {
       code, h, exp, active: true, name: order.name || 'user',
-      tg: order.tg, price: order.price || 0, created: iso(todayNoon()), note: order.uname || '',
+      tg: order.tg, price: order.price || 0, created: iso(todayNoon()),
+      note: order.uname || '', lastDays: order.days,
     };
     await putJSON(env, custKey(h), customer);
     const mine = await getJSON(env, 'tg:' + order.tg, []);
@@ -497,8 +669,19 @@ async function approveOrder(env, order) {
       await putJSON(env, 'tg:' + order.tg, mine);
     }
   }
+  if (order.discount) {
+    const d = await getJSON(env, 'disc:' + order.discount, null);
+    if (d) { d.used = (d.used || 0) + 1; await putJSON(env, 'disc:' + order.discount, d); }
+  }
   const pub = await publish(env);
   return { ok: true, customer, pub };
+}
+
+async function finishOrder(env, order) {
+  order.status = 'done';
+  await putJSON(env, 'o:' + order.id, order);
+  await env.DB.delete('open:' + order.tg);
+  await putJSON(env, 's:' + order.tg, null);
 }
 
 async function adminStats(env) {
@@ -514,13 +697,104 @@ async function adminStats(env) {
   return { total: list.length, active, soon, done, banned, money: money30 };
 }
 
+async function salesReport(env) {
+  const keys = await listKeys(env, 'tx:');
+  const now = Date.now();
+  const periods = { 'امروز': 86400000, '۷ روز': 7 * 86400000, '۳۰ روز': 30 * 86400000 };
+  const sums = {};
+  for (const p of Object.keys(periods)) sums[p] = { sale: 0, topup: 0, refund: 0, n: 0 };
+  for (const k of keys) {
+    const t = await getJSON(env, k, null);
+    if (!t) continue;
+    for (const [p, ms] of Object.entries(periods)) {
+      if (now - t.ts > ms) continue;
+      const s = sums[p];
+      s.n++;
+      if (t.kind === 'buy' || t.kind === 'renew' || t.kind === 'wallet-auto') s.sale += t.amount;
+      else if (t.kind === 'topup') s.topup += t.amount;
+      else if (t.kind === 'refund') s.refund += t.amount;
+    }
+  }
+  return sums;
+}
+
+// ---------------------------------------------------------------- cron
+/** hourly: expiry reminders (3/1/0 days, once each), auto-renew from wallet,
+ *  and one backup per day (JSON document to the admin + a KV snapshot). */
+export async function runCron(env) {
+  const cfg = await ensureInit(env);
+  const today = iso(todayNoon());
+  const customers = await allCustomers(env);
+  for (const c of customers) {
+    if (!c.tg || c.locked || c.active === false) continue;
+    const left = daysLeft(c.exp);
+    if (left === null) continue;
+    const u = await getUser(env, c.tg);
+    if (u.banned) continue;
+
+    if (left >= 0 && left <= 1 && u.autoRenew) {
+      const days = c.lastDays || 30;
+      const price = (cfg.prices && cfg.prices[String(days)]) ?? DEFAULT_PRICES[String(days)] ?? 0;
+      if (u.wallet >= price && price > 0) {
+        u.wallet -= price;
+        await saveUser(env, u);
+        c.exp = addDaysIso(days, c.exp);
+        c.notifiedFor = '';
+        await putJSON(env, custKey(c.h), c);
+        await recordTx(env, { tg: c.tg, kind: 'wallet-auto', amount: price, days, code: c.code, method: 'wallet' });
+        await say(env, c.tg,
+          `🔁 <b>تمدید خودکار انجام شد</b>\n<code>${c.code}</code> تا <b>${c.exp}</b> تمدید شد.\n` +
+          `${money(price)} از کیف پول کم شد — موجودی: ${money(u.wallet)}`, KB.menu());
+        continue;
+      }
+      await say(env, c.tg,
+        `⚠️ تمدید خودکار نتوانست انجام شود — موجودی کیف پول (${money(u.wallet)}) کمتر از ${money(price)} است.\n` +
+        '«💰 کیف پول» را شارژ کن یا دستی تمدید کن.', KB.menu());
+      continue;
+    }
+
+    if (left === 3 || left === 1 || left === 0) {
+      const mark = c.exp + ':' + left;
+      if (c.notifiedFor !== mark) {
+        c.notifiedFor = mark;
+        await putJSON(env, custKey(c.h), c);
+        await say(env, c.tg,
+          left === 0
+            ? `⌛️ <b>اشتراکت امروز تمام می‌شود!</b>\n<code>${c.code}</code>\nهمین حالا «♻️ تمدید» را بزن تا قطع نشوی.`
+            : `⏳ <b>${faNum(left)} روز</b> به پایان اشتراکت مانده.\n<code>${c.code}</code> — تا ${c.exp}\n«♻️ تمدید» همان کد را جلو می‌برد.`,
+          [[{ text: RLM + '♻️ تمدید', callback_data: 'm:renew' }]]);
+      }
+    } else if (left < 0 && c.expiryNotified !== c.exp) {
+      c.expiryNotified = c.exp;
+      await putJSON(env, custKey(c.h), c);
+      await say(env, c.tg,
+        `⌛️ اشتراک <code>${c.code}</code> تمام شد.\nهر وقت خواستی «♻️ تمدید» را بزن — همان کد برمی‌گردد.`, KB.menu());
+    }
+  }
+
+  if ((await env.DB.get('backup:last')) !== today) {
+    const users = [];
+    for (const k of await listKeys(env, 'u:')) {
+      const u = await getJSON(env, k, null);
+      if (u) users.push(u);
+    }
+    const doc = JSON.stringify({ version: 4, saved: new Date().toISOString(), customers, users }, null, 1);
+    await env.DB.put('snapshot', doc);
+    const fd = new FormData();
+    fd.append('chat_id', env.ADMIN_ID);
+    fd.append('document', new Blob([doc], { type: 'application/json' }), 'jungleman-backup-' + today + '.json');
+    await fetch(`${API}${env.BOT_TOKEN}/sendDocument`, { method: 'POST', body: fd });
+    await env.DB.put('backup:last', today);
+  }
+}
+
 // ---------------------------------------------------------------- webhook
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === '/' ) {
-      return new Response('JungleMan bot is running\\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      return new Response('JungleMan bot is running\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
 
     // one-time (or repeated) webhook registration: /init?secret=WEBHOOK_SECRET
@@ -552,7 +826,8 @@ export default {
         bot = (me && me.result && me.result.username) || '';
         if (bot) { try { await env.DB.put('bot:username', bot); } catch {} }
       }
-      return jr({ ok: true, bot, app: 'JungleMan' });
+      const cfg = await getJSON(env, 'cfg', {});
+      return jr({ ok: true, bot, app: 'JungleMan', outage: cfg.outage || '' });
     }
 
     // the collector pushes the deep-tested list here; it never touches GitHub
@@ -621,19 +896,33 @@ export default {
     }
     return new Response('ok', { status: 200 });
   },
+
+  /** Cron Trigger entry point — add "0 * * * *" in Workers → Trigger Events */
+  async scheduled(event, env, ctx) {
+    try { await runCron(env); } catch (e) {
+      console.log('cron error', e && e.stack ? e.stack : String(e));
+    }
+  },
 };
+
+// ---------------------------------------------------------------- staff roles
+const isOwner = (env, id) => String(id) === String(env.ADMIN_ID);
+const isStaff = (env, id) => isOwner(env, id) ||
+  String(env.HELPERS || '').split(',').map((s) => s.trim()).filter(Boolean).includes(String(id));
 
 // ---------------------------------------------------------------- messages in
 export async function onMessage(env, msg) {
   const chat = msg.chat.id;
   const from = msg.from || {};
   const text = (msg.text || '').trim();
-  const isAdmin = String(from.id) === String(env.ADMIN_ID);
+  const owner = isOwner(env, from.id);
+  const staff = isStaff(env, from.id);
 
   // admin drops the APK into the chat once → every customer can /apk it
-  if (isAdmin && msg.document && !/\.json$/i.test(msg.document.file_name || '')) {
+  if (owner && msg.document && !/\.json$/i.test(msg.document.file_name || '')) {
     await env.DB.put('apk:file', msg.document.file_id);
     await env.DB.put('apk:name', msg.document.file_name || 'jungleman.apk');
+    await logAdmin(env, from.id, 'apk registered: ' + (msg.document.file_name || ''));
     await say(env, chat,
       '<b>فایل اپ ثبت شد ✅</b>\n' +
       esc(msg.document.file_name || 'apk') + '\n\n' +
@@ -643,7 +932,7 @@ export async function onMessage(env, msg) {
   }
 
   // admin sends a panel backup → merge into KV (this is how you migrate)
-  if (isAdmin && msg.document) {
+  if (owner && msg.document) {
     const gf = await tg(env, 'getFile', { file_id: msg.document.file_id });
     const path = gf.result && gf.result.file_path;
     if (!path) { await say(env, chat, 'فایل را نتوانستم بگیرم — دوباره بفرست.', null); return; }
@@ -662,17 +951,37 @@ export async function onMessage(env, msg) {
         code, h: hh, exp: c.exp || addDaysIso(30), active: c.active !== false,
         name: String(c.name || 'user').slice(0, 24), tg: String(c.tg || ''),
         price: Number(c.price || 0), created: c.created || iso(todayNoon()), note: c.note || '',
+        lastDays: c.lastDays || 30,
       });
       added++;
     }
+    let usersIn = 0;
+    for (const u of (data.users || [])) {
+      if (!u || !u.id) continue;
+      if (await env.DB.get(userKey(u.id))) continue;
+      await putJSON(env, userKey(u.id), u);
+      usersIn++;
+    }
     const pub = await publish(env);
-    await say(env, chat, `ورودی: <b>${faNum(added)}</b> کد تازه · ${faNum(dup)} تکراری/ناقص.` +
+    await logAdmin(env, from.id, `import: +${added} codes, +${usersIn} users`);
+    await say(env, chat, `ورودی: <b>${faNum(added)}</b> کد تازه · ${faNum(dup)} تکراری/ناقص · ${faNum(usersIn)} کاربر.` +
       (pub.ok ? `\nusers.json الان ${faNum(pub.count)} کلید دارد.` : '\n⚠️ انتشار نشد — /publish را بزن.'), null);
     return;
   }
 
+  // admin answers a ticket by REPLYING to the forwarded ticket message
+  if (staff && text && msg.reply_to_message) {
+    const target = await env.DB.get('tk:' + msg.reply_to_message.message_id);
+    if (target) {
+      await say(env, target, '🎧 <b>پاسخ پشتیبانی:</b>\n\n' + esc(text), KB.menu());
+      await say(env, chat, 'پاسخ فرستاده شد ✅', null);
+      await logAdmin(env, from.id, 'ticket reply to ' + target);
+      return;
+    }
+  }
+
   // receipts (photo or document)
-  if (msg.photo || msg.document) {
+  if (msg.photo || (msg.document && !owner)) {
     const st = await getJSON(env, 's:' + chat, null);
     if (!st || st.step !== 'receipt') {
       await say(env, chat, 'برای پرداخت اول «🛒 خرید اشتراک» را بزن.', KB.menu());
@@ -690,21 +999,29 @@ export async function onMessage(env, msg) {
     return;
   }
 
-  // admin commands
-  if (isAdmin && text.startsWith('/')) {
-    if (await adminCommand(env, chat, text)) return;
+  // blocked users get one clear sentence and nothing else
+  if (!staff) {
+    const u = await getJSON(env, userKey(from.id), null);
+    if (u && u.banned) {
+      await say(env, chat, '⛔️ دسترسی تو به این ربات مسدود شده است.', null);
+      return;
+    }
   }
 
-  // free text: name step, or receipt note
+  // staff commands
+  if (staff && text.startsWith('/')) {
+    if (await adminCommand(env, chat, text, owner, from)) return;
+  }
+
   const st = await getJSON(env, 's:' + chat, null);
 
   if (!text || text.startsWith('/start') || text === '🏠 منو') {
-    if (st && st.step === 'name') {
-      await say(env, chat, 'یک نام کاربری برای خودت بنویس (فقط اسم، شماره لازم نیست).', null);
-      return;
-    }
+    await ensureUser(env, from);
+    await putJSON(env, 's:' + chat, null);
+    const cfg = await getJSON(env, 'cfg', {});
+    const banner = cfg.outage ? '⚠️ <b>اختلال:</b> ' + esc(cfg.outage) + '\n\n' : '';
     await say(env, chat,
-      '🌿 <b>جنگل‌من</b>\n' +
+      banner + '🌿 <b>جنگل‌من</b>\n' +
       'اینترنت آزاد، بی‌سر و صدا، بدون ثبت‌نام.\n\n' +
       'کد اشتراک می‌گیری، اپ را نصب می‌کنی، یک دکمه می‌زنی و وصل می‌شوی.\n' +
       'از همین‌جا شروع کن 👇', KB.menu());
@@ -712,28 +1029,115 @@ export async function onMessage(env, msg) {
   }
 
   if (text === '/status') { await customerStatus(env, chat); return; }
-  if (text === '/help') { await say(env, chat, HELP, KB.menu()); return; }
+  if (text === '/help' || text === '/faq') { await say(env, chat, HELP, KB.menu()); return; }
   if (text === '/apk') { await sendApk(env, chat); return; }
   if (text === '/guide') { await sendGuide(env, chat); return; }
   if (text === '/buy') { await startBuy(env, await getJSON(env, 'cfg', {}), chat, null, 'new'); return; }
   if (text === '/renew') { await startBuy(env, await getJSON(env, 'cfg', {}), chat, null, 'renew'); return; }
+  if (text === '/wallet') { await walletMessage(env, chat, await getUser(env, chat)); return; }
+  if (text === '/cancel') {
+    const open = await openOrder(env, chat);
+    if (open) {
+      open.status = 'cancelled';
+      await putJSON(env, 'o:' + open.id, open);
+      await env.DB.delete('open:' + chat);
+    }
+    await putJSON(env, 's:' + chat, null);
+    await say(env, chat, open ? 'سفارش باز لغو شد ✅' : 'چیزی برای لغو نبود.', KB.menu());
+    return;
+  }
 
+  // ---- multi-step states
   if (st && st.step === 'name') {
     const name = text.slice(0, 40);
     if (st.kind === 'renew') {
       const mine = await getJSON(env, 'tg:' + chat, []);
-      const h = mine[0];
+      const h = st.code ? await sha256(st.code) : mine[0];
       const c = h ? await getJSON(env, custKey(h), null) : null;
-      const order = await createOrder(env, chat, from, name || (c ? c.name : 'user'), 'renew', st.days);
-      order.code = c ? c.code : '';
-      await putJSON(env, 'o:' + order.id, order);
+      const res = await createOrder(env, chat, from, name || (c ? c.name : 'user'), 'renew', st.days, c ? c.code : '');
+      if (res.blocked) {
+        await say(env, chat, 'یک سفارش باز داری — اول همان را تمام یا لغو کن (/cancel).', KB.menu());
+      }
       return;
     }
-    await createOrder(env, chat, from, name, 'new', st.days);
+    const res = await createOrder(env, chat, from, name, 'new', st.days);
+    if (res.blocked) {
+      await say(env, chat, 'یک سفارش باز داری — اول همان را تمام یا لغو کن (/cancel).', KB.menu());
+    }
     return;
   }
 
-  if (!isAdmin) await say(env, chat, 'برای ادامه از دکمه‌های زیر استفاده کن 👇', KB.menu());
+  if (st && st.step === 'topup') {
+    const amount = Number(enDigits(text).replace(/[^0-9]/g, ''));
+    if (!amount || amount < 10000 || amount > 20000000) {
+      await say(env, chat, 'یک مبلغ درست بفرست — بین ۱۰٬۰۰۰ تا ۲۰٬۰۰۰٬۰۰۰ تومان (فقط عدد).', null);
+      return;
+    }
+    const u = await ensureUser(env, from);
+    const res = await createOrder(env, chat, from, u.name || 'user', 'topup', amount);
+    if (res.blocked) {
+      await say(env, chat, 'یک سفارش باز داری — اول همان را تمام یا لغو کن (/cancel).', KB.menu());
+    }
+    return;
+  }
+
+  if (st && st.step === 'discount') {
+    const code = enDigits(text).toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const d = await getJSON(env, 'disc:' + code, null);
+    const order = await getJSON(env, 'o:' + st.order, null);
+    if (!order || order.status !== 'await_receipt') {
+      await putJSON(env, 's:' + chat, null);
+      await say(env, chat, 'سفارش پیدا نشد — دوباره شروع کن.', KB.menu());
+      return;
+    }
+    if (!d || d.active === false || (d.maxUses && d.used >= d.maxUses)) {
+      await putJSON(env, 's:' + chat, { step: 'receipt', order: order.id });
+      await say(env, chat, '🏷 این کد تخفیف معتبر نیست (یا تمام شده). بدون تخفیف ادامه بده یا /cancel.', null);
+      return;
+    }
+    const base = order.basePrice || order.price;
+    const newPrice = d.type === 'percent'
+      ? Math.max(0, Math.round(base * (100 - d.value) / 100))
+      : Math.max(0, base - d.value);
+    order.price = newPrice;
+    order.discount = code;
+    await putJSON(env, 'o:' + order.id, order);
+    await putJSON(env, 's:' + chat, { step: 'receipt', order: order.id });
+    const cfg = await getJSON(env, 'cfg', {});
+    const u = await getUser(env, chat);
+    await say(env, chat, `🏷 تخفیف اعمال شد ✅ — مبلغ تازه: <b>${money(newPrice)}</b>`, null);
+    await payMessage(env, cfg, chat, order, u);
+    return;
+  }
+
+  if (st && st.step === 'ticket') {
+    await putJSON(env, 's:' + chat, null);
+    const u = await ensureUser(env, from);
+    const r = await say(env, env.ADMIN_ID,
+      `🎧 <b>تیکت پشتیبانی</b>\nاز: <b>${esc(u.name || text.slice(0, 20))}</b> @${esc(from.username || '—')} (id <code>${chat}</code>)\n\n` +
+      esc(text.slice(0, 1500)) + '\n\n↩️ برای پاسخ، روی همین پیام <b>ریپلای</b> کن.', null);
+    if (r.ok && r.result) await env.DB.put('tk:' + r.result.message_id, String(chat));
+    await say(env, chat, 'پیامت به پشتیبانی رسید 🎧\nپاسخ همین‌جا برایت می‌آید.', KB.menu());
+    return;
+  }
+
+  // ---- FAQ auto-answers for free text
+  if (!staff) {
+    const t = text.toLowerCase();
+    if (/وصل|اتصال|connect|کار نمی/.test(t)) {
+      await say(env, chat, '🔹 اول <b>UPDATE</b> را بزن، بعد <b>CONNECT</b>. اگر نشد FULL TEST را بزن و از منوی کشویی mode را عوض کن. هنوز مشکل داری؟ «🎧 پشتیبانی».', KB.menu());
+      return;
+    }
+    if (/سرعت|کنده|slow/.test(t)) {
+      await say(env, chat, '🔹 <b>UPDATE</b> لیست تازه می‌گیرد و اپ خودش بهترین سرور را انتخاب می‌کند. سرعت به ساعت و اینترنت خودت هم بستگی دارد.', KB.menu());
+      return;
+    }
+    if (/قیمت|پلن|تعرفه|چند/.test(t)) {
+      await startBuy(env, await getJSON(env, 'cfg', {}), chat, null, 'new');
+      return;
+    }
+    await say(env, chat, 'برای ادامه از دکمه‌های زیر استفاده کن 👇', KB.menu());
+  }
 }
 
 // ---------------------------------------------------------------- buttons
@@ -742,7 +1146,8 @@ export async function onCallback(env, cb) {
   const msgId = cb.message ? cb.message.message_id : null;
   const data = cb.data || '';
   const from = cb.from || {};
-  const isAdmin = String(from.id) === String(env.ADMIN_ID);
+  const owner = isOwner(env, from.id);
+  const staff = isStaff(env, from.id);
   const cfg = await getJSON(env, 'cfg', { prices: DEFAULT_PRICES });
 
   if (data.startsWith('m:')) {
@@ -753,6 +1158,20 @@ export async function onCallback(env, cb) {
     if (what === 'status') return customerStatus(env, chat);
     if (what === 'apk') return sendApk(env, chat);
     if (what === 'guide') return sendGuide(env, chat);
+    if (what === 'wallet') return walletMessage(env, chat, await getUser(env, chat));
+    if (what === 'support') {
+      await putJSON(env, 's:' + chat, { step: 'ticket' });
+      return say(env, chat, '🎧 <b>پشتیبانی</b>\nپیامت را همین‌جا بنویس (مشکل، سؤال، یا هر چیز دیگر).\nپاسخ را همین چت می‌گیری.', null);
+    }
+    if (what === 'history') {
+      const txs = await userTxs(env, chat, 12);
+      if (!txs.length) return say(env, chat, 'هنوز خریدی ثبت نشده. «🛒 خرید اشتراک» را بزن.', KB.menu());
+      const lines = txs.map((t) => {
+        const d = new Date(t.ts).toISOString().slice(0, 10);
+        return `${TX_FA[t.kind] || t.kind} — ${money(t.amount)}${t.days ? ' — ' + faNum(t.days) + ' روز' : ''} — ${d}`;
+      });
+      return say(env, chat, '📜 <b>سوابق خرید و پرداخت</b>\n\n' + lines.join('\n'), KB.menu());
+    }
     if (what === 'help') return edit(env, chat, msgId, HELP, KB.menu());
     return;
   }
@@ -760,13 +1179,116 @@ export async function onCallback(env, cb) {
   if (data.startsWith('b:')) {
     const [, kind, daysRaw] = data.split(':');
     const days = Number(daysRaw);
-    if (!DAYS.includes(days)) { await answerCb(env, cb.id, 'مدت نامعتبر'); return; }
+    if (!visibleDays(cfg).includes(days)) { await answerCb(env, cb.id, 'مدت نامعتبر'); return; }
     await answerCb(env, cb.id, '');
+    if (kind === 'renew') {
+      const mine = await getJSON(env, 'tg:' + chat, []);
+      if (mine.length > 1) {
+        // several subscriptions → let the customer pick which one to extend
+        const rows = [];
+        for (let i = 0; i < mine.length; i++) {
+          const c = await getJSON(env, custKey(mine[i]), null);
+          if (!c) continue;
+          rows.push([{ text: RLM + `…${c.code.slice(-4)} — تا ${c.exp}`, callback_data: 'r:pick:' + i + ':' + days }]);
+        }
+        await putJSON(env, 's:' + chat, { step: 'renewPick', days, mine });
+        return say(env, chat, 'کدام اشتراک تمدید شود؟', rows);
+      }
+    }
     return askName(env, chat, kind, days);
   }
 
+  if (data.startsWith('r:pick:')) {
+    const [, , iRaw, daysRaw] = data.split(':');
+    const st = await getJSON(env, 's:' + chat, null);
+    const mine = (st && st.mine) || (await getJSON(env, 'tg:' + chat, []));
+    const h = mine[Number(iRaw)];
+    const c = h ? await getJSON(env, custKey(h), null) : null;
+    if (!c) { await answerCb(env, cb.id, 'پیدا نشد'); return; }
+    await answerCb(env, cb.id, '');
+    return askName(env, chat, 'renew', Number(daysRaw), c.code);
+  }
+
+  if (data.startsWith('w:')) {
+    const what = data.slice(2);
+    if (what === 'top') {
+      await answerCb(env, cb.id, '');
+      await putJSON(env, 's:' + chat, { step: 'topup' });
+      return say(env, chat, '💰 چه مبلغی به کیف پولت اضافه شود؟\nفقط عدد بفرست (تومان، حداقل ۱۰٬۰۰۰).', null);
+    }
+    if (what === 'auto') {
+      const u = await getUser(env, chat);
+      u.autoRenew = !u.autoRenew;
+      await saveUser(env, u);
+      await answerCb(env, cb.id, u.autoRenew ? 'تمدید خودکار روشن شد 🔁' : 'خاموش شد');
+      return walletMessage(env, chat, u);
+    }
+    if (what.startsWith('pay:')) {
+      const id = what.slice(4);
+      const order = await getJSON(env, 'o:' + id, null);
+      if (!order || String(order.tg) !== String(chat) || order.status !== 'await_receipt') {
+        return answerCb(env, cb.id, 'سفارش پیدا نشد');
+      }
+      const u = await getUser(env, chat);
+      if (u.wallet < order.price) {
+        return answerCb(env, cb.id, 'موجودی کافی نیست — کیف پول را شارژ کن');
+      }
+      u.wallet -= order.price;
+      await saveUser(env, u);
+      const res = await approveOrder(env, order);
+      if (!res.ok) {
+        u.wallet += order.price;
+        await saveUser(env, u);
+        return answerCb(env, cb.id, res.why || 'خطا');
+      }
+      await finishOrder(env, order);
+      await recordTx(env, {
+        tg: chat, kind: order.kind === 'renew' ? 'renew' : 'buy', amount: order.price,
+        days: order.days, code: res.customer.code, order: order.id, method: 'wallet',
+      });
+      await answerCb(env, cb.id, 'پرداخت شد ✅');
+      await say(env, chat, codeMessage(res.customer,
+        order.kind === 'renew' ? '♻️ <b>تمدید آنی انجام شد</b>' : '🎉 <b>اشتراک آنی فعال شد</b>'), KB.menu());
+      if (!res.pub.ok && env.ADMIN_ID) {
+        await say(env, env.ADMIN_ID, '⚠️ کد ساخته شد ولی users.json منتشر نشد.\n<code>' + esc(res.pub.why || '') + '</code>');
+      }
+      return;
+    }
+    return answerCb(env, cb.id, '');
+  }
+
+  if (data.startsWith('d:ask:')) {
+    const id = data.slice(6);
+    const order = await getJSON(env, 'o:' + id, null);
+    if (!order || String(order.tg) !== String(chat)) return answerCb(env, cb.id, 'سفارش پیدا نشد');
+    await answerCb(env, cb.id, '');
+    await putJSON(env, 's:' + chat, { step: 'discount', order: id });
+    return say(env, chat, '🏷 کد تخفیف را بفرست:', null);
+  }
+
+  if (data.startsWith('go:order:')) {
+    const id = data.slice(9);
+    const order = await getJSON(env, 'o:' + id, null);
+    if (!order || String(order.tg) !== String(chat)) return answerCb(env, cb.id, 'پیدا نشد');
+    await answerCb(env, cb.id, '');
+    await putJSON(env, 's:' + chat, { step: 'receipt', order: id });
+    return payMessage(env, cfg, chat, order, await getUser(env, chat));
+  }
+
+  if (data.startsWith('x:order:')) {
+    const id = data.slice(8);
+    const order = await getJSON(env, 'o:' + id, null);
+    if (!order || (String(order.tg) !== String(chat) && !staff)) return answerCb(env, cb.id, 'پیدا نشد');
+    order.status = 'cancelled';
+    await putJSON(env, 'o:' + id, order);
+    await env.DB.delete('open:' + order.tg);
+    await putJSON(env, 's:' + order.tg, null);
+    await answerCb(env, cb.id, 'لغو شد');
+    return say(env, chat, 'سفارش لغو شد ✅ هر وقت خواستی دوباره شروع کن.', KB.menu());
+  }
+
   if (data.startsWith('ap:') || data.startsWith('rj:')) {
-    if (!isAdmin) { await answerCb(env, cb.id, 'فقط مدیر'); return; }
+    if (!staff) { await answerCb(env, cb.id, 'فقط مدیر'); return; }
     const id = data.slice(3);
     const order = await getJSON(env, 'o:' + id, null);
     if (!order) { await answerCb(env, cb.id, 'سفارش پیدا نشد'); return; }
@@ -775,16 +1297,36 @@ export async function onCallback(env, cb) {
     if (data.startsWith('rj:')) {
       order.status = 'rejected';
       await putJSON(env, 'o:' + id, order);
+      await env.DB.delete('open:' + order.tg);
+      await logAdmin(env, from.id, 'rejected ' + id);
       await answerCb(env, cb.id, 'رد شد');
       if (msgId) await edit(env, chat, msgId, '❌ سفارش رد شد.\n<code>' + id + '</code>', null);
       await say(env, order.tg, 'پرداخت تأیید نشد ❌\nاگر مطمئنی مبلغ را فرستاده‌ای، رسید را دوباره با شمارهٔ سفارش بفرست.', KB.menu());
       return;
     }
 
+    // wallet top-up: credit the wallet, no code involved
+    if (order.kind === 'topup') {
+      const u = await getUser(env, order.tg);
+      u.wallet += order.price;
+      await saveUser(env, u);
+      await finishOrder(env, order);
+      await recordTx(env, { tg: order.tg, kind: 'topup', amount: order.price, order: order.id, method: 'card' });
+      await logAdmin(env, from.id, `topup +${order.price} for ${order.tg}`);
+      await answerCb(env, cb.id, 'شارژ شد ✅');
+      if (msgId) await edit(env, chat, msgId, `✅ کیف پول شارژ شد — ${money(order.price)}\nموجودی: ${money(u.wallet)}`, null);
+      await say(env, order.tg, `💰 <b>کیف پولت شارژ شد</b>\n+${money(order.price)}\nموجودی: <b>${money(u.wallet)}</b>\nحالا خریدها آنی تحویل می‌شوند 🚀`, KB.menu());
+      return;
+    }
+
     const res = await approveOrder(env, order);
     if (!res.ok) { await answerCb(env, cb.id, res.why || 'خطا'); return; }
-    order.status = 'done';
-    await putJSON(env, 'o:' + id, order);
+    await finishOrder(env, order);
+    await recordTx(env, {
+      tg: order.tg, kind: order.kind === 'renew' ? 'renew' : 'buy', amount: order.price,
+      days: order.days, code: res.customer.code, order: order.id, method: 'card',
+    });
+    await logAdmin(env, from.id, `approved ${id} → ${res.customer.code}`);
     await answerCb(env, cb.id, 'ساخته شد ✅');
     if (msgId) {
       await edit(env, chat, msgId,
@@ -805,39 +1347,53 @@ export async function onCallback(env, cb) {
 }
 
 // ---------------------------------------------------------------- admin commands
-async function adminCommand(env, chat, text) {
+async function adminCommand(env, chat, text, owner, from) {
   const [cmd, ...args] = text.split(/\s+/);
   const cfg = await getJSON(env, 'cfg', { prices: DEFAULT_PRICES });
+  const staffOnly = ['/stats', '/find', '/list', '/users', '/user', '/txs', '/reply', '/helpadmin', '/admin'];
+  if (!owner && !staffOnly.includes(cmd)) {
+    await say(env, chat, 'این دستور فقط برای مالک است. (همکار: تأیید سفارش، تیکت، /stats /find /list /users /txs)', null);
+    return true;
+  }
 
   switch (cmd) {
     case '/admin':
     case '/helpadmin': {
       await say(env, chat, `<b>دستورهای مدیر</b>
 
-<b>فروش</b>
+<b>فروش و کد</b>
 /new &lt;اسم&gt; &lt;روز&gt; — کد دستی (بدون پرداخت)
 /renew &lt;code&gt; &lt;روز&gt; — تمدید دستی
-/ban &lt;code&gt; — باطل فوری
-/unban &lt;code&gt; — برگرداندن
+/ban &lt;code&gt; · /unban &lt;code&gt;
 /setexp &lt;code&gt; &lt;YYYY-MM-DD&gt;
-/find &lt;code|اسم&gt;
+/find &lt;code|اسم&gt; · /list [n]
 
-<b>پول و تنظیمات</b>
-/price &lt;روز&gt; &lt;تومان&gt;
-/card &lt;شماره&gt; | /cardname &lt;اسم&gt;
+<b>پول</b>
+/price &lt;روز&gt; &lt;تومان&gt; — قیمت/پلن تازه (مثلاً /price 45 320000)
+/plan &lt;روز&gt; on|off — نمایش/پنهان کردن پلن
 /prices — جدول قیمت‌ها
+/card &lt;شماره&gt; · /cardname &lt;اسم&gt;
+/credit &lt;id&gt; &lt;مبلغ&gt; — اعتبار هدیه به کیف پول
+/refund &lt;id&gt; &lt;مبلغ&gt; — بازگشت وجه به کیف پول
+/disc new &lt;CODE&gt; &lt;20%|50000&gt; [سقف] — کد تخفیف
+/disc list · /disc del &lt;CODE&gt; · /disc off|on &lt;CODE&gt;
+/txs [n] — تراکنش‌ها · /report — فروش امروز/۷/۳۰ روز
 
-<b>اپ و راهنما</b>
-فایل APK را همین‌جا بفرست → ثبت می‌شود؛ مشتری با /apk می‌گیرد
-/guide — پنج عکس راهنما برای مشتری
+<b>کاربرها</b>
+/users [n] · /user &lt;id&gt;
+/banuser &lt;id&gt; · /unbanuser &lt;id&gt;
+/reply &lt;id&gt; &lt;متن&gt; — پاسخ تیکت (یا روی پیام تیکت ریپلای کن)
+
+<b>اپ و اطلاع‌رسانی</b>
+فایل APK را بفرست → ثبت می‌شود؛ مشتری با /apk می‌گیرد
+/outage &lt;متن&gt; — اعلام اختلال به همه · /outage off
+/broadcast &lt;متن&gt; — پیام همگانی
 
 <b>سیستم</b>
-/stats — آمار
-/list [n] — آخرین مشتری‌ها
-/publish — ساخت و ارسال users.json به گیت‌هاب
-/export — پشتیبان JSON (برای پنل)
-/import (فایل JSON را بفرست) — بازگردانی
-/broadcast &lt;متن&gt; — پیام به همه`, null);
+/stats — آمار · /log [n] — گزارش کار مدیرها
+/publish — ارسال users.json به گیت‌هاب
+/export &lt;PANEL_PASS&gt; — پشتیبان · /import (فایل JSON)
+همکار‌ها: HELPERS را در Variables بگذار (id ها با کاما)`, null);
       return true;
     }
 
@@ -857,8 +1413,9 @@ async function adminCommand(env, chat, text) {
     case '/new': {
       const name = args[0] || 'user';
       const days = Number(args[1] || 30);
-      if (!DAYS.includes(days)) { await say(env, chat, 'روزها: ' + DAYS.join(', '), null); return true; }
+      if (!planDays(cfg).includes(days)) { await say(env, chat, 'روزها: ' + planDays(cfg).join(', '), null); return true; }
       const res = await approveOrder(env, { kind: 'new', name, days, tg: '', price: 0 });
+      await logAdmin(env, from.id, `/new ${name} ${days} → ${res.customer.code}`);
       await say(env, chat, `کد: <code>${res.customer.code}</code>\nتا <b>${res.customer.exp}</b>\n` +
         (res.pub.ok ? `users.json: ${res.pub.count} کلید` : '⚠️ انتشار نشد — collect-configs را Run کن.'), null);
       return true;
@@ -869,7 +1426,10 @@ async function adminCommand(env, chat, text) {
       const days = Number(args[1] || 30);
       const res = await approveOrder(env, { kind: 'renew', code, days, tg: '', price: 0 });
       if (!res.ok) await say(env, chat, res.why || 'خطا', null);
-      else await say(env, chat, `تمدید شد: <code>${res.customer.code}</code> تا <b>${res.customer.exp}</b>`, null);
+      else {
+        await logAdmin(env, from.id, `/renew ${code} +${days}`);
+        await say(env, chat, `تمدید شد: <code>${res.customer.code}</code> تا <b>${res.customer.exp}</b>`, null);
+      }
       return true;
     }
 
@@ -883,6 +1443,7 @@ async function adminCommand(env, chat, text) {
       c.active = cmd === '/unban';
       await putJSON(env, custKey(h), c);
       const pub = await publish(env);
+      await logAdmin(env, from.id, `${cmd} ${code}`);
       await say(env, chat, (c.active ? '✅ فعال شد: ' : '⛔️ باطل شد: ') + `<code>${c.code}</code>` +
         (pub.ok ? '' : '\n⚠️ انتشار نشد — collect-configs.'));
       return true;
@@ -898,6 +1459,7 @@ async function adminCommand(env, chat, text) {
       c.exp = exp; c.active = true;
       await putJSON(env, custKey(h), c);
       const pub = await publish(env);
+      await logAdmin(env, from.id, `/setexp ${code} ${exp}`);
       await say(env, chat, `تا <b>${exp}</b> تنظیم شد.` + (pub.ok ? '' : '\n⚠️ انتشار نشد.'), null);
       return true;
     }
@@ -926,17 +1488,33 @@ async function adminCommand(env, chat, text) {
 
     case '/price': {
       const days = Number(args[0]);
-      const amount = Number(args[1]);
-      if (!DAYS.includes(days) || !amount) { await say(env, chat, 'قالب: /price 30 250000', null); return true; }
+      const amount = Number(enDigits(args[1] || ''));
+      if (!days || days < 1 || days > 3650 || !amount) { await say(env, chat, 'قالب: /price 30 250000 (روز تازه هم می‌شود ساخت)', null); return true; }
       cfg.prices = cfg.prices || {};
       cfg.prices[String(days)] = amount;
       await putJSON(env, 'cfg', cfg);
+      await logAdmin(env, from.id, `/price ${days} ${amount}`);
       await say(env, chat, `قیمت ${faNum(days)} روز = ${money(amount)}`, null);
       return true;
     }
 
+    case '/plan': {
+      const days = Number(args[0]);
+      const onoff = args[1];
+      if (!planDays(cfg).includes(days) || !['on', 'off'].includes(onoff)) {
+        await say(env, chat, 'قالب: /plan 30 off (پنهان) یا /plan 30 on (نمایش)', null); return true;
+      }
+      cfg.hidden = (cfg.hidden || []).filter((d) => d !== days);
+      if (onoff === 'off') cfg.hidden.push(days);
+      await putJSON(env, 'cfg', cfg);
+      await logAdmin(env, from.id, `/plan ${days} ${onoff}`);
+      await say(env, chat, `پلن ${faNum(days)} روز ${onoff === 'off' ? 'پنهان شد 🙈' : 'نمایش داده می‌شود 👁'}`, null);
+      return true;
+    }
+
     case '/prices': {
-      const rows = DAYS.map((d) => `${faNum(d)} روز: ${money(cfg.prices[String(d)] ?? DEFAULT_PRICES[String(d)])}`);
+      const rows = planDays(cfg).map((d) => `${faNum(d)} روز: ${money(cfg.prices[String(d)] ?? DEFAULT_PRICES[String(d)])}` +
+        ((cfg.hidden || []).includes(d) ? ' (پنهان)' : ''));
       await say(env, chat, '<b>قیمت‌ها</b>\n' + rows.join('\n') +
         `\n\nکارت: <code>${esc(cfg.card || '—')}</code> — ${esc(cfg.cardName || '')}`, null);
       return true;
@@ -945,6 +1523,7 @@ async function adminCommand(env, chat, text) {
     case '/card': {
       cfg.card = args.join(' ');
       await putJSON(env, 'cfg', cfg);
+      await logAdmin(env, from.id, '/card changed');
       await say(env, chat, 'کارت ثبت شد: <code>' + esc(cfg.card) + '</code>', null);
       return true;
     }
@@ -952,12 +1531,182 @@ async function adminCommand(env, chat, text) {
     case '/cardname': {
       cfg.cardName = args.join(' ');
       await putJSON(env, 'cfg', cfg);
+      await logAdmin(env, from.id, '/cardname changed');
       await say(env, chat, 'به نام: <b>' + esc(cfg.cardName) + '</b>', null);
+      return true;
+    }
+
+    case '/credit':
+    case '/refund': {
+      const id = args[0];
+      const amount = Number(enDigits(args[1] || ''));
+      if (!id || !amount || amount <= 0) { await say(env, chat, `قالب: ${cmd} &lt;id&gt; &lt;مبلغ&gt;`, null); return true; }
+      const u = await getUser(env, id);
+      u.wallet += amount;
+      await saveUser(env, u);
+      await recordTx(env, {
+        tg: id, kind: cmd === '/refund' ? 'refund' : 'credit', amount,
+        method: 'admin', note: args.slice(2).join(' '),
+      });
+      await logAdmin(env, from.id, `${cmd} +${amount} for ${id}`);
+      await say(env, chat, `${cmd === '/refund' ? '↩️ بازگشت وجه' : '🎁 اعتبار'}: ${money(amount)} به کیف پول <code>${id}</code> رفت.\nموجودی: ${money(u.wallet)}`, null);
+      await say(env, id, `${cmd === '/refund' ? '↩️ <b>بازگشت وجه</b>' : '🎁 <b>اعتبار هدیه</b>'}: ${money(amount)} به کیف پولت اضافه شد.\nموجودی: <b>${money(u.wallet)}</b>`, KB.menu());
+      return true;
+    }
+
+    case '/disc': {
+      const sub = args[0];
+      if (sub === 'new') {
+        const code = (args[1] || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        const vRaw = args[2] || '';
+        const maxUses = Number(args[3] || 0);
+        const percent = vRaw.endsWith('%');
+        const value = Number(enDigits(vRaw.replace('%', '')));
+        if (!code || !value || value <= 0 || (percent && value > 90)) {
+          await say(env, chat, 'قالب: /disc new NOROZ 20% 50 (درصدی) یا /disc new YALDA 50000 100 (مبلغی)', null);
+          return true;
+        }
+        await putJSON(env, 'disc:' + code, { code, type: percent ? 'percent' : 'fixed', value, maxUses, used: 0, active: true });
+        await logAdmin(env, from.id, `/disc new ${code} ${vRaw}`);
+        await say(env, chat, `🏷 کد تخفیف <code>${code}</code> ساخته شد — ${percent ? faNum(value) + '٪' : money(value)}${maxUses ? ' · سقف ' + faNum(maxUses) + ' بار' : ''}`, null);
+        return true;
+      }
+      if (sub === 'list') {
+        const keys = await listKeys(env, 'disc:');
+        if (!keys.length) { await say(env, chat, 'کد تخفیفی نیست.', null); return true; }
+        const lines = [];
+        for (const k of keys) {
+          const d = await getJSON(env, k, null);
+          if (d) lines.push(`<code>${d.code}</code> — ${d.type === 'percent' ? faNum(d.value) + '٪' : money(d.value)} — استفاده ${faNum(d.used || 0)}${d.maxUses ? '/' + faNum(d.maxUses) : ''}${d.active === false ? ' ⛔️' : ''}`);
+        }
+        await say(env, chat, lines.join('\n'), null);
+        return true;
+      }
+      if (sub === 'del') {
+        await env.DB.delete('disc:' + (args[1] || '').toUpperCase());
+        await logAdmin(env, from.id, `/disc del ${args[1]}`);
+        await say(env, chat, 'حذف شد.', null);
+        return true;
+      }
+      if (sub === 'off' || sub === 'on') {
+        const d = await getJSON(env, 'disc:' + (args[1] || '').toUpperCase(), null);
+        if (!d) { await say(env, chat, 'پیدا نشد.', null); return true; }
+        d.active = sub === 'on';
+        await putJSON(env, 'disc:' + d.code, d);
+        await logAdmin(env, from.id, `/disc ${sub} ${d.code}`);
+        await say(env, chat, d.active ? 'فعال شد ✅' : 'غیرفعال شد ⛔️', null);
+        return true;
+      }
+      await say(env, chat, '/disc new|list|del|off|on', null);
+      return true;
+    }
+
+    case '/txs': {
+      const n = Math.min(30, Number(args[0] || 10));
+      const keys = (await listKeys(env, 'tx:')).slice(-n).reverse();
+      if (!keys.length) { await say(env, chat, 'تراکنشی نیست.', null); return true; }
+      const lines = [];
+      for (const k of keys) {
+        const t = await getJSON(env, k, null);
+        if (!t) continue;
+        const d = new Date(t.ts).toISOString().slice(0, 16).replace('T', ' ');
+        lines.push(`${TX_FA[t.kind] || t.kind} — ${money(t.amount)} — id ${t.tg || '—'} — ${t.method || ''} — ${d}`);
+      }
+      await say(env, chat, lines.join('\n'), null);
+      return true;
+    }
+
+    case '/report': {
+      const sums = await salesReport(env);
+      const lines = Object.entries(sums).map(([p, s]) =>
+        `<b>${p}</b>: فروش ${money(s.sale)} · شارژ ${money(s.topup)} · بازگشت ${money(s.refund)} · ${faNum(s.n)} تراکنش`);
+      await say(env, chat, '📈 <b>گزارش فروش</b>\n\n' + lines.join('\n'), null);
+      return true;
+    }
+
+    case '/users': {
+      const n = Math.min(30, Number(args[0] || 10));
+      const keys = await listKeys(env, 'u:');
+      const users = [];
+      for (const k of keys) { const u = await getJSON(env, k, null); if (u) users.push(u); }
+      users.sort((a, b) => String(b.joined || '').localeCompare(String(a.joined || '')));
+      const lines = users.slice(0, n).map((u) =>
+        `<code>${u.id}</code> — ${esc(u.name || '—')} — 💰 ${money(u.wallet)}${u.banned ? ' ⛔️' : ''}${u.autoRenew ? ' 🔁' : ''}`);
+      await say(env, chat, `👥 <b>${faNum(users.length)} کاربر</b>\n\n` + (lines.join('\n') || 'خالی'), null);
+      return true;
+    }
+
+    case '/user': {
+      const id = args[0];
+      if (!id) { await say(env, chat, 'قالب: /user &lt;id&gt;', null); return true; }
+      const u = await getUser(env, id);
+      const mine = await getJSON(env, 'tg:' + id, []);
+      const codes = [];
+      for (const h of mine) {
+        const c = await getJSON(env, custKey(h), null);
+        if (c) codes.push(`<code>${c.code}</code> — تا ${c.exp}${c.active === false ? ' ⛔️' : ''}`);
+      }
+      const txs = await userTxs(env, id, 5);
+      await say(env, chat,
+        `👤 <b>${esc(u.name || '—')}</b> @${esc(u.username || '—')}\nid: <code>${u.id}</code> — عضویت ${u.joined || '—'}\n` +
+        `💰 ${money(u.wallet)} — ${u.banned ? '⛔️ مسدود' : '✅ آزاد'} — تمدید خودکار ${u.autoRenew ? '🔁' : '—'}\n\n` +
+        (codes.join('\n') || 'اشتراکی ندارد') + '\n\n' +
+        (txs.map((t) => `${TX_FA[t.kind] || t.kind} ${money(t.amount)}`).join('\n') || 'تراکنشی ندارد'), null);
+      return true;
+    }
+
+    case '/banuser':
+    case '/unbanuser': {
+      const id = args[0];
+      if (!id) { await say(env, chat, `قالب: ${cmd} &lt;id&gt;`, null); return true; }
+      const u = await getUser(env, id);
+      u.banned = cmd === '/banuser';
+      await saveUser(env, u);
+      await logAdmin(env, from.id, `${cmd} ${id}`);
+      await say(env, chat, u.banned ? `⛔️ کاربر ${id} مسدود شد.` : `✅ کاربر ${id} آزاد شد.`, null);
+      return true;
+    }
+
+    case '/reply': {
+      const id = args[0];
+      const body = args.slice(1).join(' ');
+      if (!id || !body) { await say(env, chat, 'قالب: /reply &lt;id&gt; &lt;متن&gt;', null); return true; }
+      await say(env, id, '🎧 <b>پاسخ پشتیبانی:</b>\n\n' + esc(body), KB.menu());
+      await logAdmin(env, from.id, 'reply to ' + id);
+      await say(env, chat, 'فرستاده شد ✅', null);
+      return true;
+    }
+
+    case '/outage': {
+      const body = args.join(' ');
+      if (!body) { await say(env, chat, 'قالب: /outage &lt;متن&gt; یا /outage off', null); return true; }
+      cfg.outage = body === 'off' ? '' : body.slice(0, 200);
+      await putJSON(env, 'cfg', cfg);
+      await logAdmin(env, from.id, '/outage ' + (cfg.outage || 'off'));
+      const keys = await listKeys(env, 'tg:');
+      let sent = 0;
+      for (const k of keys) {
+        const r = await say(env, k.slice(3), cfg.outage ? '⚠️ <b>اختلال:</b> ' + esc(cfg.outage) : '✅ اختلال برطرف شد.', null);
+        if (r.ok) sent++;
+      }
+      await say(env, chat, `به ${faNum(sent)} نفر اطلاع داده شد.`, null);
+      return true;
+    }
+
+    case '/log': {
+      const n = Math.min(30, Number(args[0] || 12));
+      const log = (await getJSON(env, 'alog', [])).slice(-n).reverse();
+      if (!log.length) { await say(env, chat, 'گزارشی نیست.', null); return true; }
+      await say(env, chat, log.map((e) => {
+        const d = new Date(e.ts).toISOString().slice(5, 16).replace('T', ' ');
+        return `${d} — ${e.who} — ${esc(e.act)}`;
+      }).join('\n'), null);
       return true;
     }
 
     case '/publish': {
       const pub = await publish(env);
+      await logAdmin(env, from.id, '/publish');
       await say(env, chat, pub.ok
         ? `users.json ساخته شد — ${faNum(pub.count)} کلید.\nحالا GitHub → Actions → <b>collect-configs</b> → Run workflow.`
         : '⚠️ ' + esc(pub.why || 'خطا'), null);
@@ -967,11 +1716,14 @@ async function adminCommand(env, chat, text) {
     case '/export': {
       if (args[0] !== env.PANEL_PASS) { await say(env, chat, 'رمز پنل لازم است: /export &lt;PANEL_PASS&gt;', null); return true; }
       const list = await allCustomers(env);
-      const doc = JSON.stringify({ version: 3, saved: new Date().toISOString(), customers: list }, null, 1);
+      const users = [];
+      for (const k of await listKeys(env, 'u:')) { const u = await getJSON(env, k, null); if (u) users.push(u); }
+      const doc = JSON.stringify({ version: 4, saved: new Date().toISOString(), customers: list, users }, null, 1);
       const fd = new FormData();
       fd.append('chat_id', chat);
       fd.append('document', new Blob([doc], { type: 'application/json' }), 'jungleman-backup.json');
       await fetch(`${API}${env.BOT_TOKEN}/sendDocument`, { method: 'POST', body: fd });
+      await logAdmin(env, from.id, '/export');
       return true;
     }
 
@@ -985,6 +1737,7 @@ async function adminCommand(env, chat, text) {
         const r = await say(env, chatId, '📣 ' + esc(text2), null);
         if (r.ok) sent++;
       }
+      await logAdmin(env, from.id, '/broadcast ' + text2.slice(0, 60));
       await say(env, chat, `به ${faNum(sent)} نفر فرستادم.`, null);
       return true;
     }

@@ -5,7 +5,7 @@
  *
  * No dependencies. Exit code 0 = everything green.
  */
-import worker, { sha256, rtl, DAYS, newCode, normalizeCode } from '../worker.js';
+import worker, { sha256, rtl, DAYS, newCode, normalizeCode, addDaysIso, daysLeft } from '../worker.js';
 
 // ---------------------------------------------------------------- fake KV
 class KV {
@@ -95,7 +95,7 @@ await post(msg(555, '/start'));
 const startText = lastText();
 ok('/start is a tidy RTL bubble', startText.startsWith('\u200F') &&
   startText.split('\n').filter((l) => l.trim()).every((l) => l.startsWith('\u200F')));
-ok('menu has 6 buttons', kbFlat(last('sendMessage').body).length === 6, kbFlat(last('sendMessage').body).length);
+ok('menu has 8 buttons', kbFlat(last('sendMessage').body).length === 8, kbFlat(last('sendMessage').body).length);
 ok('buttons carry a right-to-left mark', kbFlat(last('sendMessage').body).every((b) => b.text.startsWith('\u200F')));
 
 // ---------------------------------------------------------------- buy flow
@@ -177,8 +177,8 @@ await post(msg(555, '/guide'));
 const photos = calls.filter((c) => c.method === 'sendPhoto');
 ok('guide sends five pictures', photos.length === 5, photos.length);
 ok('every step has a Persian caption', photos.every((p) => /قدم/.test(p.body.caption)));
-ok('first run uses public URLs', String(photos[0].body.photo).includes('/bot/guide/step1.png'), photos[0].body.photo);
-ok('file ids are cached for later', !!(await env.DB.get('g:1')));
+ok('first run uses public URLs', String(photos[0].body.photo).includes('/bot/guide/step1.jpg'), photos[0].body.photo);
+ok('file ids are cached for later', !!(await env.DB.get('g:v2:1')));
 calls.length = 0;
 await post(msg(556, '/guide'));
 ok('second run reuses the cached file id', calls.filter((c) => c.method === 'sendPhoto')[0].body.photo === 'p_' + 23 ||
@@ -218,6 +218,151 @@ ok('import merges, skips duplicates', /<b>۲<\/b> کد تازه/.test(lastText()
 const afterImport = JSON.parse(ghFile);
 ok('lowercase codes are normalized', afterImport.keys.some((k) => k.h === hEEEE));
 ok('imported inactive stays inactive', afterImport.keys.find((k) => k.h === hEEEE).active === false);
+
+// ---------------------------------------------------------------- wallet + instant delivery
+console.log('--- wallet, top-up, instant pay');
+await post(msg(600, '/start'));
+await post(cb(600, 'm:wallet'));
+ok('wallet shows balance', /موجودی/.test(lastText()));
+await post(cb(600, 'w:top'));
+await post(msg(600, '۵۰۰۰۰۰'));   // Persian digits accepted
+const topPay = lastText();
+ok('top-up asks for card payment', /۵۰۰٬۰۰۰/.test(topPay) && /6037-1111/.test(topPay), topPay.replace(/\s+/g, ' ').slice(0, 60));
+const topId = topPay.match(/<code>(o[a-z0-9]+)<\/code>/)[1];
+await post({ message: { message_id: 9, chat: { id: 600 }, from: { id: 600 }, photo: [{ file_id: 'TOP' }] } });
+calls.length = 0;
+await post(cb(999, 'ap:' + topId, 999));
+const u600 = JSON.parse(await env.DB.get('u:600'));
+ok('top-up credits the wallet', u600.wallet === 500000, u600.wallet);
+ok('user is told the wallet is charged', calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '600' && /شارژ شد/.test(c.body.text)));
+
+await post(cb(600, 'm:buy'));
+await post(cb(600, 'b:new:1'));
+await post(msg(600, 'wallet_buyer'));
+const payBtns = kbFlat(last('sendMessage').body);
+ok('wallet-pay button offered when balance covers price', payBtns.some((b) => b.callback_data.startsWith('w:pay:')));
+const wOrder = lastText().match(/<code>(o[a-z0-9]+)<\/code>/)[1];
+calls.length = 0;
+await post(cb(600, 'w:pay:' + wOrder));
+ok('wallet pay delivers the code instantly', calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '600' && codeRe.test(c.body.text)));
+const u600b = JSON.parse(await env.DB.get('u:600'));
+ok('wallet debited exactly the price', u600b.wallet === 480000, u600b.wallet);
+ok('no open order left after instant pay', !(await env.DB.get('open:600')));
+
+// ---------------------------------------------------------------- discounts
+console.log('--- discount codes');
+await post(msg(999, '/disc new TEST20 20% 5'));
+ok('discount created', /TEST20/.test(lastText()));
+await post(cb(610, 'm:buy'));
+await post(cb(610, 'b:new:30'));
+await post(msg(610, 'disc_buyer'));
+const dOrder = lastText().match(/<code>(o[a-z0-9]+)<\/code>/)[1];
+await post(cb(610, 'd:ask:' + dOrder));
+calls.length = 0;
+await post(msg(610, 'TEST20'));
+ok('discount reduces the price 20%', calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '610' && /۲۰۰٬۰۰۰/.test(c.body.text)));
+ok('usage counted only after payment', (JSON.parse(await env.DB.get('disc:TEST20')).used || 0) === 0);
+await post({ message: { message_id: 11, chat: { id: 610 }, from: { id: 610 }, photo: [{ file_id: 'DR' }] } });
+await post(cb(999, 'ap:' + dOrder, 999));
+ok('usage counted on approval', JSON.parse(await env.DB.get('disc:TEST20')).used === 1);
+
+// ---------------------------------------------------------------- duplicate orders
+console.log('--- duplicate orders blocked');
+await post(cb(620, 'm:buy'));
+await post(cb(620, 'b:new:30'));
+await post(msg(620, 'first'));
+const openId = lastText().match(/<code>(o[a-z0-9]+)<\/code>/)[1];
+calls.length = 0;
+await post(cb(620, 'm:buy'));
+const blockedTxt = (last('editMessageText') || last('sendMessage')).body.text;
+ok('second buy is blocked while an order is open', /سفارش باز/.test(blockedTxt), blockedTxt.replace(/\s+/g, ' ').slice(0, 50));
+await post(cb(620, 'x:order:' + openId));
+ok('cancel clears the open order', !(await env.DB.get('open:620')));
+
+// ---------------------------------------------------------------- tickets
+console.log('--- support tickets');
+await post(cb(630, 'm:support'));
+calls.length = 0;
+await post(msg(630, 'سلام، وصل نمیشه'));
+const tk = calls.find((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '999' && /تیکت/.test(c.body.text));
+ok('ticket forwarded to admin', !!tk);
+const tkMsgId = calls.indexOf(tk) + 1;   // fake Telegram: message_id = calls.length
+calls.length = 0;
+await post({ message: { message_id: 50, chat: { id: 999 }, from: { id: 999 }, text: 'UPDATE را بزن دوست من', reply_to_message: { message_id: tkMsgId } } });
+ok('admin reply reaches the customer', calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '630' && /پاسخ پشتیبانی/.test(c.body.text)));
+
+// ---------------------------------------------------------------- user ban + money admin
+console.log('--- user ban + money admin');
+await post(msg(999, '/banuser 640'));
+calls.length = 0;
+await post(msg(640, '/start'));
+ok('banned user gets one clear sentence', /مسدود/.test(lastText()) && !/جنگل‌من/.test(lastText()));
+await post(msg(999, '/unbanuser 640'));
+calls.length = 0;
+await post(msg(640, '/start'));
+ok('unban restores the menu', kbFlat(last('sendMessage').body).length === 8);
+await post(msg(999, '/refund 600 10000'));
+ok('refund credits wallet', JSON.parse(await env.DB.get('u:600')).wallet === 490000);
+calls.length = 0; await post(msg(999, '/report'));
+ok('/report sums sales', /گزارش فروش/.test(lastText()) && /فروش/.test(lastText()));
+calls.length = 0; await post(msg(999, '/txs'));
+ok('/txs lists transactions', /شارژ کیف پول|خرید/.test(lastText()));
+calls.length = 0; await post(msg(999, '/users'));
+ok('/users lists registered users', /کاربر/.test(lastText()));
+calls.length = 0; await post(msg(999, '/log'));
+ok('/log shows admin activity', /approved|topup|refund/.test(lastText()));
+
+// ---------------------------------------------------------------- outage + plans
+console.log('--- outage + plan management');
+await post(msg(999, '/outage سرورهای ترکیه قطع است'));
+ok('/info carries the outage notice', /ترکیه/.test((await (await GET('/info')).json()).outage || ''));
+await post(msg(999, '/outage off'));
+ok('outage cleared', ((await (await GET('/info')).json()).outage || '') === '');
+await post(msg(999, '/price 45 320000'));
+await post(cb(650, 'm:buy'));
+ok('custom 45-day plan appears', kbFlat(last('editMessageText').body).some((b) => b.callback_data === 'b:new:45'));
+await post(msg(999, '/plan 45 off'));
+await post(cb(650, 'm:buy'));
+ok('hidden plan disappears', !kbFlat(last('editMessageText').body).some((b) => b.callback_data === 'b:new:45'));
+await post(msg(999, '/plan 45 on'));
+
+// ---------------------------------------------------------------- helper roles
+console.log('--- helper roles');
+env.HELPERS = '700';
+await post(cb(660, 'm:buy'));
+await post(cb(660, 'b:new:5'));
+await post(msg(660, 'helper_test'));
+const hOrder = lastText().match(/<code>(o[a-z0-9]+)<\/code>/)[1];
+calls.length = 0;
+await post(cb(700, 'ap:' + hOrder, 700));
+ok('helper can approve orders', calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '660' && codeRe.test(c.body.text)));
+calls.length = 0;
+await post(msg(700, '/ban JM-AAAA-BBBB-CCCD'));
+ok('helper cannot ban codes', /فقط برای مالک/.test(lastText()));
+delete env.HELPERS;
+
+// ---------------------------------------------------------------- cron
+console.log('--- cron: reminders, auto-renew, backup');
+const code777 = newCode();
+const h777 = await sha256(code777);
+await env.DB.put('c:' + h777, JSON.stringify({ code: code777, h: h777, exp: addDaysIso(1), active: true, name: 'cron777', tg: '777', price: 0, created: '2026-11-01', lastDays: 30 }));
+await env.DB.put('u:777', JSON.stringify({ id: '777', name: 'cron', wallet: 0, banned: false, autoRenew: false, joined: '2026-11-01' }));
+const code888 = newCode();
+const h888 = await sha256(code888);
+await env.DB.put('c:' + h888, JSON.stringify({ code: code888, h: h888, exp: addDaysIso(1), active: true, name: 'cron888', tg: '888', price: 0, created: '2026-11-01', lastDays: 30 }));
+await env.DB.put('u:888', JSON.stringify({ id: '888', name: 'auto', wallet: 300000, banned: false, autoRenew: true, joined: '2026-11-01' }));
+await env.DB.delete('backup:last');
+calls.length = 0;
+await worker.scheduled({ cron: '0 * * * *' }, env, { waitUntil: () => {} });
+ok('expiry reminder sent', calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '777' && /روز/.test(c.body.text)));
+ok('auto-renew extended the code', daysLeft(JSON.parse(await env.DB.get('c:' + h888)).exp) >= 30);
+ok('auto-renew debited the wallet', JSON.parse(await env.DB.get('u:888')).wallet === 50000);
+ok('daily backup document sent to admin', calls.some((c) => c.method === 'sendDocument'));
+ok('snapshot kept in KV', !!(await env.DB.get('snapshot')));
+calls.length = 0;
+await worker.scheduled({ cron: '0 * * * *' }, env, { waitUntil: () => {} });
+ok('reminder is not repeated', !calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '777'));
+ok('backup is once per day', !calls.some((c) => c.method === 'sendDocument'));
 
 // ---------------------------------------------------------------- scale
 console.log('--- scale');
