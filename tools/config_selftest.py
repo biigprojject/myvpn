@@ -144,8 +144,12 @@ def check(core, cfg, label):
         path = fh.name
     res = subprocess.run([str(core), "check", "-c", path], capture_output=True, text=True)
     if res.returncode != 0:
-        tail = (res.stderr or res.stdout).strip().splitlines()[-1] if (res.stderr or res.stdout) else "?"
+        out = (res.stderr or res.stdout).strip()
+        tail = out.splitlines()[-1] if out else "?"
         print(f"  ✗ {label}: {tail}")
+        # surface the rejection as a GitHub annotation so it is readable even
+        # when the raw CI log cannot be fetched
+        print(f"::error::{label}: {tail}")
         return False
     print(f"  ✓ {label}")
     Path(path).unlink(missing_ok=True)
