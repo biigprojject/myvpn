@@ -79,35 +79,69 @@ object ConfigBuilder {
             .put("final", if (stage <= 1) TAG_DNS_REMOTE else TAG_DNS_LOCAL)
     }
 
-    private fun inbounds(): JSONArray = JSONArray()
-        // TUN: everything on the phone goes through us
-        .put(JSONObject()
+    private fun inbounds(appsMode: String = "off", apps: List<String> = emptyList()): JSONArray {
+        val tun = JSONObject()
             .put("type", "tun").put("tag", "tun-in")
             .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
             .put("mtu", 9000).put("auto_route", true).put("strict_route", false)
             .put("stack", "gvisor")
             .put("endpoint_independent_nat", true)
-            .put("udp_timeout", "5m"))
-        // local mixed port: health probe, exit-IP readout, and other apps
-        .put(JSONObject()
-            .put("type", "mixed").put("tag", "mixed-in")
-            .put("listen", "127.0.0.1").put("listen_port", MIXED_PORT))
+            .put("udp_timeout", "5m")
+        // 3 Pro: per-app proxy. "allow" = only these apps use the tunnel,
+        // "deny" = these apps stay on the normal internet.
+        if (appsMode != "off" && apps.isNotEmpty()) {
+            val arr = JSONArray()
+            apps.forEach { arr.put(it) }
+            tun.put(if (appsMode == "allow") "include_package" else "exclude_package", arr)
+        }
+        return JSONArray()
+            .put(tun)
+            // local mixed port: health probe, exit-IP readout, and other apps
+            .put(JSONObject()
+                .put("type", "mixed").put("tag", "mixed-in")
+                .put("listen", "127.0.0.1").put("listen_port", MIXED_PORT))
+    }
 
-    private fun wrap(outbounds: JSONArray, finalTag: String, stage: Int): String = JSONObject()
-        .put("log", JSONObject().put("level", "info").put("timestamp", true))
-        .put("dns", dns(finalTag, stage))
-        .put("inbounds", inbounds())
-        .put("outbounds", outbounds)
-        .put("route", JSONObject()
+    private fun wrap(
+        outbounds: JSONArray,
+        finalTag: String,
+        stage: Int,
+        routing: String = "all",
+        appsMode: String = "off",
+        apps: List<String> = emptyList()
+    ): String {
+        val rules = JSONArray()
+            .put(JSONObject().put("action", "sniff"))
+            // every DNS query goes through the tunnel: no poisoned answers
+            .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
+            .put(JSONObject().put("action", "resolve"))
+        val route = JSONObject()
             .put("default_domain_resolver", TAG_DNS_LOCAL)
             .put("auto_detect_interface", true)
-            .put("rules", JSONArray()
-                .put(JSONObject().put("action", "sniff"))
-                // every DNS query goes through the tunnel: no poisoned answers
-                .put(JSONObject().put("protocol", "dns").put("action", "hijack-dns"))
-                .put(JSONObject().put("action", "resolve")))
-            .put("final", finalTag))
-        .toString()
+        // 3 Pro routing: keep local / Iranian traffic on the normal internet
+        if (routing == "bypasslan") {
+            rules.put(JSONObject().put("ip_is_private", true).put("action", "route").put("outbound", "direct"))
+        } else if (routing == "bypassiran") {
+            rules.put(JSONObject().put("ip_is_private", true).put("action", "route").put("outbound", "direct"))
+            rules.put(JSONObject().put("rule_set", JSONArray().put("geoip-ir").put("geosite-ir"))
+                .put("action", "route").put("outbound", "direct"))
+            route.put("rule_set", JSONArray()
+                .put(JSONObject().put("type", "remote").put("tag", "geoip-ir").put("format", "binary")
+                    .put("url", "https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/geoip-ir.srs")
+                    .put("download_detour", finalTag))
+                .put(JSONObject().put("type", "remote").put("tag", "geosite-ir").put("format", "binary")
+                    .put("url", "https://raw.githubusercontent.com/Chocolate4U/Iran-sing-box-rules/rule-set/geosite-ir.srs")
+                    .put("download_detour", finalTag)))
+        }
+        route.put("rules", rules).put("final", finalTag)
+        return JSONObject()
+            .put("log", JSONObject().put("level", "info").put("timestamp", true))
+            .put("dns", dns(finalTag, stage))
+            .put("inbounds", inbounds(appsMode, apps))
+            .put("outbounds", outbounds)
+            .put("route", route)
+            .toString()
+    }
 
     private fun selector(members: JSONArray, defaultTag: String): JSONObject = JSONObject()
         .put("type", "selector").put("tag", TAG_MAIN)
@@ -127,22 +161,25 @@ object ConfigBuilder {
         candidates: List<String>,
         pinnedIndex: Int = 0,
         aggressive: Boolean = false,
-        dnsStage: Int = 0
+        dnsStage: Int = 0,
+        routing: String = "all",
+        appsMode: String = "off",
+        apps: List<String> = emptyList()
     ): String {
         val own = ownLink?.takeIf { it.isNotBlank() }?.let { tagged(TAG_OWN, it) }
 
         if (mode == MODE_STABLE) {
             val link = candidates.getOrNull(pinnedIndex) ?: candidates.firstOrNull()
-                ?: return emptySafe(own, dnsStage)
-            val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage)
+                ?: return emptySafe(own, dnsStage, routing, appsMode, apps)
+            val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage, routing, appsMode, apps)
             val list = JSONArray()
             if (own != null) list.put(frag(own, aggressive))
             list.put(frag(pinned, aggressive))
             list.put(JSONObject().put("type", "direct").put("tag", "direct"))
-            return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage)
+            return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage, routing, appsMode, apps)
         }
 
-        if (mode == MODE_EMERGENCY) return buildEmergency(own, candidates, aggressive, dnsStage)
+        if (mode == MODE_EMERGENCY) return buildEmergency(own, candidates, aggressive, dnsStage, routing, appsMode, apps)
 
         // ---- fast
         val outbounds = JSONArray()
@@ -160,7 +197,7 @@ object ConfigBuilder {
                 members.put(tag)
             }
         }
-        if (members.length() == 0) return emptySafe(own, dnsStage)
+        if (members.length() == 0) return emptySafe(own, dnsStage, routing, appsMode, apps)
 
         outbounds.put(urltest(members, 25))
         // every server is a member, so the app can pin one by hand; the urltest
@@ -170,10 +207,18 @@ object ConfigBuilder {
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(outbounds, TAG_MAIN, dnsStage)
+        return wrap(outbounds, TAG_MAIN, dnsStage, routing, appsMode, apps)
     }
 
-    private fun buildEmergency(own: JSONObject?, candidates: List<String>, aggressive: Boolean, dnsStage: Int): String {
+    private fun buildEmergency(
+        own: JSONObject?,
+        candidates: List<String>,
+        aggressive: Boolean,
+        dnsStage: Int,
+        routing: String = "all",
+        appsMode: String = "off",
+        apps: List<String> = emptyList()
+    ): String {
         val outbounds = JSONArray()
         val members = JSONArray()
 
@@ -198,7 +243,7 @@ object ConfigBuilder {
             outbounds.put(chained(obA, detour, "chain$i"))
             members.put("chain$i")
         }
-        if (members.length() == 0) return emptySafe(own, dnsStage)
+        if (members.length() == 0) return emptySafe(own, dnsStage, routing, appsMode, apps)
 
         outbounds.put(urltest(members, 100))
         val selMembers = JSONArray()
@@ -206,14 +251,20 @@ object ConfigBuilder {
         selMembers.put(TAG_AUTO)
         outbounds.put(selector(selMembers, if (own != null) TAG_OWN else TAG_AUTO))
         outbounds.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(outbounds, TAG_MAIN, dnsStage)
+        return wrap(outbounds, TAG_MAIN, dnsStage, routing, appsMode, apps)
     }
 
     /** Nothing to route with: still produce a valid config (direct only). */
-    private fun emptySafe(own: JSONObject?, stage: Int = 0): String {
+    private fun emptySafe(
+        own: JSONObject?,
+        stage: Int = 0,
+        routing: String = "all",
+        appsMode: String = "off",
+        apps: List<String> = emptyList()
+    ): String {
         val list = JSONArray()
         if (own != null) list.put(own)
         list.put(JSONObject().put("type", "direct").put("tag", "direct"))
-        return wrap(list, if (own != null) TAG_OWN else "direct", stage)
+        return wrap(list, if (own != null) TAG_OWN else "direct", stage, routing, appsMode, apps)
     }
 }

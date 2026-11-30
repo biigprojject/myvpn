@@ -140,7 +140,10 @@ class PvVpnService : VpnService(), CommandServerHandler {
             Core.update { it.copy(mode = mode) }
             Core.log("mode $mode — ${picked.size} options${if (own != null) " + own server" else ""}")
             dnsStage = Prefs.dnsStage(this).coerceIn(0, ConfigBuilder.DNS_STAGES - 1)
-            val config = ConfigBuilder.build(mode, own, picked, pinnedIndex, aggressive, dnsStage)
+            val config = ConfigBuilder.build(
+                mode, own, picked, pinnedIndex, aggressive, dnsStage,
+                Prefs.routing(this), Prefs.appsMode(this), Prefs.apps(this)
+            )
 
             val s = Libbox.newCommandServer(this, platform)
             s.start()
@@ -201,6 +204,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
                         totalUp = message.uplinkTotal, totalDown = message.downlinkTotal
                     )
                 }
+                notifyTraffic()
             }
 
             override fun writeGroups(groups: OutboundGroupIterator?) {
@@ -723,15 +727,39 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        val stop = PendingIntent.getService(
+            this, 1,
+            Intent(this, PvVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             Notification.Builder(this, CHANNEL_ID) else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder
-            .setContentTitle("JungleMan")
+            .setContentTitle("JungleMan 3 Pro")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(open)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect", stop)
             .setOngoing(true)
             .build()
+    }
+
+    /** live traffic in the shade, refreshed at most every 2 s */
+    @Volatile private var lastNotifAt = 0L
+    private fun notifyTraffic() {
+        val now = System.currentTimeMillis()
+        if (now - lastNotifAt < 2000) return
+        lastNotifAt = now
+        val s = Core.state.value
+        if (!s.running) return
+        val server = s.outbound.ifBlank { "auto" }
+        val text = "↓ ${human(s.downSpeed)}  ↑ ${human(s.upSpeed)}  ·  $server"
+        updateNotification(text)
+    }
+
+    private fun human(b: Long): String {
+        val kb = b / 1024.0
+        return if (kb < 1024) String.format("%.0f KB/s", kb) else String.format("%.1f MB/s", kb / 1024)
     }
 
     private fun updateNotification(text: String) {

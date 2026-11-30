@@ -87,4 +87,20 @@ object Prefs {
     // ---- bookkeeping
     fun lastRefresh(ctx: Context): Long = sp(ctx).getLong("last_refresh", 0L)
     fun setLastRefresh(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_refresh", v).apply()
+
+    // ---- 3 Pro: routing ("all" | "bypasslan" | "bypassiran")
+    fun routing(ctx: Context): String = sp(ctx).getString("routing", "all") ?: "all"
+    fun setRouting(ctx: Context, v: String) = sp(ctx).edit().putString("routing", v).apply()
+
+    // ---- 3 Pro: per-app proxy ("off" | "allow" | "deny") + the package list
+    fun appsMode(ctx: Context): String = sp(ctx).getString("apps_mode", "off") ?: "off"
+    fun setAppsMode(ctx: Context, v: String) = sp(ctx).edit().putString("apps_mode", v).apply()
+    fun apps(ctx: Context): List<String> =
+        sp(ctx).getString("apps", "").orEmpty().split(',').filter { it.isNotBlank() }
+    fun setApps(ctx: Context, list: List<String>) =
+        sp(ctx).edit().putString("apps", list.joinToString(",")).apply()
+
+    // ---- 3 Pro: pure-black (AMOLED) background
+    fun amoled(ctx: Context): Boolean = sp(ctx).getBoolean("amoled", false)
+    fun setAmoled(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("amoled", v).apply()
 }

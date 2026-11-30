@@ -4,7 +4,7 @@
     same keys, same order, so a missing line fails loudly instead of silently.
 -->
 <resources>
-    <string name="app_name">JungleMan</string>
+    <string name="app_name">JungleMan 3 Pro</string>
 
     <!-- ===== header -->
     <string name="brand_name">JUNGLEMAN VPN</string>
@@ -15,7 +15,7 @@
     <string name="menu_close">Close</string>
 
     <!-- ===== plan chip + states -->
-    <string name="chip_pro">PRO</string>
+    <string name="chip_pro">3 PRO</string>
     <string name="chip_no_code">NO CODE</string>
     <string name="chip_blocked">BLOCKED</string>
     <string name="chip_expired">EXPIRED</string>
@@ -144,4 +144,20 @@
     <string name="e_verify_needed">Press UPDATE once with internet so the server confirms this code</string>
     <string name="e_verify_stale">3 days with no server check — connect to internet once and press UPDATE</string>
     <string name="t_test_done">Test finished — open SHARE LOG to see where it broke</string>
+
+    <!-- ===== 3 Pro ===== -->
+    <string name="sec_routing">ROUTING</string>
+    <string name="route_all">Proxy all</string>
+    <string name="route_lan">Bypass LAN</string>
+    <string name="route_iran">Bypass Iran</string>
+    <string name="apps_btn">📱 Per-app proxy</string>
+    <string name="amoled">Pure black (AMOLED)</string>
+    <string name="server_picker">Choose a server</string>
+    <string name="auto_best">⚡ Auto — fastest healthy</string>
+    <string name="apps_title">Per-app proxy</string>
+    <string name="apps_off">Off — every app uses the VPN</string>
+    <string name="apps_allow">Only the apps I pick use the VPN</string>
+    <string name="apps_deny">The apps I pick stay on normal internet</string>
+    <string name="apps_choose">Pick the apps</string>
+    <string name="apps_none">No launchable apps found</string>
 </resources>
