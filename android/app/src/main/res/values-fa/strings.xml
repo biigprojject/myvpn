@@ -4,7 +4,7 @@
     هر خطی که ترجمه نشود، انگلیسی نشان داده می‌شود (هیچ‌وقت خالی نمی‌ماند).
 -->
 <resources>
-    <string name="app_name">جنگل‌من</string>
+    <string name="app_name">جنگل‌من ۳ پرو</string>
 
     <!-- ===== هدر -->
     <string name="brand_name">جنگل‌من VPN</string>
@@ -144,4 +144,20 @@
     <string name="e_verify_needed">یک‌بار با اینترنت UPDATE بزن تا سرور این کد را تأیید کند</string>
     <string name="e_verify_stale">۳ روز است سرور چک نشده — یک‌بار اینترنت وصل کن و UPDATE بزن</string>
     <string name="t_test_done">تست تمام شد — SHARE LOG را باز کن تا ببینی کجا قطع شد</string>
+
+    <!-- ===== 3 Pro ===== -->
+    <string name="sec_routing">مسیریابی</string>
+    <string name="route_all">همه از VPN</string>
+    <string name="route_lan">عبور از LAN</string>
+    <string name="route_iran">دورزدن ایران</string>
+    <string name="apps_btn">📱 پروکسی per-app</string>
+    <string name="amoled">مشکی خالص (AMOLED)</string>
+    <string name="server_picker">انتخاب سرور</string>
+    <string name="auto_best">⚡ خودکار — سریع‌ترینِ سالم</string>
+    <string name="apps_title">پروکسی per-app</string>
+    <string name="apps_off">خاموش — همهٔ اپ‌ها از VPN</string>
+    <string name="apps_allow">فقط اپ‌هایی که انتخاب می‌کنم از VPN</string>
+    <string name="apps_deny">اپ‌هایی که انتخاب می‌کنم اینترنت عادی</string>
+    <string name="apps_choose">اپ‌ها را انتخاب کن</string>
+    <string name="apps_none">اپ قابل‌اجرا پیدا نشد</string>
 </resources>

@@ -102,6 +102,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modeHint: TextView
     private lateinit var stableRow: View
     private lateinit var pinSpinner: Spinner
+    private lateinit var routeAll: TextView
+    private lateinit var routeLan: TextView
+    private lateinit var routeIran: TextView
+    private lateinit var appsBtn: TextView
+    private lateinit var amoledBox: android.widget.CheckBox
     private lateinit var aggressiveBox: CheckBox
     private lateinit var ownLinkField: EditText
     private lateinit var saveBtn: TextView
@@ -164,6 +169,19 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         drawer = findViewById(R.id.drawer)
+        // 3 Pro: pure-black AMOLED option
+        if (Prefs.amoled(this)) {
+            val black = 0xFF000000.toInt()
+            window.decorView.setBackgroundColor(black)
+            findViewById<View>(R.id.drawer)?.setBackgroundColor(black)
+            findViewById<View>(R.id.fx)?.setBackgroundColor(black)
+            findViewById<View>(R.id.panel)?.setBackgroundColor(black)
+        }
+        routeAll = findViewById(R.id.routeAll)
+        routeLan = findViewById(R.id.routeLan)
+        routeIran = findViewById(R.id.routeIran)
+        appsBtn = findViewById(R.id.appsBtn)
+        amoledBox = findViewById(R.id.amoledBox)
         menuBtn = findViewById(R.id.menuBtn)
         closeBtn = findViewById(R.id.closeBtn)
         closeDrawerBtn = findViewById(R.id.closeDrawerBtn)
@@ -270,6 +288,19 @@ class MainActivity : AppCompatActivity() {
         modeFast.setOnClickListener { pickMode(ConfigBuilder.MODE_FAST) }
         modeStable.setOnClickListener { pickMode(ConfigBuilder.MODE_STABLE) }
         modeEmergency.setOnClickListener { pickMode(ConfigBuilder.MODE_EMERGENCY) }
+
+        // 3 Pro: routing, per-app proxy, AMOLED, and a tap-to-pick server list
+        routeAll.setOnClickListener { pickRouting("all") }
+        routeLan.setOnClickListener { pickRouting("bypasslan") }
+        routeIran.setOnClickListener { pickRouting("bypassiran") }
+        paintRouting()
+        appsBtn.setOnClickListener { showAppsDialog() }
+        amoledBox.isChecked = Prefs.amoled(this)
+        amoledBox.setOnCheckedChangeListener { _, v ->
+            Prefs.setAmoled(this, v)
+            recreate()
+        }
+        detailText.setOnClickListener { showServerPicker() }
 
         updateUrlField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -422,6 +453,110 @@ class MainActivity : AppCompatActivity() {
                 else -> R.string.hint_fast
             }
         )
+    }
+
+    // ------------------------------------------------------- 3 Pro controls
+    private fun pickRouting(r: String) {
+        Prefs.setRouting(this, r)
+        paintRouting()
+        applyAndReconnect()
+    }
+
+    private fun paintRouting() {
+        val r = Prefs.routing(this)
+        fun chip(v: TextView, on: Boolean) {
+            v.setBackgroundResource(if (on) R.drawable.jg_chip_on else R.drawable.jg_chip)
+            v.setTextColor(if (on) 0xFF8FD14F.toInt() else 0xFFB9D3C4.toInt())
+        }
+        chip(routeAll, r == "all")
+        chip(routeLan, r == "bypasslan")
+        chip(routeIran, r == "bypassiran")
+    }
+
+    /** changing routing / apps / server only takes effect on a fresh tunnel */
+    private fun applyAndReconnect() {
+        if (Core.state.value.running) {
+            toast(getString(R.string.t_mode_changed))
+            PvVpnService.stop(this)
+            uiScope.launch {
+                delay(600)
+                connect()
+            }
+        }
+    }
+
+    /** Hiddify-style server list: tap the stats line, pick Auto or one server. */
+    private fun showServerPicker() {
+        if (candidates.isEmpty()) {
+            toast(getString(R.string.configs_none))
+            return
+        }
+        val labels = ArrayList<String>()
+        labels.add(getString(R.string.auto_best))
+        candidates.forEach { link ->
+            labels.add("${LinkParser.nameOf(link).take(34)}  ·  ${LinkParser.protocolOf(link)}")
+        }
+        val checked = if (Prefs.mode(this) == ConfigBuilder.MODE_STABLE) Prefs.pinnedIndex(this) + 1 else 0
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.server_picker)
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
+                d.dismiss()
+                if (which == 0) {
+                    Prefs.setMode(this, ConfigBuilder.MODE_FAST)
+                    renderMode(ConfigBuilder.MODE_FAST)
+                } else {
+                    Prefs.setMode(this, ConfigBuilder.MODE_STABLE)
+                    Prefs.setPinnedIndex(this, which - 1)
+                    renderMode(ConfigBuilder.MODE_STABLE)
+                    loadCandidates()
+                }
+                applyAndReconnect()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Hiddify-style per-app proxy: off / only-these / except-these. */
+    private fun showAppsDialog() {
+        val pm = packageManager
+        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val pkgs = pm.queryIntentActivities(launch, 0)
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .filter { it != packageName }
+            .sorted()
+        if (pkgs.isEmpty()) {
+            toast(getString(R.string.apps_none))
+            return
+        }
+        val labels = pkgs.map {
+            runCatching { pm.getApplicationLabel(pm.getApplicationInfo(it, 0)).toString() }.getOrDefault(it)
+        }
+        val modes = arrayOf(getString(R.string.apps_off), getString(R.string.apps_allow), getString(R.string.apps_deny))
+        val cur = when (Prefs.appsMode(this)) { "allow" -> 1; "deny" -> 2; else -> 0 }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.apps_title)
+            .setSingleChoiceItems(modes, cur) { d, which ->
+                d.dismiss()
+                val mode = when (which) { 1 -> "allow"; 2 -> "deny"; else -> "off" }
+                Prefs.setAppsMode(this, mode)
+                if (mode == "off") {
+                    applyAndReconnect()
+                    return@setSingleChoiceItems
+                }
+                val selected = Prefs.apps(this).toSet()
+                val checked = BooleanArray(pkgs.size) { pkgs[it] in selected }
+                androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.apps_choose)
+                    .setMultiChoiceItems(labels.toTypedArray(), checked) { _, i, v -> checked[i] = v }
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        Prefs.setApps(this, pkgs.filterIndexed { i, _ -> checked[i] })
+                        applyAndReconnect()
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+            .show()
     }
 
     // --------------------------------------------------------------- the flow
