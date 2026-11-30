@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.PersonalVPN" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.PersonalVPN" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/lime</item>
         <item name="colorOnPrimary">@color/jink</item>
         <item name="colorSecondary">@color/lime2</item>

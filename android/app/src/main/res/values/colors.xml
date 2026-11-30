@@ -25,16 +25,16 @@
     <color name="gold">#E8B24A</color>
 
     <!-- ===== jungle 2.9.1 (lime) ===== -->
-    <color name="lime">#8FD14F</color>
-    <color name="lime2">#B1FF5C</color>
-    <color name="jbg">#07130B</color>
-    <color name="jbg_top">#0D2A14</color>
-    <color name="jbg_bottom">#050D08</color>
-    <color name="jdrawer">#0E2214</color>
-    <color name="jwhite">#F2FBF5</color>
-    <color name="jsoft">#B9D3C4</color>
-    <color name="jdim">#70FFFFFF</color>
-    <color name="jred">#FF3B30</color>
-    <color name="jamber">#FFCC55</color>
+    <color name="lime">#5FA832</color>
+    <color name="lime2">#7CC24A</color>
+    <color name="jbg">#F6F3EB</color>
+    <color name="jbg_top">#FFFFFF</color>
+    <color name="jbg_bottom">#EFEAE0</color>
+    <color name="jdrawer">#FFFFFF</color>
+    <color name="jwhite">#1E2B22</color>
+    <color name="jsoft">#4A5A50</color>
+    <color name="jdim">#701E2B22</color>
+    <color name="jred">#D3372C</color>
+    <color name="jamber">#B07C10</color>
     <color name="jink">#0B1D0E</color>
 </resources>

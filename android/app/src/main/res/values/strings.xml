@@ -160,4 +160,20 @@
     <string name="apps_deny">The apps I pick stay on normal internet</string>
     <string name="apps_choose">Pick the apps</string>
     <string name="apps_none">No launchable apps found</string>
+    <string name="sec_theme">THEME</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_light">Light</string>
+    <string name="sec_advanced">ADVANCED</string>
+    <string name="mux">Multiplexing (mux)</string>
+    <string name="scan_qr">📷 Scan QR</string>
+    <string name="show_qr">🔳 My QR</string>
+    <string name="qr_prompt">Point at a code or config QR</string>
+    <string name="qr_title">Your subscription code</string>
+    <string name="qr_no_camera">Camera permission is needed to scan</string>
+    <string name="import_code">Code imported ✅</string>
+    <string name="import_link">Own-server link imported ✅</string>
+    <string name="import_bad">That QR / link is not a code or a config</string>
+    <string name="session_line">⏱ %1$d:%2$02d  ·  ↓ %3$s  ·  ↑ %4$s</string>
+    <string name="session_idle">session — not connected</string>
 </resources>

@@ -142,7 +142,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
             dnsStage = Prefs.dnsStage(this).coerceIn(0, ConfigBuilder.DNS_STAGES - 1)
             val config = ConfigBuilder.build(
                 mode, own, picked, pinnedIndex, aggressive, dnsStage,
-                Prefs.routing(this), Prefs.appsMode(this), Prefs.apps(this)
+                Prefs.routing(this), Prefs.appsMode(this), Prefs.apps(this),
+                Prefs.dnsServer(this), Prefs.mux(this)
             )
 
             val s = Libbox.newCommandServer(this, platform)
