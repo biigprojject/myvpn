@@ -26,6 +26,12 @@ class QsTile : TileService() {
             openApp()
             return
         }
+        // same lock as the app: no live code, no tunnel — the tile just opens
+        // the app so the customer sees why
+        if (!com.personalvpn.free.core.Gate.canStart(this)) {
+            openApp()
+            return
+        }
         try {
             PvVpnService.start(this)
         } catch (t: Throwable) {

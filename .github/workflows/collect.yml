@@ -34,11 +34,15 @@ jobs:
         run: |
           python tools/collect.py \
             --limit "${{ github.event.inputs.limit || 200 }}" \
-            --workers 16 \
-            --deep 30 \
+            --workers 24 \
+            --deep 40 \
+            --max-candidates 900 \
+            --push-url "${{ secrets.WORKER_URL }}" \
+            --push-secret "${{ secrets.WORKER_SECRET }}" \
             --out data
         env:
           PYTHONUNBUFFERED: "1"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Show summary
         run: |
@@ -50,11 +54,15 @@ jobs:
 
       # Publish to an orphan `data` branch so the main branch stays clean and
       # the history of this branch stays one commit deep (no repo bloat).
+      #
+      # HARD LAYER: the config list is NOT published here any more — it goes to
+      # the seller's Worker (see --push-url above), where only a live code can
+      # fetch it. Only stats.json (hashes and counters) stays public.
       - name: Publish to data branch
         run: |
           rm -rf /tmp/publish
           mkdir -p /tmp/publish
-          cp data/best.txt data/best.json data/stats.json /tmp/publish/
+          cp data/stats.json /tmp/publish/
           cd /tmp/publish
           git init -q
           git checkout -qb data

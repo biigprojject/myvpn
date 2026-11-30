@@ -134,7 +134,8 @@ object Net {
         else URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
-        conn.instanceFollowRedirects = false
+        // a Worker on a custom domain usually answers with a 301 first
+        conn.instanceFollowRedirects = true
         conn.setRequestProperty("User-Agent", "JungleMan/1.7")
         return conn
     }

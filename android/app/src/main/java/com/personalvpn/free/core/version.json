@@ -1,6 +1,0 @@
-{
- "versionName": "2.3",
- "versionCode": 14,
- "note": "bump this file together with app/build.gradle.kts — the app reads it to tell you a newer APK exists",
- "apk": "https://github.com/biologyism/myvpn/actions/workflows/build-apk.yml"
-}

@@ -137,4 +137,11 @@
     <string name="e_update_first">Tap UPDATE first so the configs arrive</string>
     <string name="e_bot_unknown">Ask the seller for the bot address — check your internet</string>
     <string name="e_no_browser">No app could open that link</string>
+    <string name="e_code_unknown">This code is not in the seller\'s list — send him the code exactly as the bot gave it</string>
+    <string name="e_server_odd">The server answered something unexpected (%1$s) — send a screenshot to the seller</string>
+    <string name="e_server_reason">Server not reachable (%1$s) — check internet, then UPDATE again</string>
+    <string name="e_offline_lock">No internet (%1$s). This code was never confirmed online, so it stays locked — connect once with internet and press UPDATE</string>
+    <string name="e_verify_needed">Press UPDATE once with internet so the server confirms this code</string>
+    <string name="e_verify_stale">3 days with no server check — connect to internet once and press UPDATE</string>
+    <string name="t_test_done">Test finished — open SHARE LOG to see where it broke</string>
 </resources>

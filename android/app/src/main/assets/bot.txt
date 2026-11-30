@@ -1,0 +1,2 @@
+# put your bot username here, one line, e.g.  @MyShopBot
+# the green HOW TO GET button opens this bot even with no internet

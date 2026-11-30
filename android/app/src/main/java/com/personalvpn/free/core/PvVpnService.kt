@@ -431,12 +431,16 @@ class PvVpnService : VpnService(), CommandServerHandler {
             fail("Enter your subscription code (menu ☰)")
             return
         }
-        Endpoint.load(this)
-        if (!Endpoint.configured) {
+        val bases = Endpoint.load(this)
+        if (bases.isEmpty()) {
             fail("App is not set up — contact the seller")
             return
         }
-        val url = Endpoint.sub(code)
+        if (!Gate.canStart(this)) {
+            fail("Your code is not active — check it in the app")
+            return
+        }
+        val url = Endpoint.sub(bases.first(), code)
         if (refreshing) return
         if (System.currentTimeMillis() - Prefs.lastRefresh(this) < 4 * 60_000) {
             fail("No server works — tap FULL TEST")
@@ -445,7 +449,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
         refreshing = true
         scope.launch {
             Core.log("nothing works — pulling a fresh list…")
-            val links = runCatching { Sources.fetchBest(url) { Core.log(it) } }.getOrNull()
+            val links = runCatching { Sources.fetchLocked(url) { Core.log(it) } }.getOrNull()
             if (links.isNullOrEmpty()) {
                 refreshing = false
                 fail("No server works — tap FULL TEST")
