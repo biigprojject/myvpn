@@ -39,7 +39,6 @@ import com.personalvpn.free.core.Prefs
 import com.personalvpn.free.core.PvVpnService
 import com.personalvpn.free.core.Sources
 import android.graphics.Bitmap
-import android.widget.ImageView
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.journeyapps.barcodescanner.IntentIntegrator
