@@ -34,9 +34,9 @@ jobs:
         run: |
           python tools/config_selftest.py --core ./sing-box > selftest.log 2>&1 || {
             cat selftest.log
-            while IFS= read -r line; do
+            tail -n 2 selftest.log | while IFS= read -r line; do
               [ -n "$line" ] && echo "::error::$line"
-            done < selftest.log
+            done
             exit 1
           }
           cat selftest.log
