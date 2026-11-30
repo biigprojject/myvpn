@@ -89,7 +89,10 @@ def wrap(outbounds, final_tag, stage):
             "rules": [
                 {"action": "sniff"},
                 {"protocol": "dns", "action": "hijack-dns"},
-                {"action": "resolve", "server": DNS_REMOTE},
+                # exactly like ConfigBuilder.wrap: no "server" here — at DNS
+                # stage 2 the remote server does not exist, and naming it made
+                # sing-box reject every stage-2 config ("dns server not found")
+                {"action": "resolve"},
             ],
             "final": final_tag,
         },
