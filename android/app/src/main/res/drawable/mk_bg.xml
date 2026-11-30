@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- base: deep forest radiance falling off to black -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="620dp"
+                android:centerX="0.5"
+                android:centerY="-0.18"
+                android:startColor="#101E15"
+                android:centerColor="#05080A"
+                android:endColor="#020403" />
+        </shape>
+    </item>
+    <!-- aurora blobs, baked static -->
+    <item width="300dp" height="300dp" gravity="top|end" android:top="-80dp" android:right="-60dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="150dp"
+                android:startColor="#5C2F6E1C" android:centerColor="#262F6E1C" android:endColor="#002F6E1C" />
+        </shape>
+    </item>
+    <item width="340dp" height="340dp" gravity="bottom|start" android:bottom="-100dp" android:left="-80dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="170dp"
+                android:startColor="#4D0F3320" android:centerColor="#220F3320" android:endColor="#000F3320" />
+        </shape>
+    </item>
+    <item width="230dp" height="230dp" gravity="center">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="115dp"
+                android:startColor="#593C7A2A" android:centerColor="#243C7A2A" android:endColor="#003C7A2A" />
+        </shape>
+    </item>
+    <!-- vignette -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="640dp"
+                android:centerX="0.5"
+                android:centerY="0.42"
+                android:startColor="#00000000"
+                android:centerColor="#1A000000"
+                android:endColor="#C4000000" />
+        </shape>
+    </item>
+</layer-list>

@@ -7,9 +7,9 @@
         <item name="colorSurface">@color/jbg_top</item>
         <item name="colorOnSurface">@color/jwhite</item>
         <item name="colorOutline">#26FFFFFF</item>
-        <item name="android:statusBarColor">@color/jbg</item>
-        <item name="android:navigationBarColor">@color/jbg</item>
-        <item name="android:windowBackground">@drawable/jg_bg</item>
+        <item name="android:statusBarColor">#05080A</item>
+        <item name="android:navigationBarColor">#05080A</item>
+        <item name="android:windowBackground">@drawable/mk_bg</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>

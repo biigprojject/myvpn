@@ -190,4 +190,50 @@
     <string name="country_AE">امارات</string>
     <string name="country_DE">آلمان</string>
     <string name="country_FI">فنلاند</string>
+
+
+    <!-- ===== mockup redesign (5.1.0) ===== -->
+    <string name="eyebrow_conn">وضعیت اتصال</string>
+    <string name="state_connected_fmt">متصل · %1$s</string>
+    <string name="reg_label">منطقه</string>
+    <string name="sel_region">انتخاب کشور سرور</string>
+    <string name="orb_connect">اتصال</string>
+    <string name="orb_disconnect">قطع اتصال</string>
+    <string name="orb_sub_tap">برای اتصال بزن</string>
+    <string name="orb_sub_off">برای قطع بزن</string>
+    <string name="sec_secure">امن</string>
+    <string name="brand_tagline">PRIVATE · ENCRYPTED · WILD</string>
+    <string name="d_home">خانه</string>
+    <string name="d_servers">کشورهای سرور</string>
+    <string name="d_stats">آمار اتصال</string>
+    <string name="d_settings">تنظیمات</string>
+    <string name="d_about">درباره</string>
+    <string name="d_status_fmt">وضعیت:  %1$s</string>
+    <string name="d_foot">نسخهٔ %1$s · تونل رمزنگاری‌شده · بدون لاگ</string>
+    <string name="about_title">Jungle VPN</string>
+    <string name="about_msg">Jungle VPN %1$s\nتونل رمزنگاری‌شده · بدون لاگ · وحشی و آزاد.\n\n«Jungle VPN»، بدون لاگ، هرجا.</string>
+    <string name="jh_title">در حال امن‌سازی اتصال</string>
+    <string name="jh_loading">ورود به جنگل…</string>
+    <string name="jh_s1">در حال برپایی تونل رمزنگاری‌شده…</string>
+    <string name="jh_s2">در حال عبور از نودهای امن…</string>
+    <string name="jh_s3">در حال هماهنگی با سرور %1$s…</string>
+    <string name="jh_s4">اتصال امن شد.</string>
+    <string name="jh_route">مسیر از طریق %1$s</string>
+    <string name="t_secured">✓ اتصال امن شد</string>
+    <string name="t_failed">اتصال برقرار نشد — دوباره امتحان کن</string>
+    <string name="auto_short">خودکار</string>
+    <string name="srv_auto_sub">خودکار · کمترین پینگ</string>
+
+    <string name="brand_jungle" translatable="false">Jungle VPN</string>
+    <string name="ic_flag_de" translatable="false">🇩🇪</string>
+    <string name="ic_chevron" translatable="false">▾</string>
+    <string name="ic_close" translatable="false">✕</string>
+    <string name="ic_home" translatable="false">🏠</string>
+    <string name="ic_globe" translatable="false">🌐</string>
+    <string name="ic_chart" translatable="false">📊</string>
+    <string name="ic_gear" translatable="false">⚙️</string>
+    <string name="ic_info" translatable="false">ℹ️</string>
+    <string name="d_status_idle">وضعیت</string>
+    <string name="zero_pct" translatable="false">0%</string>
+    <string name="d_foot_idle">نسخه · تونل رمزنگاری‌شده · بدون لاگ</string>
 </resources>

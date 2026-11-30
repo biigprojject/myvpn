@@ -38,6 +38,15 @@ import com.personalvpn.free.core.Prefs
 import com.personalvpn.free.core.PvVpnService
 import com.personalvpn.free.core.Sources
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.CoroutineScope
@@ -67,24 +76,39 @@ import kotlinx.coroutines.withContext
 class MainActivity : AppCompatActivity() {
 
     // ---- main screen
-    private lateinit var rootLayout: LinearLayout
+    private lateinit var rootLayout: FrameLayout
     private lateinit var homePane: ScrollView
     private lateinit var serversPane: ScrollView
     private lateinit var logsPane: ScrollView
     private lateinit var settingsPane: ScrollView
-    private lateinit var navHome: LinearLayout
-    private lateinit var navServers: LinearLayout
-    private lateinit var navLogs: LinearLayout
-    private lateinit var navSettings: LinearLayout
+    private lateinit var hamburger: View
+    private lateinit var brandTitle: TextView
+    private lateinit var drawerBrand: TextView
+    private lateinit var securePill: View
+    private lateinit var drawerBack: View
+    private lateinit var drawerPanel: View
+    private lateinit var drawerClose: View
+    private lateinit var drawerStatus: TextView
+    private lateinit var drawerFoot: TextView
+    private lateinit var drawerHome: View
+    private lateinit var drawerServers: View
+    private lateinit var drawerStats: View
+    private lateinit var drawerSettings: View
+    private lateinit var drawerAbout: View
     private lateinit var serversSection: LinearLayout
+    private lateinit var serverToggle: View
+    private lateinit var serverChevron: TextView
     private lateinit var serverList: LinearLayout
     private var serverRows = mutableListOf<View>()
-    private lateinit var proChip: TextView
     private lateinit var versionText: TextView
-    private lateinit var statusText: TextView
-    private lateinit var statusSub: TextView
-    private lateinit var dot: View
-    private lateinit var halo: View
+    private lateinit var connEyebrow: View
+    private lateinit var stateValue: TextView
+    private lateinit var orbSub: TextView
+    private lateinit var glowBreath: View
+    private lateinit var ringInner: SpinRingView
+    private lateinit var regionChip: View
+    private lateinit var chipFlag: TextView
+    private lateinit var chipName: TextView
     private lateinit var stage: View
     private lateinit var connectBtn: View
     private lateinit var powerIcon: ImageView
@@ -120,6 +144,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var themeAmoled: TextView
     private lateinit var themeLight: TextView
     private lateinit var sessionText: TextView
+    private lateinit var journey: View
+    private lateinit var journeyBg: ImageView
+    private lateinit var journeyLoader: View
+    private lateinit var jhStatus: TextView
+    private lateinit var jhRoute: TextView
+    private lateinit var jhTrack: View
+    private lateinit var jhBar: View
+    private lateinit var jhPct: TextView
+    private lateinit var jhRec: View
+    private var journeyVisible = false
+    private var journeyAnim: ValueAnimator? = null
+    private var journeyKenBurns: ObjectAnimator? = null
+    private var recBlink: ObjectAnimator? = null
+    private val journeyHandler = Handler(Looper.getMainLooper())
+    private var journeyStartMs = 0L
     private lateinit var dnsSpinner: Spinner
     private lateinit var muxBox: CheckBox
     private lateinit var scanBtn: TextView
@@ -149,16 +188,20 @@ class MainActivity : AppCompatActivity() {
     private val anims = ArrayList<android.animation.Animator>()
 
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) PvVpnService.start(this) else toast(getString(R.string.t_vpn_denied))
+        if (r.resultCode == RESULT_OK) {
+            PvVpnService.start(this)
+        } else {
+            toast(getString(R.string.t_vpn_denied))
+            journeyDone(false)
+        }
     }
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     /** every string comes from values/ or values-fa/, chosen here */
     override fun attachBaseContext(newBase: Context) {
-        // 3 Pro: force the chosen theme (light / dark / amoled) over the system
+        // the 5.x design is a single dark "aurora" look — light is gone on purpose
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
-            if (Prefs.theme(newBase) == "light") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
-            else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
         )
         super.attachBaseContext(Lang.wrap(newBase))
     }
@@ -207,12 +250,43 @@ class MainActivity : AppCompatActivity() {
         serversPane = findViewById(R.id.serversPane)
         logsPane = findViewById(R.id.logsPane)
         settingsPane = findViewById(R.id.settingsPane)
-        navHome = findViewById(R.id.navHome)
-        navServers = findViewById(R.id.navServers)
-        navLogs = findViewById(R.id.navLogs)
-        navSettings = findViewById(R.id.navSettings)
+        hamburger = findViewById(R.id.hamburger)
+        brandTitle = findViewById(R.id.brandTitle)
+        drawerBrand = findViewById(R.id.drawerBrand)
+        securePill = findViewById(R.id.securePill)
+        drawerBack = findViewById(R.id.drawerBack)
+        drawerPanel = findViewById(R.id.drawerPanel)
+        drawerClose = findViewById(R.id.drawerClose)
+        drawerStatus = findViewById(R.id.drawerStatus)
+        drawerFoot = findViewById(R.id.drawerFoot)
+        drawerHome = findViewById(R.id.drawerHome)
+        drawerServers = findViewById(R.id.drawerServers)
+        drawerStats = findViewById(R.id.drawerStats)
+        drawerSettings = findViewById(R.id.drawerSettings)
+        drawerAbout = findViewById(R.id.drawerAbout)
         serversSection = findViewById(R.id.serversSection)
+        serverToggle = findViewById(R.id.serverToggle)
+        serverChevron = findViewById(R.id.serverChevron)
         serverList = findViewById(R.id.serverList)
+        connEyebrow = findViewById(R.id.connEyebrow)
+        stateValue = findViewById(R.id.stateValue)
+        orbSub = findViewById(R.id.orbSub)
+        glowBreath = findViewById(R.id.glowBreath)
+        ringInner = findViewById(R.id.ringInner)
+        ringInner.spinDirection = -1f
+        ringInner.spinDurationMs = 14_000L
+        regionChip = findViewById(R.id.regionChip)
+        chipFlag = findViewById(R.id.chipFlag)
+        chipName = findViewById(R.id.chipName)
+        journey = findViewById(R.id.journey)
+        journeyBg = findViewById(R.id.journeyBg)
+        journeyLoader = findViewById(R.id.journeyLoader)
+        jhStatus = findViewById(R.id.jhStatus)
+        jhRoute = findViewById(R.id.jhRoute)
+        jhTrack = findViewById(R.id.jhTrack)
+        jhBar = findViewById(R.id.jhBar)
+        jhPct = findViewById(R.id.jhPct)
+        jhRec = findViewById(R.id.jhRec)
         routeAll = findViewById(R.id.routeAll)
         routeLan = findViewById(R.id.routeLan)
         routeIran = findViewById(R.id.routeIran)
@@ -225,12 +299,7 @@ class MainActivity : AppCompatActivity() {
         muxBox = findViewById(R.id.muxBox)
         scanBtn = findViewById(R.id.scanBtn)
         showQrBtn = findViewById(R.id.showQrBtn)
-        proChip = findViewById(R.id.proChip)
         versionText = findViewById(R.id.versionText)
-        statusText = findViewById(R.id.statusText)
-        statusSub = findViewById(R.id.statusSub)
-        dot = findViewById(R.id.dot)
-        halo = findViewById(R.id.halo)
         stage = findViewById(R.id.stage)
         connectBtn = findViewById(R.id.connectBtn)
         powerIcon = findViewById(R.id.powerIcon)
@@ -288,13 +357,16 @@ class MainActivity : AppCompatActivity() {
             Prefs.setSeenVersion(this, vc)
         }
         loadCandidates()
+        paintBrand(brandTitle)
+        paintBrand(drawerBrand)
+        drawerFoot.text = getString(R.string.d_foot, versionName())
         versionText.text = getString(R.string.brand_ops, versionName())
         renderPlan()
         if (Prefs.freeMode(this)) {
-            // hide everything about subscriptions — this is the free era
+            // hide everything about subscriptions — this is the free era (mockup: no UPDATE button)
             findViewById<View>(R.id.card).visibility = View.GONE
             findViewById<View>(R.id.refreshSourcesBtn).visibility = View.GONE
-            findViewById<View>(R.id.proChip).visibility = View.GONE
+            findViewById<View>(R.id.refreshBtn).visibility = View.GONE
             findViewById<View>(R.id.planCard).visibility = View.GONE
             findViewById<View>(R.id.renewBtn).visibility = View.GONE
             findViewById<View>(R.id.supportBtn).visibility = View.GONE
@@ -303,14 +375,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         // ---- every control on the screen
-        proChip.setOnClickListener { selectTab("settings") }
         planText.setOnClickListener { selectTab("settings") }
-        navHome.setOnClickListener { selectTab("home") }
-        navServers.setOnClickListener { selectTab("servers") }
-        navLogs.setOnClickListener { selectTab("logs") }
-        navSettings.setOnClickListener { selectTab("settings") }
+        hamburger.setOnClickListener { openDrawer() }
+        drawerBack.setOnClickListener { closeDrawer() }
+        drawerClose.setOnClickListener { closeDrawer() }
+        drawerHome.setOnClickListener { closeDrawer(); selectTab("home") }
+        drawerServers.setOnClickListener { closeDrawer(); selectTab("servers") }
+        drawerStats.setOnClickListener { closeDrawer(); selectTab("logs") }
+        drawerSettings.setOnClickListener { closeDrawer(); selectTab("settings") }
+        drawerAbout.setOnClickListener { closeDrawer(); showAbout() }
+        regionChip.setOnClickListener { toggleServerList() }
+        serverToggle.setOnClickListener { toggleServerList() }
+        startBreathing()
         selectTab("home")
 
+        journey.setOnClickListener { /* swallow taps while the tunnel comes up */ }
         connectBtn.setOnClickListener { powerTap() }
         connectBtn.setOnTouchListener { v, e ->
             if (e.action == android.view.MotionEvent.ACTION_DOWN) {
@@ -418,57 +497,15 @@ class MainActivity : AppCompatActivity() {
         serversPane.visibility = if (tab == "servers") View.VISIBLE else View.GONE
         logsPane.visibility = if (tab == "logs") View.VISIBLE else View.GONE
         settingsPane.visibility = if (tab == "settings") View.VISIBLE else View.GONE
-        val lime = col(R.color.lime)
-        val dim = col(R.color.jsoft)
-        fun paint(navId: Int, iconId: Int, labelId: Int, on: Boolean) {
-            findViewById<ImageView>(iconId).setColorFilter(if (on) lime else dim)
-            findViewById<TextView>(labelId).setTextColor(if (on) lime else dim)
-            findViewById<LinearLayout>(navId).alpha = if (on) 1f else 0.72f
-        }
-        paint(R.id.navHome, R.id.navHomeIcon, R.id.navHomeLabel, tab == "home")
-        paint(R.id.navServers, R.id.navServersIcon, R.id.navServersLabel, tab == "servers")
-        paint(R.id.navLogs, R.id.navLogsIcon, R.id.navLogsLabel, tab == "logs")
-        paint(R.id.navSettings, R.id.navSettingsIcon, R.id.navSettingsLabel, tab == "settings")
+        fun mark(v: View, on: Boolean) { v.alpha = if (on) 1f else 0.55f }
+        mark(drawerHome, tab == "home")
+        mark(drawerServers, tab == "servers")
+        mark(drawerStats, tab == "logs")
+        mark(drawerSettings, tab == "settings")
     }
 
     // --------------------------------------------------------------- visuals
     private fun startJungle() {
-        // three ripples breathing out of the power button
-        listOf(R.id.ripple1, R.id.ripple2, R.id.ripple3).forEachIndexed { i, id ->
-            val v = findViewById<View>(id)
-            val a = ObjectAnimator.ofPropertyValuesHolder(
-                v,
-                PropertyValuesHolder.ofFloat(View.SCALE_X, 0.82f, 1.16f),
-                PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.82f, 1.16f),
-                PropertyValuesHolder.ofFloat(View.ALPHA, 0.55f, 0f)
-            )
-            a.duration = 2800
-            a.startDelay = i * 930L
-            a.repeatCount = ValueAnimator.INFINITE
-            a.interpolator = LinearInterpolator()
-            a.start()
-            anims.add(a)
-        }
-
-        // the dashed orbit turns once every 32 s
-        findViewById<View>(R.id.orbit)?.let { v ->
-            val a = ObjectAnimator.ofFloat(v, View.ROTATION, 0f, 360f)
-            a.duration = 32_000
-            a.repeatCount = ValueAnimator.INFINITE
-            a.interpolator = LinearInterpolator()
-            a.start()
-            anims.add(a)
-        }
-
-        // the glow behind the button breathes
-        val h = ObjectAnimator.ofFloat(halo, View.ALPHA, 0.45f, 0.85f)
-        h.duration = 3400
-        h.repeatCount = ValueAnimator.INFINITE
-        h.repeatMode = ValueAnimator.REVERSE
-        h.interpolator = AccelerateDecelerateInterpolator()
-        h.start()
-        anims.add(h)
-
         // the code card slides in once, so the screen never feels static
         card.alpha = 0f
         card.translationY = 36f
@@ -798,8 +835,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         flowBusy = true
-        btnLabel.text = getString(R.string.btn_checking)
-        statusSub.text = getString(R.string.sub_checking)
+        btnLabel.text = getString(R.string.btn_connecting)
+        showJourney()
         uiScope.launch {
             try {
                 val have = candidates.isNotEmpty()
@@ -807,7 +844,14 @@ class MainActivity : AppCompatActivity() {
                     connect()
                 } else {
                     toast(getString(R.string.t_fetching))
-                    fetchFreeList { ok -> if (ok) connect() }
+                    fetchFreeList { ok ->
+                        if (ok) {
+                            connect()
+                        } else {
+                            journeyDone(false)
+                            toast(getString(R.string.t_failed))
+                        }
+                    }
                 }
             } finally {
                 flowBusy = false
@@ -840,80 +884,309 @@ class MainActivity : AppCompatActivity() {
         }, done)
     }
 
-    /** 5 servers, 5 countries — the rows on the home screen. */
+    /** 5 servers, 5 countries — the expandable rows on the home screen (mockup). */
     private fun paintServerList() {
         serverList.removeAllViews()
         serverRows = mutableListOf()
+        paintRegionChip()
         val mode = Prefs.mode(this)
         val pin = Prefs.pinnedIndex(this)
 
-        fun row(flagAndText: String, selected: Boolean, onClick: () -> Unit) {
-            val tv = TextView(this).apply {
-                text = flagAndText
-                textSize = 12f
-                setTextColor(col(if (selected) R.color.lime else R.color.jwhite))
-                setTypeface(typeface, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-                background = getDrawable(if (selected) R.drawable.jg_chip_on else R.drawable.jg_quote)
-                setPadding(dp(12), dp(10), dp(12), dp(10))
+        fun row(flag: String, name: String, sub: String, right: String, selected: Boolean, onClick: () -> Unit) {
+            val outer = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                background = getDrawable(if (selected) R.drawable.mk_row_on else R.drawable.mk_row)
+                setPadding(dp(14), dp(11), dp(14), dp(11))
                 isClickable = true
                 isFocusable = true
                 foreground = getDrawable(android.R.drawable.list_selector_background)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(6) }
-                setOnClickListener { onClick() }
+                ).apply { bottomMargin = dp(9) }
+                setOnClickListener {
+                    onClick()
+                    paintServerList()
+                }
             }
-            serverList.addView(tv)
-            serverRows.add(tv)
+            outer.addView(TextView(this).apply {
+                text = flag
+                textSize = 22f
+                gravity = android.view.Gravity.CENTER
+            })
+            val meta = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                )
+                setPadding(dp(13), 0, dp(8), 0)
+            }
+            meta.addView(TextView(this).apply {
+                text = name
+                setTextColor(Color.parseColor("#EEF3EC"))
+                textSize = 13f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            meta.addView(TextView(this).apply {
+                text = sub
+                setTextColor(Color.parseColor("#7F9A78"))
+                textSize = 9f
+                letterSpacing = 0.06f
+                setPadding(0, dp(2), 0, 0)
+            })
+            outer.addView(meta)
+            if (right.isNotBlank()) {
+                outer.addView(TextView(this).apply {
+                    text = right
+                    setTextColor(Color.parseColor("#A9C295"))
+                    textSize = 10f
+                })
+            }
+            outer.addView(TextView(this).apply {
+                text = "✓"
+                setTextColor(Color.parseColor("#A6E22E"))
+                textSize = 17f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(dp(10), 0, 0, 0)
+                visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            })
+            serverList.addView(outer)
+            serverRows.add(outer)
         }
 
-        // AUTO — the smart switch (urltest) always first
-        row(getString(R.string.srv_auto), mode == ConfigBuilder.MODE_FAST) {
+        // AUTO — the smart switch (urltest), always first
+        row("⚡", getString(R.string.srv_auto), getString(R.string.srv_auto_sub), "", mode == ConfigBuilder.MODE_FAST) {
             Prefs.setMode(this, ConfigBuilder.MODE_FAST)
             renderMode(ConfigBuilder.MODE_FAST)
-            paintServerList()
             Core.log("server mode -> auto (fastest)")
         }
 
         if (candidates.isEmpty()) {
-            val tv = TextView(this).apply {
+            serverList.addView(TextView(this).apply {
                 text = getString(R.string.configs_none)
-                textSize = 11f
-                setTextColor(col(R.color.jdim))
+                setTextColor(Color.parseColor("#7F9A78"))
+                textSize = 10.5f
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-            }
-            serverList.addView(tv)
+            })
             return
         }
 
-        val flags = mapOf(
-            "US" to "🇺🇸", "KR" to "🇰🇷", "AE" to "🇦🇪", "DE" to "🇩🇪", "FI" to "🇫🇮"
-        )
-        val names = mapOf(
-            "US" to getString(R.string.country_US), "KR" to getString(R.string.country_KR),
-            "AE" to getString(R.string.country_AE), "DE" to getString(R.string.country_DE),
-            "FI" to getString(R.string.country_FI)
-        )
         candidates.forEachIndexed { i, link ->
-            val name = LinkParser.nameOf(link).trim()
-            val cc = name.takeWhile { it != ' ' }.uppercase().let { if (it.length == 2) it else "" }
-            val flag = flags[cc] ?: "🌐"
-            val label = names[cc] ?: cc.ifEmpty { name.take(24) }
-            val speed = name.substringAfter("·", "").trim()
+            val raw = LinkParser.nameOf(link).trim()
+            val cc = countryCodeOf(link)
+            val flag = countryFlagOf(cc)
+            val name = if (cc.isNotEmpty()) countryNameOf(cc) else raw.take(22)
+            val speed = raw.substringAfter("·", "").trim()
+            val sub = cc.ifEmpty { "RELAY" }
             val selected = mode == ConfigBuilder.MODE_STABLE && pin == i
-            val suffix = if (speed.isNotBlank()) "  ·  $speed" else ""
-            row("$flag  $label$suffix", selected) {
+            row(flag, name, sub, speed, selected) {
                 Prefs.setMode(this, ConfigBuilder.MODE_STABLE)
                 Prefs.setPinnedIndex(this, i)
                 renderMode(ConfigBuilder.MODE_STABLE)
-                paintServerList()
                 Core.log("server pinned -> ${cc.ifEmpty { "#${i + 1}" }}")
             }
         }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    // ---------------------------------------------------------- mockup redesign
+    private fun paintBrand(tv: TextView) {
+        val t = SpannableString("Jungle VPN")
+        t.setSpan(
+            ForegroundColorSpan(Color.parseColor("#A6E22E")),
+            7, 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        tv.text = t
+    }
+
+    private fun startBreathing() {
+        ObjectAnimator.ofFloat(glowBreath, View.ALPHA, 0.55f, 1f).apply {
+            duration = 2250
+            repeatMode = ObjectAnimator.REVERSE
+            repeatCount = ObjectAnimator.INFINITE
+        }.start()
+        ObjectAnimator.ofPropertyValuesHolder(
+            glowBreath,
+            PropertyValuesHolder.ofFloat("scaleX", 0.94f, 1.06f),
+            PropertyValuesHolder.ofFloat("scaleY", 0.94f, 1.06f)
+        ).apply {
+            duration = 2250
+            repeatMode = ObjectAnimator.REVERSE
+            repeatCount = ObjectAnimator.INFINITE
+        }.start()
+    }
+
+    private fun openDrawer() {
+        drawerPanel.visibility = View.VISIBLE
+        drawerPanel.translationX = -dp(330).toFloat()
+        drawerBack.visibility = View.VISIBLE
+        drawerBack.alpha = 0f
+        drawerBack.animate().alpha(1f).setDuration(260).start()
+        drawerPanel.animate().translationX(0f).setDuration(380)
+            .setInterpolator(DecelerateInterpolator(1.4f)).start()
+    }
+
+    private fun closeDrawer() {
+        drawerBack.animate().alpha(0f).setDuration(230)
+            .withEndAction { drawerBack.visibility = View.GONE }.start()
+        drawerPanel.animate().translationX(-dp(330).toFloat()).setDuration(330)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .withEndAction { drawerPanel.visibility = View.GONE }.start()
+    }
+
+    private fun showAbout() {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.about_title)
+            .setMessage(getString(R.string.about_msg, versionName()))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private var serverListOpen = false
+
+    private fun toggleServerList(expand: Boolean? = null) {
+        val open = expand ?: !serverListOpen
+        serverListOpen = open
+        if (open) paintServerList()
+        serverList.visibility = if (open) View.VISIBLE else View.GONE
+        serverChevron.animate().rotation(if (open) 180f else 0f).setDuration(320).start()
+    }
+
+    private fun countryCodeOf(link: String): String =
+        LinkParser.nameOf(link).trim().takeWhile { it != ' ' }.uppercase()
+            .let { if (it.length == 2) it else "" }
+
+    private fun countryFlagOf(cc: String): String = when (cc) {
+        "US" -> "🇺🇸"; "KR" -> "🇰🇷"; "AE" -> "🇦🇪"; "DE" -> "🇩🇪"; "FI" -> "🇫🇮"
+        else -> "🌐"
+    }
+
+    private fun countryNameOf(cc: String): String = when (cc) {
+        "US" -> getString(R.string.country_US)
+        "KR" -> getString(R.string.country_KR)
+        "AE" -> getString(R.string.country_AE)
+        "DE" -> getString(R.string.country_DE)
+        "FI" -> getString(R.string.country_FI)
+        else -> cc
+    }
+
+    /** (flag, display name) of the chosen exit; Auto when nothing is pinned. */
+    private fun routeInfo(): Pair<String, String> {
+        if (Prefs.mode(this) == ConfigBuilder.MODE_STABLE) {
+            val link = candidates.getOrNull(Prefs.pinnedIndex(this))
+            val cc = link?.let { countryCodeOf(it) } ?: ""
+            if (cc.isNotEmpty()) return countryFlagOf(cc) to countryNameOf(cc)
+        }
+        return "⚡" to getString(R.string.auto_short)
+    }
+
+    private fun paintRegionChip() {
+        val (flag, name) = routeInfo()
+        chipFlag.text = flag
+        chipName.text = name
+    }
+
+    /** the jungle itself — full-screen while the tunnel comes up */
+    private fun showJourney() {
+        if (journeyVisible) return
+        journeyVisible = true
+        journeyStartMs = SystemClock.elapsedRealtime()
+        journey.visibility = View.VISIBLE
+        journey.alpha = 1f
+        val (flag, name) = routeInfo()
+        jhRoute.text = getString(R.string.jh_route, "$flag  $name")
+        journeyLoader.visibility = View.VISIBLE
+        journeyLoader.alpha = 1f
+        journeyHandler.postDelayed({
+            if (journeyVisible) {
+                journeyLoader.animate().alpha(0f).setDuration(450)
+                    .withEndAction { journeyLoader.visibility = View.GONE }.start()
+            }
+        }, 1500L)
+        setJourneyProgress(0f)
+        recBlink?.cancel()
+        recBlink = ObjectAnimator.ofFloat(jhRec, View.ALPHA, 1f, 0.15f).apply {
+            duration = 650
+            repeatMode = ObjectAnimator.REVERSE
+            repeatCount = ObjectAnimator.INFINITE
+        }.also { it.start() }
+        journeyKenBurns?.cancel()
+        journeyBg.scaleX = 1.12f
+        journeyBg.scaleY = 1.12f
+        journeyKenBurns = ObjectAnimator.ofPropertyValuesHolder(
+            journeyBg,
+            PropertyValuesHolder.ofFloat("scaleX", 1.12f, 1f),
+            PropertyValuesHolder.ofFloat("scaleY", 1.12f, 1f)
+        ).apply { duration = 9000 }.also { it.start() }
+        journeyAnim?.cancel()
+        journeyAnim = ValueAnimator.ofFloat(0f, 0.88f).apply {
+            duration = 7800
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { setJourneyProgress(it.animatedValue as Float) }
+            start()
+        }
+        journeyHandler.postDelayed({ journeyTimeout() }, 18_000L)
+    }
+
+    private fun setJourneyProgress(p: Float) {
+        jhBar.scaleX = p
+        jhPct.text = "${(p * 100).toInt()}%"
+        val name = routeInfo().second
+        jhStatus.text = when {
+            p < 0.30f -> getString(R.string.jh_s1)
+            p < 0.58f -> getString(R.string.jh_s2)
+            p < 0.94f -> getString(R.string.jh_s3, name)
+            else -> getString(R.string.jh_s4)
+        }
+    }
+
+    private fun journeyDone(ok: Boolean) {
+        if (!journeyVisible) return
+        journeyAnim?.cancel()
+        recBlink?.cancel()
+        journeyKenBurns?.cancel()
+        journeyHandler.removeCallbacksAndMessages(null)
+        if (ok) {
+            setJourneyProgress(1f)
+            jhStatus.text = getString(R.string.jh_s4)
+            journeyLoader.visibility = View.GONE
+            journeyHandler.postDelayed({
+                hideJourney()
+                toast(getString(R.string.t_secured))
+            }, 750L)
+        } else {
+            hideJourney()
+        }
+    }
+
+    private fun hideJourney() {
+        journeyVisible = false
+        journey.visibility = View.GONE
+        journey.alpha = 1f
+        journeyBg.scaleX = 1.12f
+        journeyBg.scaleY = 1.12f
+        journeyHandler.removeCallbacksAndMessages(null)
+    }
+
+    private fun journeyTimeout() {
+        if (!journeyVisible) return
+        if (Core.state.value.running) journeyDone(true)
+        else {
+            hideJourney()
+            toast(getString(R.string.t_failed))
+        }
+    }
+
+    override fun onBackPressed() {
+        if (journeyVisible) return
+        if (drawerPanel.visibility == View.VISIBLE) {
+            closeDrawer()
+            return
+        }
+        super.onBackPressed()
+    }
 
     // --------------------------------------------------------------- the flow
     /** The big button: save what is typed, verify it with the seller, then connect. */
@@ -1055,8 +1328,7 @@ class MainActivity : AppCompatActivity() {
     private fun startFlow(code: String, connectAfter: Boolean) {
         if (flowBusy) return
         flowBusy = true
-        btnLabel.text = getString(R.string.btn_checking)
-        statusSub.text = getString(R.string.sub_checking)
+        btnLabel.text = getString(R.string.btn_connecting)
         uiScope.launch {
             try {
                 val verdict = withContext(Dispatchers.IO) {
@@ -1111,7 +1383,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun connect() {
         // ONE gate for every way into the tunnel (button, tile, service)
-        when (Gate.state(this)) {
+        val gate = Gate.state(this)
+        if (gate != Gate.OK) journeyDone(false)
+        when (gate) {
             Gate.NO_CODE -> {
                 flashInput(getString(R.string.e_need_code))
                 return
@@ -1141,6 +1415,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
         }
+        showJourney()
         Prefs.setPinnedIndex(this, pinSpinner.selectedItemPosition.coerceAtLeast(0))
         val prepare = VpnService.prepare(this)
         if (prepare != null) vpnPermission.launch(prepare) else PvVpnService.start(this)
@@ -1428,12 +1703,6 @@ class MainActivity : AppCompatActivity() {
                 else getString(R.string.plan_ok_forever, code)
             else -> getString(R.string.plan_unknown, code)
         }
-        proChip.text = when {
-            code.isBlank() -> getString(R.string.chip_no_code)
-            state == "revoked" -> getString(R.string.chip_blocked)
-            state == "expired" || left < 0 -> getString(R.string.chip_expired)
-            else -> getString(R.string.chip_pro)
-        }
     }
 
     private fun showCount() {
@@ -1482,6 +1751,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        journeyHandler.removeCallbacksAndMessages(null)
+        journeyAnim?.cancel()
+        recBlink?.cancel()
+        journeyKenBurns?.cancel()
         anims.forEach { runCatching { it.cancel() } }
         anims.clear()
         uiScope.cancel()
@@ -1492,55 +1765,45 @@ class MainActivity : AppCompatActivity() {
         val online = s.running && s.message.startsWith("Online")
         val busy = s.busy || flowBusy
 
-        statusText.text = getString(
+        // the jungle overlay ends itself the moment the tunnel is up
+        if (journeyVisible && s.running) journeyDone(true)
+        val route = routeInfo()
+        stateValue.text = when {
+            busy -> getString(R.string.st_connecting)
+            online -> getString(R.string.state_connected_fmt, route.second)
+            s.running -> getString(R.string.st_limited)
+            else -> getString(R.string.st_disconnected)
+        }
+        stateValue.setTextColor(
             when {
-                busy -> R.string.st_connecting
-                online -> R.string.st_connected
-                s.running -> R.string.st_limited
-                else -> R.string.st_disconnected
+                online -> Color.parseColor("#A6E22E")
+                busy -> Color.parseColor("#EEF3EC")
+                s.running -> Color.parseColor("#FFCC55")
+                else -> Color.parseColor("#FF7A5C")
             }
         )
-        statusSub.text = getString(
-            when {
-                busy -> R.string.sub_secure
-                online -> R.string.sub_protected
-                s.running -> R.string.sub_no_traffic
-                else -> R.string.sub_tap
-            }
-        )
+        stateValue.setShadowLayer(if (online) 16f else 0f, 0f, 0f, Color.parseColor("#A6E22E"))
         btnLabel.text = getString(
             when {
                 busy -> R.string.btn_connecting
-                s.running -> R.string.btn_disconnect
-                else -> R.string.btn_connect
+                s.running -> R.string.orb_disconnect
+                else -> R.string.orb_connect
             }
         )
-        dot.setBackgroundResource(
-            when {
-                online -> R.drawable.jg_dot_on
-                s.running || busy -> R.drawable.jg_dot_busy
-                else -> R.drawable.jg_dot_off
-            }
-        )
+        orbSub.text = getString(if (s.running) R.string.orb_sub_off else R.string.orb_sub_tap)
         connectBtn.setBackgroundResource(
             when {
-                s.running -> R.drawable.jg_power_on
-                busy -> R.drawable.jg_power_busy
-                else -> R.drawable.jg_power_off
+                s.running -> R.drawable.mk_orb_on
+                busy -> R.drawable.mk_orb_busy
+                else -> R.drawable.mk_orb_off
             }
         )
-        btnLabel.setBackgroundResource(
-            when {
-                s.running -> R.drawable.jg_btnlabel_on
-                busy -> R.drawable.jg_btnlabel_busy
-                else -> R.drawable.jg_btnlabel_off
-            }
+        drawerStatus.text = getString(
+            R.string.d_status_fmt,
+            getString(if (s.running) R.string.st_connected else R.string.st_disconnected)
         )
-        btnLabel.setTextColor(
-            if (s.running || busy) col(R.color.jink) else col(R.color.jwhite)
-        )
-        halo.setBackgroundResource(
-            if (s.running) R.drawable.jg_halo_on else R.drawable.jg_halo_off
+        drawerStatus.setTextColor(
+            if (s.running) Color.parseColor("#A6E22E") else Color.parseColor("#FF7A5C")
         )
         powerIcon.alpha = if (s.running) 1f else 0.92f
         val want = if (s.running) 1.03f else 1f
