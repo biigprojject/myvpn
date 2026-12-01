@@ -148,7 +148,7 @@ def main():
     ap.add_argument("--deep", type=int, default=30, help="how many get a speed test")
     ap.add_argument("--push-url", default="", help="Worker base URL: list is POSTed to <url>/ingest")
     ap.add_argument("--push-secret", default="", help="value of the Worker's INGEST_SECRET")
-    ap.add_argument("--countries", default="US,KR,AE,DE,FI",
+    ap.add_argument("--countries", default="US,KR,AE,DE,FI,NL,FR,TR,AT,GB,CA,SG,JP,SE,PL",
                     help="only keep configs whose exit IP is in these countries (comma-separated). empty = no geo filter")
     ap.add_argument("--top-per-country", type=int, default=1,
                     help="publish only N best configs per country")

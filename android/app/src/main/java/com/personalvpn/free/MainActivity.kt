@@ -1021,9 +1021,12 @@ class MainActivity : AppCompatActivity() {
         LinkParser.nameOf(link).trim().takeWhile { it != ' ' }.uppercase()
             .let { if (it.length == 2) it else "" }
 
-    private fun countryFlagOf(cc: String): String = when (cc) {
-        "US" -> "🇺🇸"; "KR" -> "🇰🇷"; "AE" -> "🇦🇪"; "DE" -> "🇩🇪"; "FI" -> "🇫🇮"
-        else -> "🌐"
+    /** regional-indicator flag for ANY 2-letter code — no table to maintain */
+    private fun countryFlagOf(cc: String): String {
+        if (cc.length != 2 || cc.any { it !in 'A'..'Z' }) return "🌐"
+        val a = Character.toChars(0x1F1E6 + (cc[0] - 'A'))
+        val b = Character.toChars(0x1F1E6 + (cc[1] - 'A'))
+        return String(a) + String(b)
     }
 
     private fun countryNameOf(cc: String): String = when (cc) {
@@ -1032,6 +1035,16 @@ class MainActivity : AppCompatActivity() {
         "AE" -> getString(R.string.country_AE)
         "DE" -> getString(R.string.country_DE)
         "FI" -> getString(R.string.country_FI)
+        "NL" -> getString(R.string.country_NL)
+        "FR" -> getString(R.string.country_FR)
+        "TR" -> getString(R.string.country_TR)
+        "AT" -> getString(R.string.country_AT)
+        "GB" -> getString(R.string.country_GB)
+        "CA" -> getString(R.string.country_CA)
+        "SG" -> getString(R.string.country_SG)
+        "JP" -> getString(R.string.country_JP)
+        "SE" -> getString(R.string.country_SE)
+        "PL" -> getString(R.string.country_PL)
         else -> cc
     }
 
