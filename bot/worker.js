@@ -998,6 +998,23 @@ export default {
       return jr({ ok: true, count: lines.length, bytes: body.length });
     }
 
+    // iOS path: the same curated free list, served as a Marzban-style
+    // subscription (base64 of the plain link list) so Hiddify / sing-box
+    // on iPhone can import it with one paste.
+    if (url.pathname === '/free-sub') {
+      const list = await env.DB.get('list:text');
+      if (!list) return jr({ ok: false, state: 'empty' }, 503);
+      return new Response(btoa(list) + '\n', {
+        status: 200,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'cache-control': 'no-store',
+          'profile-title': 'Jungle VPN (Free)',
+          'profile-update-interval': '24',
+        },
+      });
+    }
+
     // free era: anyone can fetch the curated list — no code required
     if (url.pathname === '/free') {
       const list = await env.DB.get('list:text');
