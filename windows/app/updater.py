@@ -1,15 +1,15 @@
-"""Pulls the pre-tested, ranked config bundle that the GitHub Action publishes.
+"""Pulls the pre-tested, curated free list from the JungleMan Worker.
 
-That file (best.txt) already went through the deep test, so the app can connect
-within seconds instead of minutes — which is what makes sharing it with 30
-people practical. Fetching from the sources directly still works as a fallback.
+The Worker serves the exact list the collector deep-tested and the Android
+app uses (plain-text links, refreshed every 15 minutes). Fetching from the
+public sources still works as a fallback when the Worker is unreachable.
 """
 import json
 import urllib.request
 
 from .parser import parse_subscription, parse_link
 
-DEFAULT_UPDATE_URL = ""   # e.g. https://raw.githubusercontent.com/you/repo/data/best.txt
+DEFAULT_UPDATE_URL = "https://jungleman-bot.feri63616.workers.dev/free"
 
 
 def _http_text(url, timeout=20):
