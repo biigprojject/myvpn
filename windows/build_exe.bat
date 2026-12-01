@@ -21,10 +21,12 @@ python -m PyInstaller --noconfirm --clean ^
     --name "JungleMan" ^
     --windowed ^
     --add-data "app;app" ^
+    --add-data "assets;assets" ^
+    --icon app.ico ^
     main.py || goto :err
 
-echo [3/3] کپی هسته در کنار exe...
-if not exist "bin" mkdir bin
+echo [3/3] ساخت پوشهٔ bin کنار exe...
+if not exist "dist\JungleMan\bin" mkdir "dist\JungleMan\bin"
 if exist "bin\sing-box.exe" copy /y "bin\sing-box.exe" "dist\JungleMan\bin\sing-box.exe" >nul
 if exist "bin\version.txt"  copy /y "bin\version.txt"  "dist\JungleMan\bin\version.txt"  >nul
 
