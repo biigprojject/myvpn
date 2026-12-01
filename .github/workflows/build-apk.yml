@@ -110,11 +110,12 @@ jobs:
           VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts | head -1)
           SRC=android/app/build/outputs/apk/release/app-release.apk
           cp "$SRC" "jungleman-$VER.apk"
+          cp "$SRC" "JungleMan.apk"   # stable asset name → permanent "latest" link
           echo "publishing v$VER"
-          gh release create "v$VER" "jungleman-$VER.apk" \
+          gh release create "v$VER" "jungleman-$VER.apk" "JungleMan.apk" \
             --title "JungleMan $VER" \
             --notes "Automatic update. Install over the old version - nothing is lost." \
-          || gh release upload "v$VER" "jungleman-$VER.apk" --clobber
+          || gh release upload "v$VER" "jungleman-$VER.apk" "JungleMan.apk" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
