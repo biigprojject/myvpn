@@ -48,11 +48,13 @@ jobs:
         working-directory: windows
         shell: pwsh
         run: |
-          python -m pip install --upgrade pip pyinstaller
+          python -m pip install pyinstaller==6.22.3
           python -m PyInstaller --noconfirm --clean --name JungleMan --windowed --icon app.ico --add-data "app;app" main.py
+          if ($LASTEXITCODE -ne 0) { Write-Host "PyInstaller failed with $LASTEXITCODE"; exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path dist/JungleMan/bin | Out-Null
           Copy-Item bin/sing-box.exe dist/JungleMan/bin/sing-box.exe -Force
           Copy-Item bin/version.txt dist/JungleMan/bin/version.txt -Force
-          Get-ChildItem -Recurse dist/JungleMan | Select-Object FullName | Format-Table -AutoSize
+          Get-ChildItem -Recurse dist/JungleMan | Select-Object FullName
 
       - name: Zip and publish as the rolling "windows" release
         shell: pwsh
