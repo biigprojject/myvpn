@@ -203,11 +203,11 @@ def gui():
     cv.create_image(W - 28 - 46, 16, anchor="nw", image=logo_img)
     cv.create_text(W - 84, 40, anchor="e", text=track("JUNGLE VPN"),
                    fill=IVORY, font=("Segoe UI Semibold", 15))
-    ham_lines = [cv.create_line(26, 40, 54, 40, fill=IVORY, width=2),
-                 cv.create_line(26, 47, 48, 47, fill=IVORY, width=2),
-                 cv.create_line(26, 54, 51, 54, fill=IVORY, width=2)]
     cv.create_rectangle(16, 28, 64, 66, fill=HEAD_BOX, outline="",
                         tags=("ham",))
+    cv.create_line(26, 40, 54, 40, fill=IVORY, width=2, tags=("ham",))
+    cv.create_line(26, 47, 48, 47, fill=IVORY, width=2, tags=("ham",))
+    cv.create_line(26, 54, 51, 54, fill=IVORY, width=2, tags=("ham",))
 
     # ---- status text (sits on the horizon, like the phone)
     status_id = cv.create_text(W // 2, 150, text="قطع است", fill=IVORY,
@@ -644,7 +644,7 @@ def gui():
                 log("لیست آماده است — دکمهٔ پاور را بزن.")
             except Exception as e:
                 log(f"خطا: {e}")
-                ui(lambda: flash_error("اتصال نشد — ☰ برای دلیل"))
+                ui(lambda: flash_error("اتصال نشد! جزئیات در منوی ☰"))
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -726,8 +726,15 @@ def gui():
             except Exception as e:
                 log(f"خطای اتصال: {e}")
                 S["running"] = False
-                # open the drawer so the reason is impossible to miss
-                ui(lambda: flash_error("اتصال نشد — ☰ برای دلیل"))
+                if mode == "fast" and not S.get("_deep_used"):
+                    S["_deep_used"] = True
+                    log("سرورهای لیست فعلی زنده نیستند؛ دارم لیست عمومی را "
+                        "عمیق تست می‌کنم (چند دقیقه)…")
+                    ui(lambda: flash_error("لیست مرده بود؛ تست عمیق شروع شد…"))
+                    S["auto_connect"] = True
+                    task_test_worker()
+                else:
+                    ui(lambda: flash_error("اتصال نشد! جزئیات در منوی ☰"))
 
         threading.Thread(target=run, daemon=True).start()
 

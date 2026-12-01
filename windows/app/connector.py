@@ -137,20 +137,35 @@ class Connector:
         return self.proc is not None and self.proc.poll() is None
 
     def probe(self, timeout=6):
-        """Is traffic actually flowing right now?"""
+        """Is traffic actually flowing right now?
+
+        Uses literal anycast IPs with TLS SNI so no DNS lookup is on the
+        probe path (Iranian resolvers poison Google/Cloudflare names).
+        """
         try:
             with socket.create_connection(("127.0.0.1", PROXY_PORT), timeout=2):
                 pass
         except OSError:
             return False
-        from .netutil import http_get_via_proxy
-        try:
-            data = http_get_via_proxy(PROXY_PORT, "cp.cloudflare.com",
-                                      "/generate_204", timeout=timeout,
-                                      use_tls=True)
-            return bool(data)
-        except Exception:
-            return False
+        import ssl
+        from .netutil import socks5_connect
+        for host, sni, path in (("1.1.1.1", "cp.cloudflare.com", "/generate_204"),
+                                ("8.8.8.8", "dns.google",
+                                 "/resolve?name=one.one.one.one&type=A")):
+            try:
+                s = socks5_connect("127.0.0.1", PROXY_PORT, host, 443, timeout)
+                ctx = ssl.create_default_context()
+                s = ctx.wrap_socket(s, server_hostname=sni)
+                req = (f"GET {path} HTTP/1.1\r\nHost: {sni}\r\n"
+                       f"User-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n")
+                s.sendall(req.encode())
+                data = s.recv(1024)
+                s.close()
+                if data:
+                    return True
+            except Exception:
+                continue
+        return False
 
     def exit_ip(self, timeout=8):
         from .netutil import http_get_via_proxy
