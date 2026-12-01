@@ -37,6 +37,7 @@ jobs:
             --workers 24 \
             --deep 40 \
             --max-candidates 900 \
+            --top-per-country 5 \
             --push-url "${{ secrets.WORKER_URL }}" \
             --push-secret "${{ secrets.WORKER_SECRET }}" \
             --out data

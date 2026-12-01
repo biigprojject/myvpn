@@ -354,6 +354,11 @@ class MainActivity : AppCompatActivity() {
             Prefs.setSeenVersion(this, vc)
         }
         loadCandidates()
+        // stale cached list? quietly pull a fresh one in the background so the
+        // next tap on the power button already sees live servers
+        if (Prefs.freeMode(this) && freeListStale()) {
+            uiScope.launch { fetchFreeList { } }
+        }
         drawerFoot.text = getString(R.string.d_foot, versionName())
         versionText.text = getString(R.string.brand_ops, versionName())
         renderPlan()
@@ -786,7 +791,13 @@ class MainActivity : AppCompatActivity() {
         return if (mb < 1024) String.format("%.1f MB", mb) else String.format("%.2f GB", mb / 1024)
     }
 
-    /** FREE FLOW: no code, no gate — fetch the curated list if we have none, then connect. */
+    /**
+     * The stored free list rots fast — the harvested public nodes die hourly, and
+     * there was no way for the customer to refresh it in the free era (UPDATE is
+     * hidden on purpose). So: refresh on every connect when the cached list is
+     * older than [FREE_LIST_TTL_MS], fall back to whatever is cached when the
+     * network refuses, and top up silently in the background on every launch.
+     */
     private fun powerTapFree() {
         val s = Core.state.value
         if (s.running) {
@@ -802,19 +813,20 @@ class MainActivity : AppCompatActivity() {
         showJourney()
         uiScope.launch {
             try {
-                val have = candidates.isNotEmpty()
-                if (have) {
-                    connect()
-                } else {
+                if (candidates.isEmpty() || freeListStale()) {
                     toast(getString(R.string.t_fetching))
                     fetchFreeList { ok ->
-                        if (ok) {
+                        if (ok || candidates.isNotEmpty()) {
+                            // fresh list, or a stale one when the refresh failed —
+                            // either beats no tunnel at all
                             connect()
                         } else {
                             journeyDone(false)
                             toast(getString(R.string.t_failed))
                         }
                     }
+                } else {
+                    connect()
                 }
             } finally {
                 flowBusy = false
@@ -822,6 +834,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    /** the free list is only worth anything when it is fresh — 2 hours is the budget */
+    private fun freeListStale(): Boolean =
+        Prefs.lastRefresh(this) < System.currentTimeMillis() - FREE_LIST_TTL_MS
 
     /** the curated elite list — served by the bot's Worker at /free, no code needed */
     private fun fetchFreeList(done: (Boolean) -> Unit = {}) {
@@ -2073,6 +2089,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** the free list is only worth anything when it is fresh — 2 hours is the budget */
+        private const val FREE_LIST_TTL_MS = 2L * 60 * 60 * 1000
         private const val RELEASES_API =
             "https://api.github.com/repos/biologyism/myvpn/releases/latest"
         private const val BUILD_URL =

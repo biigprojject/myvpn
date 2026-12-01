@@ -21,7 +21,7 @@ object ConfigBuilder {
     const val DNS_STAGES = 3
     const val TAG_MAIN = "main"
     const val TAG_AUTO = "auto"
-    private const val TEST_URL = "http://cp.cloudflare.com/generate_204"
+    private const val TEST_URL = "https://cp.cloudflare.com/generate_204"
 
     /** 0..2, raised by the service when handshakes keep dying on this network */
     @Volatile var fragBoost = 0
@@ -101,7 +101,7 @@ object ConfigBuilder {
         val tun = JSONObject()
             .put("type", "tun").put("tag", "tun-in")
             .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
-            .put("mtu", 9000).put("auto_route", true).put("strict_route", false)
+            .put("mtu", 1500).put("auto_route", true).put("strict_route", false)
             .put("stack", "gvisor")
             .put("endpoint_independent_nat", true)
             .put("udp_timeout", "5m")
@@ -173,7 +173,8 @@ object ConfigBuilder {
         .put("type", "urltest").put("tag", TAG_AUTO)
         .put("outbounds", members).put("url", TEST_URL)
         .put("interval", "1m").put("tolerance", tolerance)
-        .put("interrupt_exist_connections", true)
+        // never chop streams that are already flowing because the probe flipped
+        .put("interrupt_exist_connections", false)
 
     // -------------------------------------------------------------------- modes
     fun build(
@@ -222,7 +223,7 @@ object ConfigBuilder {
         }
         if (members.length() == 0) return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
 
-        outbounds.put(urltest(members, 25))
+        outbounds.put(urltest(members, 50))
         // every server is a member, so the app can pin one by hand; the urltest
         // group stays in the list and is still the default
         val selMembers = JSONArray()
