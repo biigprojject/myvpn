@@ -161,6 +161,15 @@ def gui():
                 return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
             n /= 1024
 
+    def fmt_rate(n):
+        if n is None:
+            return "—"
+        if n < 1024:
+            return f"{n:.0f} B/s"
+        if n < 1024 * 1024:
+            return f"{n / 1024:.0f} KB/s"
+        return f"{n / 1024 / 1024:.1f} MB/s"
+
     def poll_traffic():
         """Read sing-box's localhost clash API; store cumulative bytes."""
         import json as _json
@@ -169,9 +178,18 @@ def gui():
             with urllib.request.urlopen(
                     "http://127.0.0.1:9097/connections", timeout=1.5) as r:
                 data = _json.loads(r.read().decode("utf-8", "ignore"))
-            dl = data.get("downloadTotal", data.get("DownloadTotal", 0))
-            ul = data.get("uploadTotal", data.get("UploadTotal", 0))
-            S["traffic"] = (int(dl or 0), int(ul or 0))
+            dl = int(data.get("downloadTotal", data.get("DownloadTotal", 0)) or 0)
+            ul = int(data.get("uploadTotal", data.get("UploadTotal", 0)) or 0)
+            now = time.time()
+            prev = S.get("_traffic_prev")
+            if prev:
+                p_dl, p_ul, p_t = prev
+                dt = max(now - p_t, 0.1)
+                S["rates"] = (max(0, (dl - p_dl) / dt), max(0, (ul - p_ul) / dt))
+                S["sess_down"] = S.get("sess_down", 0) + max(0, dl - p_dl)
+                S["sess_up"] = S.get("sess_up", 0) + max(0, ul - p_ul)
+            S["_traffic_prev"] = (dl, ul, now)
+            S["traffic"] = (dl, ul)
         except Exception:
             pass
 
@@ -260,6 +278,48 @@ def gui():
     up_id = cv.create_text(80, 735, anchor="e", text="—", fill=IVORY,
                            font=("Segoe UI Semibold", 10))
 
+    # ---- HUD: divider + three live stats + latency sparkline + exit IP
+    cv.create_line(56, 516, W - 56, 516, fill="#1D2A1E", width=1)
+    cv.create_text(W - 24, 528, text="پینگ", fill=DIM, anchor="e",
+                   font=("Segoe UI Semibold", 8))
+    ping_id = cv.create_text(W - 24, 550, text="—", fill=IVORY, anchor="e",
+                             font=("Consolas", 14))
+    cv.create_text(W // 2, 528, text="سرعت دانلود", fill=DIM, anchor="center",
+                   font=("Segoe UI Semibold", 8))
+    down_rate_id = cv.create_text(W // 2, 550, text="—", fill=IVORY,
+                                  anchor="center", font=("Consolas", 13))
+    cv.create_text(24, 528, text="سرعت آپلود", fill=DIM, anchor="w",
+                   font=("Segoe UI Semibold", 8))
+    up_rate_id = cv.create_text(24, 550, text="—", fill=IVORY, anchor="w",
+                                font=("Consolas", 13))
+
+    SPARK_X0, SPARK_X1, SPARK_Y0, SPARK_Y1 = 36, W - 36, 572, 622
+    spark_ids = []
+
+    def redraw_spark():
+        for sid in spark_ids:
+            cv.delete(sid)
+        spark_ids.clear()
+        hist = S.get("ping_hist", [])
+        cv.create_line(SPARK_X0, SPARK_Y1, SPARK_X1, SPARK_Y1,
+                       fill="#1D2A1E", width=1)
+        if len(hist) < 2:
+            return
+        hi = max(max(hist), 150)
+        step = (SPARK_X1 - SPARK_X0) / (len(hist) - 1)
+        pts = []
+        for i, v in enumerate(hist):
+            x = SPARK_X0 + i * step
+            y = SPARK_Y1 - min(v / hi, 1.0) * (SPARK_Y1 - SPARK_Y0)
+            pts += [x, y]
+        area = [SPARK_X0, SPARK_Y1] + pts + [pts[-2], SPARK_Y1]
+        spark_ids.append(cv.create_polygon(area, fill="#101F10", outline=""))
+        spark_ids.append(cv.create_line(pts, fill=WAVE, width=2,
+                                        capstyle="round", joinstyle="round"))
+
+    ip_id = cv.create_text(W // 2, 648, text="", fill=DIM,
+                           font=("Consolas", 10))
+
     def paint_dots(on):
         col = "#8FD14F" if on else "#777777"
         cv.itemconfigure(dot_dn, fill=col)
@@ -326,7 +386,7 @@ def gui():
     drawer.place_forget()
 
     d_head = tk.Frame(drawer, bg="#0A0F0B")
-    d_head.pack(fill="x", pady=(16, 2), padx=18)
+    d_head.pack(fill="x", pady=(12, 2), padx=18)
     tk.Label(d_head, text=track("JUNGLE VPN"), fg=IVORY, bg="#0A0F0B",
              font=("Segoe UI Semibold", 12)).pack(side="right")
     close = tk.Label(d_head, text="✕", fg=IVORY, bg="#0A0F0B",
@@ -337,7 +397,7 @@ def gui():
     def section(title):
         tk.Label(drawer, text=title, fg="#4D554A", bg="#0A0F0B",
                  font=("Segoe UI Semibold", 8)).pack(anchor="e", padx=20,
-                                                     pady=(12, 5))
+                                                     pady=(9, 4))
 
     def dark_btn(text, cmd, primary=False):
         b = tk.Button(drawer, text=text, command=cmd,
@@ -347,7 +407,7 @@ def gui():
                       relief="flat", highlightthickness=1,
                       highlightbackground="#22301F",
                       font=("Segoe UI Semibold", 10), cursor="hand2")
-        b.pack(fill="x", padx=20, pady=4, ipady=6)
+        b.pack(fill="x", padx=20, pady=3, ipady=5)
         return b
 
     section("حالت اتصال")
@@ -397,7 +457,7 @@ def gui():
     upd_entry = entry_row("پیشفرض: سرور جنگل‌من", st.get("update_url", ""))
 
     agg_var = tk.BooleanVar(value=bool(st.get("aggressive", False)))
-    tun_var = tk.BooleanVar(value=bool(st.get("tun", True)))
+    tun_var = tk.BooleanVar(value=bool(st.get("tun", False)))
     chk_row = tk.Frame(drawer, bg="#0A0F0B")
     chk_row.pack(fill="x", padx=18, pady=(6, 0))
     for var, fa in ((tun_var, "حالت TUN (کل سیستم — نیاز به ادمین)"),
@@ -418,18 +478,81 @@ def gui():
 
     dark_btn("ذخیره تنظیمات", save_cfg, primary=True)
 
+    section("ابزارهای حرفه‌ای")
+
+    autostart_var = tk.BooleanVar(value=bool(st.get("autostart", False)))
+
+    def set_autostart(enable):
+        if sys.platform != "win32":
+            log("اجرای خودکار فقط در ویندوز کار می‌کند.")
+            return
+        import winreg
+        KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY, 0,
+                                winreg.KEY_SET_VALUE) as k:
+                if enable:
+                    if getattr(sys, "frozen", False):
+                        cmd = f'"{sys.executable}"'
+                    else:
+                        cmd = f'"{sys.executable}" "{BASE / "main.py"}"'
+                    winreg.SetValueEx(k, "JungleMan", 0, winreg.REG_SZ, cmd)
+                else:
+                    try:
+                        winreg.DeleteValue(k, "JungleMan")
+                    except FileNotFoundError:
+                        pass
+            st["autostart"] = bool(enable)
+            save_settings(st)
+            log("اجرای خودکار با ویندوز: " + ("روشن" if enable else "خاموش"))
+        except Exception as e:
+            log(f"اجرای خودکار تنظیم نشد: {e}")
+
+    def speed_test():
+        if not S["running"]:
+            log("سرعت‌سنج: اول وصل شو.")
+            return
+        log("در حال اندازه‌گیری سرعت واقعی اتصال…")
+        try:
+            from app.probes import measure_speed
+            mbps = measure_speed(PROXY_PORT, timeout=15)
+        except Exception as e:
+            mbps = 0.0
+            log(f"سرعت‌سنج خطا: {e}")
+        if mbps > 0:
+            log(f"⚡ سرعت واقعی این اتصال: {mbps:.2f} مگابیت بر ثانیه")
+        else:
+            log("سرعت‌سنج: نتیجه‌ای نگرفت — سرور احتمالاً خیلی کند است.")
+
+    dark_btn("نمای کامل سرورها (جدول)", lambda: open_servers_window())
+    dark_btn("⚡ سرعت‌سنج (نیاز به اتصال)",
+             lambda: threading.Thread(target=speed_test, daemon=True).start())
+    tk.Checkbutton(drawer, text="اجرای خودکار با روشن‌شدن ویندوز",
+                   variable=autostart_var, fg=IVORY, bg="#0A0F0B",
+                   selectcolor="#16241A", activebackground="#0A0F0B",
+                   activeforeground=LIMEBTN, font=("Segoe UI", 9),
+                   command=lambda: set_autostart(autostart_var.get())).pack(anchor="e", padx=18, pady=(2, 0))
+
+    def refresh_total_label():
+        total = int(st.get("total_down", 0)) + int(st.get("total_up", 0))
+        total_lbl.configure(text=(
+            f"مجموع انتقال این سیستم: {fmt_bytes(total)}"
+            if total else "JungleMan برای ویندوز — رایگان برای همه"))
+
     section("فعالیت")
     logf = tk.Frame(drawer, bg="#0A0F0B")
     logf.pack(fill="both", expand=True, padx=20, pady=(0, 4))
-    log_box = tk.Text(logf, state="disabled", wrap="word", height=9,
+    log_box = tk.Text(logf, state="disabled", wrap="word", height=6,
                       bg="#0C120D", fg="#B9CDB0", insertbackground=IVORY,
                       borderwidth=0, highlightthickness=1,
                       highlightbackground="#1D2A1E",
                       font=("Consolas", 9))
     log_box.pack(fill="both", expand=True)
 
-    tk.Label(drawer, text="JungleMan برای ویندوز — رایگان برای همه",
-             fg="#4D554A", bg="#0A0F0B", font=("Segoe UI", 8)).pack(pady=(0, 10))
+    total_lbl = tk.Label(drawer, text="JungleMan برای ویندوز — رایگان برای همه",
+                         fg="#4D554A", bg="#0A0F0B", font=("Segoe UI", 8))
+    total_lbl.pack(pady=(0, 10))
+    refresh_total_label()
 
     def open_drawer():
         drawer.place(x=0, y=0, width=W, height=H)
@@ -490,12 +613,19 @@ def gui():
         def run():
             try:
                 url = st.get("update_url", "").strip()
-                if not url:
+                rows = []
+                if url:
+                    ui(lambda: set_state("در حال دریافت لیست…", "busy"))
+                    rows, _ = fetch_best(url, on_log=log)
+                    if not rows:
+                        log("لیست سرور جنگل‌من دریافت نشد (احتمالاً Worker ریدیپلوی نشده)؛ "
+                            "از لیست عمومی استفاده می‌کنم…")
+                else:
                     log("آدرس به‌روزرسانی خالی است؛ از منابع عمومی استفاده می‌شود.")
+                if not rows:
+                    # never leave the button dead: public sources + deep test
                     task_test_worker()
                     return
-                ui(lambda: set_state("در حال دریافت لیست…", "busy"))
-                rows, _ = fetch_best(url, on_log=log)
                 own = own_config(st)
                 S["own"] = own
                 allrows = ([own] if own else []) + rows
@@ -505,7 +635,7 @@ def gui():
                 log("لیست آماده است — دکمهٔ پاور را بزن.")
             except Exception as e:
                 log(f"خطا: {e}")
-                ui(lambda: set_state("قطع است", "off"))
+                ui(lambda: (set_state("قطع است", "off"), open_drawer()))
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -522,6 +652,8 @@ def gui():
         S["all"] = rows
         publish_ranked(rows)
         ui(lambda: set_state("قطع است", "off"))
+        if not rows:
+            ui(open_drawer)
         log(f"{len(rows)} کانفیگ سالم.")
 
     def start_mode(mode, rows, pinned=None):
@@ -564,12 +696,17 @@ def gui():
                     log("دوباره با پروکسی سیستم وصل می‌شوم…")
                     attempt(False)
                 S["mode"], S["running"], S["started"] = mode, True, time.time()
+                S["sess_down"] = S["sess_up"] = 0
+                S["_traffic_prev"] = None
+                S["ping_hist"] = []
                 S["current"] = pinned[0] if pinned else ""
                 name = dict(rows_map()).get(S["current"],
                                             rows[0].name if rows else "?")
                 log(f"متصل ({mode}) → {name}")
                 ip = S["conn"].exit_ip()
                 S["exit_ip"] = ip
+                if ip:
+                    ui(lambda: cv.itemconfigure(ip_id, text=f"آی‌پی خروجی: {ip}"))
                 log(f"آی‌پی خروجی: {ip}   |   پروکسی محلی: 127.0.0.1:{PROXY_PORT}")
                 ui(lambda: set_state("وصل شد", "on"))
                 S["stop"] = False
@@ -583,14 +720,34 @@ def gui():
 
         threading.Thread(target=run, daemon=True).start()
 
+    def persist_totals():
+        st["total_down"] = int(st.get("total_down", 0)) + S.get("sess_down", 0)
+        st["total_up"] = int(st.get("total_up", 0)) + S.get("sess_up", 0)
+        S["sess_down"] = S["sess_up"] = 0
+        S["_traffic_prev"] = None
+        try:
+            save_settings(st)
+        except Exception:
+            pass
+        refresh_total_label()
+
     def do_disconnect():
         S["stop"] = True
         S["running"] = False
         S["traffic"] = None
+        S["rates"] = None
+        S["last_ping_ms"] = None
+        S["ping_hist"] = []
+        persist_totals()
         if S["conn"]:
             S["conn"].disconnect()
         cv.itemconfigure(down_id, text="—")
         cv.itemconfigure(up_id, text="—")
+        cv.itemconfigure(ping_id, text="—")
+        cv.itemconfigure(down_rate_id, text="—")
+        cv.itemconfigure(up_rate_id, text="—")
+        cv.itemconfigure(ip_id, text="")
+        redraw_spark()
         log("قطع شد.")
         ui(lambda: set_state("قطع است", "off"))
 
@@ -608,13 +765,22 @@ def gui():
                 log("هسته خوابید؛ راه‌اندازی دوباره…")
                 fails = 3
             else:
+                t0 = time.time()
                 if conn.probe():
+                    ping_ms = int((time.time() - t0) * 1000)
+                    S["last_ping_ms"] = ping_ms
+                    hist = S.setdefault("ping_hist", [])
+                    hist.append(ping_ms)
+                    if len(hist) > 48:
+                        hist.pop(0)
                     fails = 0
                     S["ip_checks"] += 1
                     if S["ip_checks"] % 8 == 0:
                         ip = conn.exit_ip()
                         if ip:
                             S["exit_ip"] = ip
+                            ui(lambda: cv.itemconfigure(
+                                ip_id, text=f"آی‌پی خروجی: {ip}"))
                     continue
                 fails += 1
             if fails < 2:
@@ -638,6 +804,117 @@ def gui():
                 S["generation"] += 1
                 start_mode("emergency", S["ranked"])
                 return
+
+    def open_servers_window():
+        """نمای کامل و جدولی سرورها — برای کار جدی روی کامپیوتر."""
+        import tkinter.ttk as ttk
+        win = tk.Toplevel(root)
+        win.title("سرورها — Jungle VPN")
+        win.configure(bg="#0A0F0B")
+        win.geometry("760x540")
+        try:
+            win.iconphoto(True, logo_img)
+        except Exception:
+            pass
+
+        tk.Label(win, text="سرورهای گلچین — دبل‌کلیک روی ردیف: قفل + اتصال",
+                 fg="#7F8378", bg="#0A0F0B",
+                 font=("Segoe UI", 9)).pack(anchor="e", padx=16, pady=(12, 6))
+
+        style = ttk.Style(win)
+        try:
+            style.theme_use("default")
+        except Exception:
+            pass
+        style.configure("Jungle.Treeview", background="#10160F",
+                        fieldbackground="#10160F", foreground="#E9DFBD",
+                        rowheight=28, borderwidth=0, font=("Segoe UI", 9))
+        style.configure("Jungle.Treeview.Heading", background="#131A12",
+                        foreground="#8FD14F", relief="flat",
+                        font=("Segoe UI Semibold", 9))
+        style.map("Jungle.Treeview",
+                  background=[("selected", "#1D3320")],
+                  foreground=[("selected", "#C6FF9A")])
+
+        frame = tk.Frame(win, bg="#0A0F0B")
+        frame.pack(fill="both", expand=True, padx=16)
+        cols = ("i", "name", "proto", "ping", "speed", "tier")
+        tv = ttk.Treeview(frame, columns=cols, show="headings",
+                          style="Jungle.Treeview", selectmode="browse")
+        tv.heading("i", text="#", anchor="center")
+        tv.column("i", width=36, stretch=False, anchor="center")
+        tv.heading("name", text="سرور", anchor="w")
+        tv.column("name", width=290, anchor="w")
+        tv.heading("proto", text="پروتکل", anchor="center")
+        tv.column("proto", width=64, anchor="center")
+        tv.heading("ping", text="پینگ", anchor="center")
+        tv.column("ping", width=74, anchor="center")
+        tv.heading("speed", text="سرعت", anchor="center")
+        tv.column("speed", width=92, anchor="center")
+        tv.heading("tier", text="رده", anchor="center")
+        tv.column("tier", width=46, anchor="center")
+        vsb = ttk.Scrollbar(frame, orient="vertical", command=tv.yview)
+        tv.configure(yscrollcommand=vsb.set)
+        tv.pack(side="left", fill="both", expand=True)
+        vsb.pack(side="right", fill="y")
+
+        bar = tk.Frame(win, bg="#0A0F0B")
+        bar.pack(fill="x", padx=16, pady=10)
+
+        def fill():
+            tv.delete(*tv.get_children())
+            source = S["ranked"] or S["all"]
+            if not source:
+                tv.insert("", "end", values=("—", "لیست خالیه — اول «به‌روزرسانی لیست» را بزن", "", "", "", ""))
+                return
+            for i, c in enumerate(source):
+                ping = f"{c.latency_ms} ms" if c.latency_ms and c.latency_ms > 0 else "؟"
+                speed = f"{c.speed_mbps:.1f} Mbps" if c.speed_mbps else "—"
+                tier = getattr(c, "tier", "") or "—"
+                tv.insert("", "end", iid=str(i),
+                          values=(i + 1, c.name[:46], c.protocol.upper(),
+                                  ping, speed, tier))
+
+        def connect_selected():
+            sel = tv.selection()
+            if not sel:
+                return
+            try:
+                i = int(sel[0])
+            except ValueError:
+                return
+            source = S["ranked"] or S["all"]
+            if i >= len(source):
+                return
+            c = source[i]
+            S["ranked"] = [c] + [x for x in source if x is not c]
+            S["pending_mode"] = "stable"
+            S["pinned"] = ("s0", c.outbound)
+            S["pinned_name"] = c.name
+            cv.itemconfigure(chip_id, text=c.name[:18])
+            reflow_chip()
+            set_mode("stable")
+            log(f"قفل روی: {c.name[:40]}")
+            win.destroy()
+            if not S["running"]:
+                on_power()
+
+        def retest():
+            win.destroy()
+            threading.Thread(target=task_test_worker, daemon=True).start()
+
+        tk.Button(bar, text="تست مجدد لیست (کندتر)", command=retest,
+                  bg="#131A12", fg=IVORY, activebackground="#1D3320",
+                  activeforeground=LIMEBTN, relief="flat", highlightthickness=1,
+                  highlightbackground="#22301F",
+                  font=("Segoe UI Semibold", 10), cursor="hand2").pack(side="right", ipady=5, ipadx=10)
+        tk.Button(bar, text="بستن", command=win.destroy,
+                  bg="#131A12", fg=IVORY, activebackground="#1D3320",
+                  relief="flat", highlightthickness=1,
+                  highlightbackground="#22301F",
+                  font=("Segoe UI Semibold", 10), cursor="hand2").pack(side="right", padx=8, ipady=5, ipadx=10)
+        tv.bind("<Double-1>", lambda e: connect_selected())
+        fill()
 
     def on_power():
         if S["running"]:
@@ -670,12 +947,21 @@ def gui():
             if t:
                 cv.itemconfigure(down_id, text=fmt_bytes(t[0]))
                 cv.itemconfigure(up_id, text=fmt_bytes(t[1]))
+            rates = S.get("rates")
+            if rates:
+                cv.itemconfigure(down_rate_id, text=fmt_rate(rates[0]))
+                cv.itemconfigure(up_rate_id, text=fmt_rate(rates[1]))
+            ping = S.get("last_ping_ms")
+            if ping:
+                cv.itemconfigure(ping_id, text=f"{ping} ms")
+            redraw_spark()
         else:
             cv.itemconfigure(dur_id, text="00:00")
-        root.after(500, tick)
+        root.after(1000, tick)
 
     def on_close():
         S["stop"] = True
+        persist_totals()
         if S["conn"]:
             S["conn"].disconnect()
         root.destroy()
