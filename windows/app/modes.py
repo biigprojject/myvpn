@@ -78,6 +78,8 @@ def _base(tun, port, outbounds, final_tag, dns_final=None):
     dns_final = dns_final or final_tag
     return {
         "log": {"level": "warn", "timestamp": True},
+        # localhost-only clash API so the GUI can show live DOWN/UP traffic
+        "experimental": {"clash_api": {"external_controller": "127.0.0.1:9097"}},
         "dns": _dns_block(dns_final),
         "inbounds": _inbounds(tun, port),
         "outbounds": outbounds + [{"type": "direct", "tag": "direct"}],

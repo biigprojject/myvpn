@@ -13,3 +13,6 @@ android/build/
 android/app/build/
 android/local.properties
 .DS_Store
+windows/build/
+windows/dist/
+windows/*.spec
