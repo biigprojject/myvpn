@@ -9,6 +9,7 @@ import json
 import os
 import socket
 import subprocess
+import platform
 import tempfile
 import time
 import socket
@@ -66,9 +67,13 @@ def _with_core(cfg, singbox_bin, timeout, body):
         path = f.name
     proc = None
     try:
+        no_window = 0
+        if platform.system() == "Windows":
+            no_window = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
         proc = subprocess.Popen(
             [str(singbox_bin), "run", "-c", path],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=no_window,
         )
         if not _wait_port(port, proc):
             return False

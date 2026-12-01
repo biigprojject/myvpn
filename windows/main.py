@@ -33,7 +33,7 @@ OWN_NAME = "★ سرور من"
 
 
 def load_settings():
-    d = {"own_link": "", "update_url": DEFAULT_UPDATE_URL, "tun": True,
+    d = {"own_link": "", "update_url": DEFAULT_UPDATE_URL, "tun": False,
          "sources": DEFAULT_SOURCES, "aggressive": False, "last_mode": "fast"}
     if SETTINGS_FILE.exists():
         try:
@@ -120,6 +120,12 @@ def gui():
     root = tk.Tk()
     root.title("Jungle VPN")
     root.configure(bg="#090B0D")
+    try:
+        root.iconphoto(True, tk.PhotoImage(
+            file=str(Path(getattr(sys, "_MEIPASS", BASE)) / "assets" /
+                     "jungle_logo_horizon.png")))
+    except Exception:
+        pass
     W, H = 460, 800
     root.geometry(f"{W}x{H}")
     root.resizable(False, False)
@@ -425,12 +431,15 @@ def gui():
     tk.Label(drawer, text="JungleMan برای ویندوز — رایگان برای همه",
              fg="#4D554A", bg="#0A0F0B", font=("Segoe UI", 8)).pack(pady=(0, 10))
 
+    def open_drawer():
+        drawer.place(x=0, y=0, width=W, height=H)
+        drawer.lift()
+
     def toggle_drawer():
         if drawer.winfo_ismapped():
             drawer.place_forget()
         else:
-            drawer.place(x=0, y=0, width=W, height=H)
-            drawer.lift()
+            open_drawer()
 
     cv.tag_bind("ham", "<Button-1>", lambda e: toggle_drawer())
 
@@ -524,31 +533,42 @@ def gui():
 
         ui(lambda: set_state("در حال اتصال…", "busy"))
 
+        def attempt(use_tun):
+            conn = S["conn"] or Connector(singbox, BASE)
+            S["conn"] = conn
+            own = S["own"]
+            own_pair = ("own", own.outbound) if own else None
+            if mode == "stable":
+                conn.connect("stable", pinned=pinned, tun=use_tun,
+                             set_system_proxy=True)
+            elif mode == "emergency":
+                conn.connect("emergency", own=own_pair,
+                             candidates=candidates_from(rows[:8]),
+                             tun=use_tun, aggressive=agg_var.get(),
+                             set_system_proxy=True)
+            else:
+                conn.connect("fast", own=own_pair,
+                             candidates=candidates_from(rows[:40]),
+                             tun=use_tun, set_system_proxy=True)
+
         def run():
             try:
-                conn = S["conn"] or Connector(singbox, BASE)
-                S["conn"] = conn
-                own = S["own"]
-                own_pair = ("own", own.outbound) if own else None
-                use_tun = st.get("tun", True)
-                if mode == "stable":
-                    conn.connect("stable", pinned=pinned, tun=use_tun,
-                                 set_system_proxy=True)
-                elif mode == "emergency":
-                    conn.connect("emergency", own=own_pair,
-                                 candidates=candidates_from(rows[:8]),
-                                 tun=use_tun, aggressive=agg_var.get(),
-                                 set_system_proxy=True)
-                else:
-                    conn.connect("fast", own=own_pair,
-                                 candidates=candidates_from(rows[:40]),
-                                 tun=use_tun, set_system_proxy=True)
+                use_tun = st.get("tun", False)
+                try:
+                    attempt(use_tun)
+                except Exception as e:
+                    if not use_tun:
+                        raise
+                    # TUN needs admin — fall back to the system proxy, loudly
+                    log(f"حالت TUN نشد: {e}")
+                    log("دوباره با پروکسی سیستم وصل می‌شوم…")
+                    attempt(False)
                 S["mode"], S["running"], S["started"] = mode, True, time.time()
                 S["current"] = pinned[0] if pinned else ""
                 name = dict(rows_map()).get(S["current"],
                                             rows[0].name if rows else "?")
                 log(f"متصل ({mode}) → {name}")
-                ip = conn.exit_ip()
+                ip = S["conn"].exit_ip()
                 S["exit_ip"] = ip
                 log(f"آی‌پی خروجی: {ip}   |   پروکسی محلی: 127.0.0.1:{PROXY_PORT}")
                 ui(lambda: set_state("وصل شد", "on"))
@@ -558,7 +578,8 @@ def gui():
             except Exception as e:
                 log(f"خطای اتصال: {e}")
                 S["running"] = False
-                ui(lambda: set_state("قطع است", "off"))
+                # open the drawer so the reason is impossible to miss
+                ui(lambda: (set_state("قطع است", "off"), open_drawer()))
 
         threading.Thread(target=run, daemon=True).start()
 

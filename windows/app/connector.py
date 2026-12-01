@@ -15,6 +15,13 @@ from . import modes as M
 
 PROXY_PORT = M.MIXED_PORT
 
+# a --windowed (no-console) parent on Windows gives every child its own
+# console window unless told not to — that was the "terminal keeps flashing"
+if platform.system() == "Windows":
+    _NO_WINDOW = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+else:
+    _NO_WINDOW = 0
+
 
 class Connector:
     def __init__(self, singbox_bin: Path, work_dir: Path):
@@ -44,22 +51,21 @@ class Connector:
         self.proc = subprocess.Popen(
             [self.bin, "run", "-c", str(cfg_path)],
             stdout=logf, stderr=logf,
+            creationflags=_NO_WINDOW,
         )
         self.mode = mode
         self.tun = tun
 
-        deadline = time.time() + 12
+        deadline = time.time() + 15
         ready = False
         while time.time() < deadline:
             if self.proc.poll() is not None:
-                raise RuntimeError(
-                    "هسته اجرا نشد — sing-box.log را ببین "
-                    "(حالت TUN نیاز به ادمین دارد)."
-                )
-            if tun:
-                time.sleep(1.5)
-                ready = True
-                break
+                if tun:
+                    raise RuntimeError(
+                        "حالت TUN اجرا نشد — نیاز به Run as administrator دارد. "
+                        "روی JungleMan راست‌کلیک کن ← Run as administrator، "
+                        "یا تیک حالت TUN را از منوی ☰ بردار.")
+                raise RuntimeError("هسته اجرا نشد — sing-box.log را ببین.")
             try:
                 with socket.create_connection(("127.0.0.1", PROXY_PORT), timeout=0.5):
                     ready = True
@@ -67,7 +73,19 @@ class Connector:
             except OSError:
                 time.sleep(0.2)
         if not ready:
+            self.disconnect()
             raise RuntimeError("هسته بالا نیامد؛ sing-box.log را ببین.")
+        # only claim connected when traffic actually flows through the tunnel
+        # (the urltest group may still be picking its first outbound — one retry)
+        ok = self.probe(timeout=6)
+        if not ok:
+            time.sleep(2)
+            ok = self.probe(timeout=6)
+        if not ok:
+            self.disconnect()
+            raise RuntimeError(
+                "وصل شد ولی ترافیک رد نشد — این کانفیگ مرده است؛ "
+                "سرور دیگری از خط «خودکار» انتخاب کن.")
 
         if set_system_proxy and not tun:
             self._set_system_proxy(f"127.0.0.1:{PROXY_PORT}", True)
