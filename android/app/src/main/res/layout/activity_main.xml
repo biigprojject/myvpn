@@ -358,6 +358,26 @@
                 android:orientation="vertical"
                 android:padding="5dp"
                 android:visibility="gone" />
+
+            <!-- appears only when a newer APK exists — on the home screen, never buried in the drawer -->
+            <TextView
+                android:id="@+id/updateBanner"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/jg_chip_on"
+                android:clickable="true"
+                android:focusable="true"
+                android:elevation="22dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:textColor="@color/lime2"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </FrameLayout>
 
         <!-- ============ SERVERS ============ -->
@@ -1412,22 +1432,6 @@
                     android:gravity="center"
                     android:text="@string/ic_info"
                     android:textSize="15sp" />
-
-                    <!-- appears only when a newer APK exists -->
-                <TextView
-                    android:id="@+id/updateText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/jg_chip_on"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:padding="12dp"
-                    android:textColor="@color/lime2"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
 
             <TextView
                     android:layout_width="0dp"
