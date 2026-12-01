@@ -11,7 +11,7 @@
 import copy
 
 MIXED_PORT = 10808
-TEST_URL = "http://cp.cloudflare.com/generate_204"
+TEST_URL = "https://cp.cloudflare.com/generate_204"
 
 
 # --------------------------------------------------------------------- helpers
