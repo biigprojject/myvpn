@@ -905,6 +905,29 @@ export default {
       return jr({ ok: set.ok, hook, set, info: info.result || null });
     }
 
+    // permanent public download for the LATEST APK.
+    // Streams GitHub Releases through this Worker, so the audience only ever
+    // sees this Worker's own URL — never a github.com address.
+    if (url.pathname === '/dl') {
+      const src = 'https://github.com/biologyism/myvpn/releases/latest/download/JungleMan.apk';
+      try {
+        const upstream = await fetch(src, { redirect: 'follow' });
+        if (!upstream.ok || !upstream.body) throw new Error('upstream HTTP ' + upstream.status);
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            'content-type': 'application/vnd.android.package-archive',
+            'content-disposition': 'attachment; filename="JungleMan.apk"',
+            'content-length': upstream.headers.get('content-length') || undefined,
+            'cache-control': 'public, max-age=3600',
+          },
+        });
+      } catch (e) {
+        // best effort: only if the upstream is unreachable from the edge
+        return Response.redirect(src, 302);
+      }
+    }
+
     if (url.pathname === '/ping') {
       await env.DB.put('self:url', url.origin);
       return jr({ pong: true, ts: Date.now() });
