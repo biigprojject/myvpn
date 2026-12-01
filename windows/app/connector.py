@@ -23,6 +23,28 @@ else:
     _NO_WINDOW = 0
 
 
+def kill_stale_core():
+    """A previous run may have left an orphan sing-box holding the proxy port.
+
+    Only acts when 127.0.0.1:10808 is actually occupied, and only on Windows.
+    Returns True if something was killed.
+    """
+    if platform.system() != "Windows":
+        return False
+    try:
+        with socket.create_connection(("127.0.0.1", PROXY_PORT), timeout=0.6):
+            pass
+    except OSError:
+        return False          # port is free — nothing stale
+    try:
+        subprocess.run(["taskkill", "/F", "/IM", "sing-box.exe"],
+                       capture_output=True, creationflags=_NO_WINDOW)
+        time.sleep(0.6)
+        return True
+    except Exception:
+        return False
+
+
 class Connector:
     def __init__(self, singbox_bin: Path, work_dir: Path):
         self.bin = str(singbox_bin)
@@ -78,7 +100,9 @@ class Connector:
         # only claim connected when traffic actually flows through the tunnel
         # (the urltest group may still be picking its first outbound — one retry)
         ok = self.probe(timeout=6)
-        if not ok:
+        for _ in range(2):
+            if ok:
+                break
             time.sleep(2)
             ok = self.probe(timeout=6)
         if not ok:
@@ -121,8 +145,9 @@ class Connector:
             return False
         from .netutil import http_get_via_proxy
         try:
-            data = http_get_via_proxy(PROXY_PORT, "www.gstatic.com", "/generate_204",
-                                      timeout=timeout)
+            data = http_get_via_proxy(PROXY_PORT, "cp.cloudflare.com",
+                                      "/generate_204", timeout=timeout,
+                                      use_tls=True)
             return bool(data)
         except Exception:
             return False
@@ -130,7 +155,8 @@ class Connector:
     def exit_ip(self, timeout=8):
         from .netutil import http_get_via_proxy
         try:
-            data = http_get_via_proxy(PROXY_PORT, "api.ipify.org", "/", timeout=timeout)
+            data = http_get_via_proxy(PROXY_PORT, "api.ipify.org", "/",
+                                      timeout=timeout, use_tls=True)
             body = data.split(b"\r\n\r\n", 1)[-1].decode("utf-8", "ignore").strip()
             ip = body.split()[0] if body else ""
             if ip and all(ch in "0123456789abcdefABCDEF:." for ch in ip):

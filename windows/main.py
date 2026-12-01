@@ -24,7 +24,7 @@ sys.path.insert(0, str(BASE))
 from app.core_manager import ensure_core
 from app.sources import fetch_all, DEFAULT_SOURCES
 from app.tester import test_all, test_one
-from app.connector import Connector, PROXY_PORT
+from app.connector import Connector, PROXY_PORT, kill_stale_core
 from app.parser import parse_link
 from app.updater import fetch_best, DEFAULT_UPDATE_URL
 
@@ -554,15 +554,24 @@ def gui():
     total_lbl.pack(pady=(0, 10))
     refresh_total_label()
 
-    def open_drawer():
-        drawer.place(x=0, y=0, width=W, height=H)
-        drawer.lift()
-
     def toggle_drawer():
         if drawer.winfo_ismapped():
             drawer.place_forget()
         else:
-            open_drawer()
+            drawer.place(x=0, y=0, width=W, height=H)
+            drawer.lift()
+
+    def flash_error(msg):
+        """Show the failure on the home screen for a few seconds."""
+        token = S.get("_flash", 0) + 1
+        S["_flash"] = token
+        cv.itemconfigure(status_id, text=msg, fill=AMBER)
+
+        def revert():
+            if S.get("_flash") == token and not S["running"]:
+                cv.itemconfigure(status_id, text="قطع است", fill=IVORY)
+
+        root.after(4500, revert)
 
     cv.tag_bind("ham", "<Button-1>", lambda e: toggle_drawer())
 
@@ -635,7 +644,7 @@ def gui():
                 log("لیست آماده است — دکمهٔ پاور را بزن.")
             except Exception as e:
                 log(f"خطا: {e}")
-                ui(lambda: (set_state("قطع است", "off"), open_drawer()))
+                ui(lambda: flash_error("اتصال نشد — ☰ برای دلیل"))
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -653,7 +662,7 @@ def gui():
         publish_ranked(rows)
         ui(lambda: set_state("قطع است", "off"))
         if not rows:
-            ui(open_drawer)
+            ui(lambda: flash_error("لیست سرورها نرسید"))
         log(f"{len(rows)} کانفیگ سالم.")
 
     def start_mode(mode, rows, pinned=None):
@@ -666,6 +675,8 @@ def gui():
         ui(lambda: set_state("در حال اتصال…", "busy"))
 
         def attempt(use_tun):
+            if kill_stale_core():
+                log("یک هسته‌ی قدیمی از اجرای قبلی بسته شد.")
             conn = S["conn"] or Connector(singbox, BASE)
             S["conn"] = conn
             own = S["own"]
@@ -716,7 +727,7 @@ def gui():
                 log(f"خطای اتصال: {e}")
                 S["running"] = False
                 # open the drawer so the reason is impossible to miss
-                ui(lambda: (set_state("قطع است", "off"), open_drawer()))
+                ui(lambda: flash_error("اتصال نشد — ☰ برای دلیل"))
 
         threading.Thread(target=run, daemon=True).start()
 
