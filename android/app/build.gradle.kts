@@ -13,8 +13,8 @@ android {
         applicationId = "com.personalvpn.free"
         minSdk = 24
         targetSdk = 34
-        versionCode = 54
-        versionName = "5.2.2"
+        versionCode = 55
+        versionName = "5.2.3"
         ndk {
             // the shipped libbox.aar contains all four, keep the APK small
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

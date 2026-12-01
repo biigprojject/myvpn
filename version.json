@@ -1,6 +1,6 @@
 {
-  "versionName": "5.2.2",
-  "versionCode": 54,
+  "versionName": "5.2.3",
+  "versionCode": 55,
   "note": "bump this file together with app/build.gradle.kts — the app reads it to tell you a newer APK exists",
   "apk": "https://github.com/biologyism/myvpn/workflows/build-apk.yml"
 }

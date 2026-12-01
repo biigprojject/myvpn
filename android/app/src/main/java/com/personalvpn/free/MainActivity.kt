@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var helpLink: TextView
     private lateinit var refreshBtn: TextView
     private lateinit var refreshSourcesBtn: TextView
-    private lateinit var updateText: TextView
+    private lateinit var updateBanner: TextView
     private lateinit var countText: TextView
     private lateinit var logText: TextView
 
@@ -310,7 +310,7 @@ class MainActivity : AppCompatActivity() {
         helpLink = findViewById(R.id.helpLink)
         refreshBtn = findViewById(R.id.refreshBtn)
         refreshSourcesBtn = findViewById(R.id.refreshSourcesBtn)
-        updateText = findViewById(R.id.updateText)
+        updateBanner = findViewById(R.id.updateBanner)
         countText = findViewById(R.id.countText)
         logText = findViewById(R.id.logText)
 
@@ -407,7 +407,7 @@ class MainActivity : AppCompatActivity() {
         saveBtn.setOnClickListener { saveAndCheck() }
         refreshBtn.setOnClickListener { updateTap() }
         refreshSourcesBtn.setOnClickListener { fullTest() }
-        updateText.setOnClickListener { startUpdate() }
+        updateBanner.setOnClickListener { startUpdate() }
         selfTestBtn.setOnClickListener { selfTest() }
         shareLogBtn.setOnClickListener { shareLog() }
         supportBtn.setOnClickListener { openBot() }
@@ -1982,8 +1982,8 @@ class MainActivity : AppCompatActivity() {
             if (!isNewer(version, versionName())) return@launch
             latestApkUrl = url
             latestVersion = version
-            updateText.text = getString(R.string.update_ready, version)
-            updateText.visibility = View.VISIBLE
+            updateBanner.text = getString(R.string.update_ready, version)
+            updateBanner.visibility = View.VISIBLE
             Core.log("update available: $version (you have ${versionName()})")
         }
     }
