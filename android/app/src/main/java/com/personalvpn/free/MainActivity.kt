@@ -77,14 +77,11 @@ class MainActivity : AppCompatActivity() {
 
     // ---- main screen
     private lateinit var rootLayout: FrameLayout
-    private lateinit var homePane: ScrollView
+    private lateinit var homePane: View
     private lateinit var serversPane: ScrollView
     private lateinit var logsPane: ScrollView
     private lateinit var settingsPane: ScrollView
     private lateinit var hamburger: View
-    private lateinit var brandTitle: TextView
-    private lateinit var drawerBrand: TextView
-    private lateinit var securePill: View
     private lateinit var drawerBack: View
     private lateinit var drawerPanel: View
     private lateinit var drawerClose: View
@@ -95,25 +92,30 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawerStats: View
     private lateinit var drawerSettings: View
     private lateinit var drawerAbout: View
-    private lateinit var serversSection: LinearLayout
-    private lateinit var serverToggle: View
-    private lateinit var serverChevron: TextView
+    private lateinit var serverChevron: ImageView
     private lateinit var serverList: LinearLayout
-    private var serverRows = mutableListOf<View>()
     private lateinit var versionText: TextView
-    private lateinit var connEyebrow: View
+    private lateinit var horizonLandscape: View
+    private lateinit var horizonMiddle: View
     private lateinit var stateValue: TextView
-    private lateinit var orbSub: TextView
-    private lateinit var glowBreath: View
-    private lateinit var ringInner: SpinRingView
+    private lateinit var waveLine: ImageView
     private lateinit var regionChip: View
-    private lateinit var chipFlag: TextView
+    private lateinit var routeWrap: View
     private lateinit var chipName: TextView
-    private lateinit var stage: View
     private lateinit var connectBtn: View
+    private lateinit var powerCircle: View
     private lateinit var powerIcon: ImageView
     private lateinit var btnLabel: TextView
-    private lateinit var detailText: TextView
+    private lateinit var menuScrim: View
+    private lateinit var tvDuration: TextView
+    private lateinit var tvDown: TextView
+    private lateinit var tvUp: TextView
+    private lateinit var dotDown: View
+    private lateinit var dotUp: View
+    private val statsHandler = Handler(Looper.getMainLooper())
+    private var statsTickerRunning = false
+    private var lastStatsDown: Long = 0L
+    private var lastStatsUp: Long = 0L
     private lateinit var card: View
     private lateinit var inputRow: View
     private lateinit var updateUrlField: EditText
@@ -143,7 +145,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var themeDark: TextView
     private lateinit var themeAmoled: TextView
     private lateinit var themeLight: TextView
-    private lateinit var sessionText: TextView
     private lateinit var journey: View
     private lateinit var journeyBg: ImageView
     private lateinit var journeyLoader: View
@@ -246,14 +247,10 @@ class MainActivity : AppCompatActivity() {
             window.decorView.setBackgroundColor(black)
             rootLayout.setBackgroundColor(black)
         }
-        homePane = findViewById(R.id.homePane)
         serversPane = findViewById(R.id.serversPane)
         logsPane = findViewById(R.id.logsPane)
         settingsPane = findViewById(R.id.settingsPane)
         hamburger = findViewById(R.id.hamburger)
-        brandTitle = findViewById(R.id.brandTitle)
-        drawerBrand = findViewById(R.id.drawerBrand)
-        securePill = findViewById(R.id.securePill)
         drawerBack = findViewById(R.id.drawerBack)
         drawerPanel = findViewById(R.id.drawerPanel)
         drawerClose = findViewById(R.id.drawerClose)
@@ -264,20 +261,22 @@ class MainActivity : AppCompatActivity() {
         drawerStats = findViewById(R.id.drawerStats)
         drawerSettings = findViewById(R.id.drawerSettings)
         drawerAbout = findViewById(R.id.drawerAbout)
-        serversSection = findViewById(R.id.serversSection)
-        serverToggle = findViewById(R.id.serverToggle)
         serverChevron = findViewById(R.id.serverChevron)
         serverList = findViewById(R.id.serverList)
-        connEyebrow = findViewById(R.id.connEyebrow)
+        homePane = findViewById(R.id.homePane)
+        horizonLandscape = findViewById(R.id.horizonLandscape)
+        horizonMiddle = findViewById(R.id.horizonMiddle)
         stateValue = findViewById(R.id.stateValue)
-        orbSub = findViewById(R.id.orbSub)
-        glowBreath = findViewById(R.id.glowBreath)
-        ringInner = findViewById(R.id.ringInner)
-        ringInner.spinDirection = -1f
-        ringInner.spinDurationMs = 14_000L
+        waveLine = findViewById(R.id.waveLine)
         regionChip = findViewById(R.id.regionChip)
-        chipFlag = findViewById(R.id.chipFlag)
+        routeWrap = findViewById(R.id.routeWrap)
         chipName = findViewById(R.id.chipName)
+        menuScrim = findViewById(R.id.menuScrim)
+        tvDuration = findViewById(R.id.tvDuration)
+        tvDown = findViewById(R.id.tvDown)
+        tvUp = findViewById(R.id.tvUp)
+        dotDown = findViewById(R.id.dotDown)
+        dotUp = findViewById(R.id.dotUp)
         journey = findViewById(R.id.journey)
         journeyBg = findViewById(R.id.journeyBg)
         journeyLoader = findViewById(R.id.journeyLoader)
@@ -294,17 +293,15 @@ class MainActivity : AppCompatActivity() {
         themeDark = findViewById(R.id.themeDark)
         themeAmoled = findViewById(R.id.themeAmoled)
         themeLight = findViewById(R.id.themeLight)
-        sessionText = findViewById(R.id.sessionText)
         dnsSpinner = findViewById(R.id.dnsSpinner)
         muxBox = findViewById(R.id.muxBox)
         scanBtn = findViewById(R.id.scanBtn)
         showQrBtn = findViewById(R.id.showQrBtn)
         versionText = findViewById(R.id.versionText)
-        stage = findViewById(R.id.stage)
         connectBtn = findViewById(R.id.connectBtn)
+        powerCircle = findViewById(R.id.powerCircle)
         powerIcon = findViewById(R.id.powerIcon)
         btnLabel = findViewById(R.id.btnLabel)
-        detailText = findViewById(R.id.detailText)
         card = findViewById(R.id.card)
         inputRow = findViewById(R.id.inputRow)
         updateUrlField = findViewById(R.id.updateUrlField)
@@ -357,8 +354,6 @@ class MainActivity : AppCompatActivity() {
             Prefs.setSeenVersion(this, vc)
         }
         loadCandidates()
-        paintBrand(brandTitle)
-        paintBrand(drawerBrand)
         drawerFoot.text = getString(R.string.d_foot, versionName())
         versionText.text = getString(R.string.brand_ops, versionName())
         renderPlan()
@@ -371,7 +366,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<View>(R.id.renewBtn).visibility = View.GONE
             findViewById<View>(R.id.supportBtn).visibility = View.GONE
         } else {
-            serversSection.visibility = View.GONE
+            // the old region module is the dropdown now — nothing to hide
         }
 
         // ---- every control on the screen
@@ -385,9 +380,9 @@ class MainActivity : AppCompatActivity() {
         drawerSettings.setOnClickListener { closeDrawer(); selectTab("settings") }
         drawerAbout.setOnClickListener { closeDrawer(); showAbout() }
         regionChip.setOnClickListener { toggleServerList() }
-        serverToggle.setOnClickListener { toggleServerList() }
-        startBreathing()
+        menuScrim.setOnClickListener { toggleServerList(false) }
         selectTab("home")
+        positionHorizon()
 
         journey.setOnClickListener { /* swallow taps while the tunnel comes up */ }
         connectBtn.setOnClickListener { powerTap() }
@@ -439,7 +434,6 @@ class MainActivity : AppCompatActivity() {
         setupDnsSpinner()
         scanBtn.setOnClickListener { startQrScan() }
         showQrBtn.setOnClickListener { showMyQr() }
-        detailText.setOnClickListener { showServerPicker() }
 
         updateUrlField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
@@ -602,37 +596,6 @@ class MainActivity : AppCompatActivity() {
                 connect()
             }
         }
-    }
-
-    /** Hiddify-style server list: tap the stats line, pick Auto or one server. */
-    private fun showServerPicker() {
-        if (candidates.isEmpty()) {
-            toast(getString(R.string.configs_none))
-            return
-        }
-        val labels = ArrayList<String>()
-        labels.add(getString(R.string.auto_best))
-        candidates.forEach { link ->
-            labels.add("${LinkParser.nameOf(link).take(34)}  ·  ${LinkParser.protocolOf(link)}")
-        }
-        val checked = if (Prefs.mode(this) == ConfigBuilder.MODE_STABLE) Prefs.pinnedIndex(this) + 1 else 0
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(R.string.server_picker)
-            .setSingleChoiceItems(labels.toTypedArray(), checked) { d, which ->
-                d.dismiss()
-                if (which == 0) {
-                    Prefs.setMode(this, ConfigBuilder.MODE_FAST)
-                    renderMode(ConfigBuilder.MODE_FAST)
-                } else {
-                    Prefs.setMode(this, ConfigBuilder.MODE_STABLE)
-                    Prefs.setPinnedIndex(this, which - 1)
-                    renderMode(ConfigBuilder.MODE_STABLE)
-                    loadCandidates()
-                }
-                applyAndReconnect()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     /** Hiddify-style per-app proxy: off / only-these / except-these. */
@@ -884,79 +847,42 @@ class MainActivity : AppCompatActivity() {
         }, done)
     }
 
-    /** 5 servers, 5 countries — the expandable rows on the home screen (mockup). */
+    /**
+     * Horizon dropdown — text-only entries, exactly the mockup's menu. Data is the
+     * real free-era list (Automatic + the 5 countries), not the mockup's examples.
+     */
     private fun paintServerList() {
         serverList.removeAllViews()
-        serverRows = mutableListOf()
         paintRegionChip()
         val mode = Prefs.mode(this)
         val pin = Prefs.pinnedIndex(this)
 
-        fun row(flag: String, name: String, sub: String, right: String, selected: Boolean, onClick: () -> Unit) {
-            val outer = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                background = getDrawable(if (selected) R.drawable.mk_row_on else R.drawable.mk_row)
-                setPadding(dp(14), dp(11), dp(14), dp(11))
+        fun row(name: String, selected: Boolean, onClick: () -> Unit) {
+            val tv = TextView(this).apply {
+                text = name
+                setTextColor(Color.parseColor("#E9DFBD"))
+                textSize = 16f
+                setPadding(dp(15), dp(12), dp(15), dp(12))
+                background = if (selected) getDrawable(R.drawable.mk3_menu_item)
+                else null
                 isClickable = true
                 isFocusable = true
                 foreground = getDrawable(android.R.drawable.list_selector_background)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(9) }
+                )
                 setOnClickListener {
                     onClick()
-                    paintServerList()
+                    paintRegionChip()
+                    toggleServerList(false)
                 }
             }
-            outer.addView(TextView(this).apply {
-                text = flag
-                textSize = 22f
-                gravity = android.view.Gravity.CENTER
-            })
-            val meta = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-                )
-                setPadding(dp(13), 0, dp(8), 0)
-            }
-            meta.addView(TextView(this).apply {
-                text = name
-                setTextColor(Color.parseColor("#EEF3EC"))
-                textSize = 13f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            })
-            meta.addView(TextView(this).apply {
-                text = sub
-                setTextColor(Color.parseColor("#7F9A78"))
-                textSize = 9f
-                letterSpacing = 0.06f
-                setPadding(0, dp(2), 0, 0)
-            })
-            outer.addView(meta)
-            if (right.isNotBlank()) {
-                outer.addView(TextView(this).apply {
-                    text = right
-                    setTextColor(Color.parseColor("#A9C295"))
-                    textSize = 10f
-                })
-            }
-            outer.addView(TextView(this).apply {
-                text = "✓"
-                setTextColor(Color.parseColor("#A6E22E"))
-                textSize = 17f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(dp(10), 0, 0, 0)
-                visibility = if (selected) View.VISIBLE else View.INVISIBLE
-            })
-            serverList.addView(outer)
-            serverRows.add(outer)
+            serverList.addView(tv)
         }
 
         // AUTO — the smart switch (urltest), always first
-        row("⚡", getString(R.string.srv_auto), getString(R.string.srv_auto_sub), "", mode == ConfigBuilder.MODE_FAST) {
+        row(getString(R.string.auto_short), mode == ConfigBuilder.MODE_FAST) {
             Prefs.setMode(this, ConfigBuilder.MODE_FAST)
             renderMode(ConfigBuilder.MODE_FAST)
             Core.log("server mode -> auto (fastest)")
@@ -965,8 +891,8 @@ class MainActivity : AppCompatActivity() {
         if (candidates.isEmpty()) {
             serverList.addView(TextView(this).apply {
                 text = getString(R.string.configs_none)
-                setTextColor(Color.parseColor("#7F9A78"))
-                textSize = 10.5f
+                setTextColor(Color.parseColor("#83877B"))
+                textSize = 13f
                 setPadding(dp(12), dp(10), dp(12), dp(10))
             })
             return
@@ -975,12 +901,9 @@ class MainActivity : AppCompatActivity() {
         candidates.forEachIndexed { i, link ->
             val raw = LinkParser.nameOf(link).trim()
             val cc = countryCodeOf(link)
-            val flag = countryFlagOf(cc)
             val name = if (cc.isNotEmpty()) countryNameOf(cc) else raw.take(22)
-            val speed = raw.substringAfter("·", "").trim()
-            val sub = cc.ifEmpty { "RELAY" }
             val selected = mode == ConfigBuilder.MODE_STABLE && pin == i
-            row(flag, name, sub, speed, selected) {
+            row(name, selected) {
                 Prefs.setMode(this, ConfigBuilder.MODE_STABLE)
                 Prefs.setPinnedIndex(this, i)
                 renderMode(ConfigBuilder.MODE_STABLE)
@@ -991,33 +914,56 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    // ---------------------------------------------------------- mockup redesign
-    private fun paintBrand(tv: TextView) {
-        val t = SpannableString("Jungle VPN")
-        t.setSpan(
-            ForegroundColorSpan(Color.parseColor("#A6E22E")),
-            7, 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-        tv.text = t
+    /**
+     * The mockup places everything in % of the screen height
+     * (header 4.2%, landscape top 47% / height 23%, middle 41.6%, footer 3%).
+     * We know the real height only after the first layout, so place the
+     * floating pieces here; until then they stay invisible (no flash).
+     */
+    private fun positionHorizon() {
+        val listener = object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                val h = homePane.height
+                val w = homePane.width
+                if (h <= 0 || w <= 0) return
+                (horizonLandscape.layoutParams as FrameLayout.LayoutParams).apply {
+                    topMargin = (h * 0.47f).toInt()
+                    height = (h * 0.23f).toInt()
+                }
+                (horizonMiddle.layoutParams as FrameLayout.LayoutParams).topMargin =
+                    (h * 0.416f).toInt()
+                val routeW = minOf(w * 0.53f, dp(410).toFloat()).toInt()
+                (routeWrap.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = routeW
+                    gravity = android.view.Gravity.CENTER_HORIZONTAL
+                }
+                (serverList.layoutParams as FrameLayout.LayoutParams).apply {
+                    width = minOf(routeW * 0.70f, dp(380).toFloat()).toInt()
+                    // child heights are stable across the re-layout, so the
+                    // offset inside the (unmoved) middle measurement is safe
+                    topMargin = (h * 0.416f).toInt() + routeWrap.bottom
+                }
+                // off the observer *before* requesting the re-layout it needs,
+                // or every pass would schedule another one forever
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN) {
+                    homePane.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                } else {
+                    @Suppress("DEPRECATION")
+                    homePane.viewTreeObserver.removeGlobalOnLayoutListener(this)
+                }
+                horizonLandscape.visibility = View.VISIBLE
+                horizonMiddle.visibility = View.VISIBLE
+                findViewById<View>(R.id.horizonFooter).visibility = View.VISIBLE
+                horizonLandscape.requestLayout()
+                horizonMiddle.requestLayout()
+                routeWrap.requestLayout()
+                serverList.requestLayout()
+            }
+        }
+        homePane.viewTreeObserver.addOnGlobalLayoutListener(listener)
     }
 
-    private fun startBreathing() {
-        ObjectAnimator.ofFloat(glowBreath, View.ALPHA, 0.55f, 1f).apply {
-            duration = 2250
-            repeatMode = ObjectAnimator.REVERSE
-            repeatCount = ObjectAnimator.INFINITE
-        }.start()
-        ObjectAnimator.ofPropertyValuesHolder(
-            glowBreath,
-            PropertyValuesHolder.ofFloat("scaleX", 0.94f, 1.06f),
-            PropertyValuesHolder.ofFloat("scaleY", 0.94f, 1.06f)
-        ).apply {
-            duration = 2250
-            repeatMode = ObjectAnimator.REVERSE
-            repeatCount = ObjectAnimator.INFINITE
-        }.start()
-    }
-
+    // ---------------------------------------------------------- horizon redesign
     private fun openDrawer() {
         drawerPanel.visibility = View.VISIBLE
         drawerPanel.translationX = -dp(330).toFloat()
@@ -1051,7 +997,8 @@ class MainActivity : AppCompatActivity() {
         serverListOpen = open
         if (open) paintServerList()
         serverList.visibility = if (open) View.VISIBLE else View.GONE
-        serverChevron.animate().rotation(if (open) 180f else 0f).setDuration(320).start()
+        menuScrim.visibility = if (open) View.VISIBLE else View.GONE
+        serverChevron.animate().rotation(if (open) 180f else 0f).setDuration(220).start()
     }
 
     private fun countryCodeOf(link: String): String =
@@ -1083,9 +1030,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun paintRegionChip() {
-        val (flag, name) = routeInfo()
-        chipFlag.text = flag
-        chipName.text = name
+        chipName.text = routeInfo().second
     }
 
     /** the jungle itself — full-screen while the tunnel comes up */
@@ -1755,6 +1700,8 @@ class MainActivity : AppCompatActivity() {
         journeyAnim?.cancel()
         recBlink?.cancel()
         journeyKenBurns?.cancel()
+        statsTickerRunning = false
+        statsHandler.removeCallbacksAndMessages(null)
         anims.forEach { runCatching { it.cancel() } }
         anims.clear()
         uiScope.cancel()
@@ -1767,22 +1714,21 @@ class MainActivity : AppCompatActivity() {
 
         // the jungle overlay ends itself the moment the tunnel is up
         if (journeyVisible && s.running) journeyDone(true)
-        val route = routeInfo()
         stateValue.text = when {
             busy -> getString(R.string.st_connecting)
-            online -> getString(R.string.state_connected_fmt, route.second)
+            online -> getString(R.string.st_connected)
             s.running -> getString(R.string.st_limited)
             else -> getString(R.string.st_disconnected)
         }
         stateValue.setTextColor(
             when {
-                online -> Color.parseColor("#A6E22E")
-                busy -> Color.parseColor("#EEF3EC")
+                online -> Color.parseColor("#E9DFBD")
+                busy -> Color.parseColor("#E9DFBD")
                 s.running -> Color.parseColor("#FFCC55")
-                else -> Color.parseColor("#FF7A5C")
+                else -> Color.parseColor("#9C9E92")
             }
         )
-        stateValue.setShadowLayer(if (online) 16f else 0f, 0f, 0f, Color.parseColor("#A6E22E"))
+        stateValue.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
         btnLabel.text = getString(
             when {
                 busy -> R.string.btn_connecting
@@ -1790,63 +1736,71 @@ class MainActivity : AppCompatActivity() {
                 else -> R.string.orb_connect
             }
         )
-        orbSub.text = getString(if (s.running) R.string.orb_sub_off else R.string.orb_sub_tap)
-        connectBtn.setBackgroundResource(
+        // horizon: dim the EKG, grey the power / dots while offline
+        waveLine.alpha = if (s.running) 1f else 0.3f
+        powerCircle.setBackgroundResource(
             when {
-                s.running -> R.drawable.mk_orb_on
-                busy -> R.drawable.mk_orb_busy
-                else -> R.drawable.mk_orb_off
+                s.running -> R.drawable.mk3_power_on
+                busy -> R.drawable.mk3_power_busy
+                else -> R.drawable.mk3_power_off
             }
         )
+        val dot = if (s.running) R.drawable.mk3_dot else R.drawable.mk3_dot_off
+        dotDown.setBackgroundResource(dot)
+        dotUp.setBackgroundResource(dot)
+
         drawerStatus.text = getString(
             R.string.d_status_fmt,
             getString(if (s.running) R.string.st_connected else R.string.st_disconnected)
         )
         drawerStatus.setTextColor(
-            if (s.running) Color.parseColor("#A6E22E") else Color.parseColor("#FF7A5C")
+            if (s.running) Color.parseColor("#E9DFBD") else Color.parseColor("#9C9E92")
         )
         powerIcon.alpha = if (s.running) 1f else 0.92f
-        val want = if (s.running) 1.03f else 1f
-        if (stage.scaleX != want) {
-            stage.animate().scaleX(want).scaleY(want).setDuration(260)
-                .setInterpolator(AccelerateDecelerateInterpolator()).start()
-        }
 
-        detailText.text = if (s.running) {
-            val modeLine = getString(
-                when (s.mode) {
-                    ConfigBuilder.MODE_STABLE -> R.string.mode_stable_line
-                    ConfigBuilder.MODE_EMERGENCY -> R.string.mode_emergency_line
-                    else -> R.string.mode_fast_line
-                }
-            )
-            val head = when {
-                s.outbound.isEmpty() -> modeLine
-                s.delayMs > 0 ->
-                    getString(R.string.line_route_ms, modeLine, s.outbound, s.delayMs.toInt())
-                else -> getString(R.string.line_route, modeLine, s.outbound)
-            }
-            val tail = if (s.exitIp.isNotEmpty()) {
-                getString(R.string.line_speed, s.exitIp, human(s.downSpeed), human(s.upSpeed))
-            } else {
-                getString(R.string.line_speed_no_ip, human(s.downSpeed), human(s.upSpeed))
-            }
-            "$head\n$tail"
-        } else {
-            s.message
-        }
-        // 3 Pro: live session card — duration + total traffic this session
+        // horizon footer — DURATION ticks once a second, DOWN/UP are session totals
         if (s.running && sessionStart == 0L) sessionStart = System.currentTimeMillis()
         if (!s.running) sessionStart = 0L
-        sessionText.text = if (s.running && sessionStart > 0) {
-            val secs = (System.currentTimeMillis() - sessionStart) / 1000
-            val mm = secs / 60
-            val ss = secs % 60
-            getString(R.string.session_line, mm, ss, humanSize(s.totalDown), humanSize(s.totalUp))
-        } else {
-            getString(R.string.session_idle)
-        }
+        lastStatsDown = s.totalDown
+        lastStatsUp = s.totalUp
+        updateSessionViews(s.running)
+        syncStatsTicker(s.running)
         logText.text = s.logs.takeLast(16).joinToString("\n")
+    }
+
+    /** mm:ss — h:mm:ss once we pass an hour */
+    private fun fmtDuration(totalSecs: Long): String {
+        val secs = totalSecs.coerceAtLeast(0)
+        val h = secs / 3600
+        val m = (secs % 3600) / 60
+        val ss = secs % 60
+        return if (h > 0) String.format("%d:%02d:%02d", h, m, ss)
+        else String.format("%02d:%02d", m, ss)
+    }
+
+    private fun updateSessionViews(running: Boolean) {
+        tvDuration.text =
+            if (running && sessionStart > 0) fmtDuration((System.currentTimeMillis() - sessionStart) / 1000)
+            else "00:00"
+        tvDown.text = if (running) humanSize(lastStatsDown) else humanSize(0)
+        tvUp.text = if (running) humanSize(lastStatsUp) else humanSize(0)
+    }
+
+    /** the mockup's setInterval(1000) — kept alive only while the tunnel is up */
+    private fun syncStatsTicker(running: Boolean) {
+        if (running && !statsTickerRunning) {
+            statsTickerRunning = true
+            statsHandler.postDelayed(object : Runnable {
+                override fun run() {
+                    if (!statsTickerRunning) return
+                    updateSessionViews(true)
+                    statsHandler.postDelayed(this, 1000)
+                }
+            }, 1000)
+        } else if (!running) {
+            statsTickerRunning = false
+            statsHandler.removeCallbacksAndMessages(null)
+        }
     }
 
     private fun human(bytes: Long): String = when {

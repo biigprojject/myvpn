@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="app_name">Jungle VPN</string>
+    <string name="drawer_open">Open menu</string>
 
     <!-- ===== header -->
     <string name="brand_name">JUNGLE VPN</string>
@@ -196,6 +197,11 @@
     <string name="eyebrow_conn">CONNECTION STATUS</string>
     <string name="state_connected_fmt">Connected · %1$s</string>
     <string name="reg_label">REGION</string>
+    <string name="footer_duration">DURATION</string>
+    <string name="duration_zero">00:00</string>
+    <string name="traffic_zero">0.0 MB</string>
+    <string name="footer_down">DOWN</string>
+    <string name="footer_up">UP</string>
     <string name="sel_region">Select Server Region</string>
     <string name="orb_connect">CONNECT</string>
     <string name="orb_disconnect">DISCONNECT</string>

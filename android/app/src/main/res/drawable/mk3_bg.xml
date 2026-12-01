@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- base: #0c0e0f -> #0a0c0c -> #090b0d -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:type="linear"
+                android:startColor="#0C0E0F"
+                android:centerColor="#0A0C0C"
+                android:endColor="#090B0D" />
+        </shape>
+    </item>
+    <!-- soft sage glow sitting right behind the status line (47% height) -->
+    <item width="600dp" height="240dp" gravity="center" android:top="-40dp">
+        <shape android:shape="oval">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="300dp"
+                android:startColor="#2E5F8636"
+                android:centerColor="#1A5F8636"
+                android:endColor="#005F8636" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mockup connected power: radial-gradient(circle at 40% 30%, #35472c, #202f20) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:type="radial"
+        android:gradientRadius="34dp"
+        android:startColor="#35472C"
+        android:endColor="#202F20" />
+</shape>

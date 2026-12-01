@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Jungle VPN — redesigned 4-tab layout.
+    Jungle VPN — Horizon mockup layout.
 
-    Home: status + power + your code.  Servers: routing & advanced.
-    Logs: what happened.  Settings: language, theme, account.
+    Home is the Horizon screen exactly: logo + JUNGLE VPN + hamburger
+    top-right, the jungle horizon behind CONNECTED / DISCONNECTED, the EKG
+    wave, the region selector with its dropdown, the power button and the
+    DURATION / DOWN / UP footer. Servers / Logs / Settings live behind the
+    hamburger drawer.
 
     Every interactive id here is wired in MainActivity — nothing on screen is
     decoration the user can tap and get nothing.
@@ -13,114 +16,68 @@
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/mk_bg"
+    android:background="#070909"
     android:fitsSystemWindows="true">
 
     <LinearLayout
         android:id="@+id/mainShell"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@drawable/mk3_bg"
+        android:clipChildren="false"
         android:orientation="vertical">
 
 
-    <!-- ======================= top app bar (mockup) ======================= -->
+    <!-- ======================= horizon header (4.2% top, 6.3% sides) ======================= -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="22dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="8dp">
 
+        <ImageView
+            android:id="@+id/brandLogo"
+            android:layout_width="wrap_content"
+            android:layout_height="56dp"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/jungle_logo_horizon" />
+
+        <TextView
+            android:id="@+id/brandTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:letterSpacing="0.12"
+            android:text="@string/brand_jungle"
+            android:textAllCaps="true"
+            android:textColor="#E9DFBD"
+            android:textSize="19sp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <!-- hamburger top-right INSTEAD of the mockup's SECURE pill (opens the drawer) -->
         <FrameLayout
             android:id="@+id/hamburger"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/mk_iconbtn"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:clickable="true"
             android:focusable="true"
             android:foreground="?attr/selectableItemBackgroundBorderless">
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:orientation="vertical">
-
-                <View android:layout_width="20dp" android:layout_height="2dp" android:background="@drawable/mk_span" />
-                <View android:layout_width="13dp" android:layout_height="2dp" android:layout_marginTop="5dp" android:background="@drawable/mk_span" />
-                <View android:layout_width="17dp" android:layout_height="2dp" android:layout_marginTop="5dp" android:background="@drawable/mk_span" />
-            </LinearLayout>
-        </FrameLayout>
-
-        <ImageView
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginStart="12dp"
-            android:background="@drawable/mk_logo_ring"
-            android:contentDescription="@null"
-            android:padding="2dp"
-            android:src="@mipmap/ic_launcher_round" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/brandTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.02"
-                android:text="@string/brand_jungle"
-                android:textColor="#EEF3EC"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:letterSpacing="0.19"
-                android:text="@string/brand_tagline"
-                android:textColor="#7F9A78"
-                android:textSize="7.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/securePill"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/mk_pill"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp">
-
             <ImageView
-                android:layout_width="11dp"
-                android:layout_height="11dp"
-                android:contentDescription="@null"
-                android:src="@drawable/jg_i_lock"
-                android:tint="#A6E22E" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:letterSpacing="0.16"
-                android:text="@string/sec_secure"
-                android:textColor="#A6E22E"
-                android:textSize="9sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/drawer_open"
+                android:src="@drawable/mk3_hamburger" />
+        </FrameLayout>
     </LinearLayout>
 
 
@@ -131,489 +88,277 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- ============ HOME ============ -->
-        <ScrollView
+        <!-- ============ HOME — Horizon mockup, exact layout ============ -->
+        <FrameLayout
             android:id="@+id/homePane"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:fillViewport="true"
-            android:scrollbars="none">
+            android:layout_height="match_parent">
 
+            <!-- the jungle horizon — 47% from the top, 23% tall, soft fade -->
+            <FrameLayout
+                android:id="@+id/horizonLandscape"
+                android:layout_width="match_parent"
+                android:layout_height="148dp"
+                android:layout_gravity="top"
+                android:alpha="0.78"
+                android:visibility="invisible">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/horizon_landscape" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="0.38" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="0.62"
+                        android:background="@drawable/horizon_fade" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <!-- middle: status / EKG wave / region selector / disconnect -->
             <LinearLayout
+                android:id="@+id/horizonMiddle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_gravity="top|center_horizontal"
+                android:clipChildren="false"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingStart="16dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="10dp">
-
-                <TextView
-                    android:id="@+id/connEyebrow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:letterSpacing="0.28"
-                    android:text="@string/eyebrow_conn"
-                    android:textColor="#7F9A78"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
+                android:visibility="invisible">
 
                 <TextView
                     android:id="@+id/stateValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
                     android:text="@string/st_disconnected"
-                    android:textColor="#FF7A5C"
-                    android:textSize="23sp"
-                    android:textStyle="bold" />
+                    android:textAllCaps="true"
+                    android:textColor="#E9DFBD"
+                    android:textSize="34sp" />
 
-                <!-- ===== hero orb (mockup dial) ===== -->
+                <ImageView
+                    android:id="@+id/waveLine"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/ic_wave_line" />
+
+                <!-- region selector: ivory text, bottom hairline, chevron -->
                 <FrameLayout
-                    android:id="@+id/stage"
-                    android:layout_width="256dp"
-                    android:layout_height="256dp"
-                    android:layout_marginTop="8dp">
-
-                    <ImageView
-                        android:id="@+id/glowBreath"
-                        android:layout_width="250dp"
-                        android:layout_height="250dp"
-                        android:layout_gravity="center"
-                        android:background="@drawable/mk_glow"
-                        android:contentDescription="@null" />
-
-                    <com.personalvpn.free.SpinRingView
-                        android:id="@+id/ringOuter"
-                        android:layout_width="236dp"
-                        android:layout_height="236dp"
-                        android:layout_gravity="center" />
-
-                    <com.personalvpn.free.SpinRingView
-                        android:id="@+id/ringInner"
-                        android:layout_width="206dp"
-                        android:layout_height="206dp"
-                        android:layout_gravity="center" />
-
-                    <FrameLayout
-                        android:id="@+id/connectBtn"
-                        android:layout_width="176dp"
-                        android:layout_height="176dp"
-                        android:layout_gravity="center"
-                        android:background="@drawable/mk_orb_off"
-                        android:clickable="true"
-                        android:contentDescription="@string/btn_connect"
-                        android:elevation="14dp"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackgroundBorderless">
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:gravity="center"
-                            android:orientation="vertical">
-
-                            <ImageView
-                                android:id="@+id/powerIcon"
-                                android:layout_width="44dp"
-                                android:layout_height="44dp"
-                                android:contentDescription="@null"
-                                android:src="@drawable/jg_i_power"
-                                android:tint="#06140A" />
-
-                            <TextView
-                                android:id="@+id/btnLabel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:letterSpacing="0.16"
-                                android:text="@string/orb_connect"
-                                android:textColor="#06140A"
-                                android:textSize="14.5sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/orbSub"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:text="@string/orb_sub_tap"
-                                android:textColor="#B806140A"
-                                android:textSize="9sp" />
-                        </LinearLayout>
-                    </FrameLayout>
-                </FrameLayout>
-
-                <!-- region chip -->
-                <LinearLayout
-                    android:id="@+id/regionChip"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/routeWrap"
+                    android:layout_width="192dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/mk_glass"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:foreground="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:minWidth="190dp"
-                    android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingTop="9dp"
-                    android:paddingEnd="18dp"
-                    android:paddingBottom="9dp">
-
-                    <TextView
-                        android:id="@+id/chipFlag"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/ic_flag_de"
-                        android:textSize="21sp" />
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="4dp">
 
                     <LinearLayout
-                        android:layout_width="wrap_content"
+                        android:id="@+id/regionChip"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:letterSpacing="0.17"
-                            android:text="@string/reg_label"
-                            android:textColor="#7F9A78"
-                            android:textSize="8.5sp"
-                            android:textStyle="bold" />
+                        android:background="@drawable/mk3_route_line"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingStart="6dp"
+                        android:paddingTop="8dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="26dp">
 
                         <TextView
                             android:id="@+id/chipName"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
-                            android:text="@string/country_DE"
-                            android:textColor="#EEF3EC"
-                            android:textSize="14.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <View
-                        android:id="@+id/chipDot"
-                        android:layout_width="8dp"
-                        android:layout_height="8dp"
-                        android:layout_gravity="center_vertical"
-                        android:layout_marginStart="18dp"
-                        android:background="@drawable/mk_led" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/detailText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/jg_chip"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:letterSpacing="0.03"
-                    android:lineSpacingExtra="2dp"
-                    android:maxLines="2"
-                    android:paddingStart="12dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="8dp"
-                    android:textColor="@color/jsoft"
-                    android:textSize="10.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/sessionText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="center"
-                    android:letterSpacing="0.04"
-                    android:text="@string/session_idle"
-                    android:textColor="@color/jdim"
-                    android:textSize="9.5sp" />
-
-                <!-- ===== server region module (mockup) ===== -->
-                <LinearLayout
-                    android:id="@+id/serversSection"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:id="@+id/serverToggle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/mk_glass"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackground"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="14dp"
-                        android:paddingTop="13dp"
-                        android:paddingEnd="14dp"
-                        android:paddingBottom="13dp">
-
-                        <View
-                            android:layout_width="8dp"
-                            android:layout_height="8dp"
-                            android:layout_gravity="center_vertical"
-                            android:background="@drawable/mk_led" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:layout_weight="1"
-                            android:gravity="center_vertical"
-                            android:text="@string/sel_region"
-                            android:textColor="#EEF3EC"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/serverChevron"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:gravity="center"
-                            android:text="@string/ic_chevron"
-                            android:textColor="#7F9A78"
-                            android:textSize="15sp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/serverList"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="vertical"
-                        android:visibility="gone" />
-                </LinearLayout>
-
-                <!-- ===== the code card ===== -->
-                <LinearLayout
-                    android:id="@+id/card"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/jg_card"
-                    android:elevation="8dp"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <FrameLayout
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:background="@drawable/jg_icon_chip">
-
-                            <ImageView
-                                android:layout_width="11dp"
-                                android:layout_height="11dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="@null"
-                                android:src="@drawable/jg_i_link"
-                                android:tint="@color/lime" />
-                        </FrameLayout>
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:text="@string/card_title"
-                            android:textColor="@color/jwhite"
-                            android:textSize="12.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/helpLink"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/jg_nav"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:paddingStart="8dp"
-                            android:paddingTop="4dp"
-                            android:paddingEnd="8dp"
-                            android:paddingBottom="4dp"
-                            android:text="@string/card_how"
-                            android:textColor="@color/lime"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/inputRow"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:addStatesFromChildren="true"
-                        android:background="@drawable/jg_input"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="10dp"
-                        android:paddingTop="4dp"
-                        android:paddingEnd="4dp"
-                        android:paddingBottom="4dp">
+                            android:text="@string/auto_short"
+                            android:textColor="#E9DFBD"
+                            android:textSize="23sp" />
 
                         <ImageView
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:alpha="0.6"
+                            android:id="@+id/serverChevron"
+                            android:layout_width="14dp"
+                            android:layout_height="10dp"
+                            android:layout_marginStart="14dp"
+                            android:layout_gravity="center_vertical"
                             android:contentDescription="@null"
-                            android:src="@drawable/jg_i_lock"
-                            android:tint="@color/jwhite" />
-
-                        <EditText
-                            android:id="@+id/updateUrlField"
-                            android:layout_width="0dp"
-                            android:layout_height="44dp"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:background="@null"
-                            android:fontFamily="monospace"
-                            android:hint="@string/code_hint"
-                            android:importantForAutofill="no"
-                            android:imeOptions="actionGo"
-                            android:inputType="textCapCharacters"
-                            android:letterSpacing="0.06"
-                            android:maxLength="19"
-                            android:paddingTop="0dp"
-                            android:paddingBottom="0dp"
-                            android:textColor="@color/jwhite"
-                            android:textColorHint="#52FFFFFF"
-                            android:textSize="12.5sp" />
-
-                        <TextView
-                            android:id="@+id/pasteBtn"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:background="@drawable/jg_paste"
-                            android:clickable="true"
-                            android:elevation="2dp"
-                            android:focusable="true"
-                            android:gravity="center"
-                            android:letterSpacing="0.10"
-                            android:paddingStart="13dp"
-                            android:paddingEnd="13dp"
-                            android:text="@string/paste"
-                            android:textColor="@color/jwhite"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
+                            android:src="@drawable/ic_chev_down" />
                     </LinearLayout>
+                </FrameLayout>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/hintText"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="10dp"
-                            android:layout_weight="1"
-                            android:lineSpacingExtra="2dp"
-                            android:text="@string/card_hint"
-                            android:textColor="@color/jdim"
-                            android:textSize="10.5sp" />
-
-                        <TextView
-                            android:id="@+id/saveBtn"
-                            android:layout_width="wrap_content"
-                            android:layout_height="36dp"
-                            android:background="@drawable/jg_nav"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center"
-                            android:letterSpacing="0.08"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:text="@string/save_short"
-                            android:textColor="@color/lime"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- ===== quick actions ===== -->
+                <!-- connect / disconnect -->
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:id="@+id/connectBtn"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:baselineAligned="false"
+                    android:layout_marginTop="40dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="6dp">
+
+                    <FrameLayout
+                        android:id="@+id/powerCircle"
+                        android:layout_width="58dp"
+                        android:layout_height="58dp"
+                        android:background="@drawable/mk3_power_off">
+
+                        <ImageView
+                            android:id="@+id/powerIcon"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/jg_i_power"
+                            android:tint="#E9DFBD" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/btnLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:text="@string/orb_connect"
+                        android:textColor="#E9DFBD"
+                        android:textSize="19sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- footer: DURATION  ·  DOWN  ·  UP -->
+            <LinearLayout
+                android:id="@+id/horizonFooter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|center_horizontal"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingBottom="19dp"
+                android:visibility="invisible">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="@string/footer_duration"
+                    android:textAllCaps="true"
+                    android:textColor="#7F8378"
+                    android:textSize="10sp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/refreshBtn"
-                        android:layout_width="0dp"
-                        android:layout_height="50dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/jg_action"
-                        android:clickable="true"
-                        android:drawablePadding="7dp"
-                        android:drawableStart="@drawable/jg_i_refresh"
-                        android:drawableTint="@color/jwhite"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:letterSpacing="0.10"
-                        android:text="@string/update"
-                        android:textColor="@color/jwhite"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:id="@+id/tvDuration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/duration_zero"
+                        android:textColor="#E9DFBD"
+                        android:textSize="12sp" />
+
+                    <View
+                        android:id="@+id/dotDown"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/mk3_dot_off" />
 
                     <TextView
-                        android:id="@+id/refreshSourcesBtn"
-                        android:layout_width="0dp"
-                        android:layout_height="50dp"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/jg_action_primary"
-                        android:clickable="true"
-                        android:drawablePadding="7dp"
-                        android:drawableStart="@drawable/jg_i_bolt"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:letterSpacing="0.10"
-                        android:text="@string/full_test"
-                        android:textColor="@color/jink"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:letterSpacing="0.04"
+                        android:text="@string/footer_down"
+                        android:textAllCaps="true"
+                        android:textColor="#7F8378"
+                        android:textSize="10sp" />
 
-                <!-- appears only when a newer APK exists -->
-                <TextView
-                    android:id="@+id/updateText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/jg_chip_on"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:padding="12dp"
-                    android:textColor="@color/lime2"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/tvDown"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/traffic_zero"
+                        android:textColor="#E9DFBD"
+                        android:textSize="12sp" />
+
+                    <View
+                        android:id="@+id/dotUp"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/mk3_dot_off" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:letterSpacing="0.04"
+                        android:text="@string/footer_up"
+                        android:textAllCaps="true"
+                        android:textColor="#7F8378"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/tvUp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/traffic_zero"
+                        android:textColor="#E9DFBD"
+                        android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
-        </ScrollView>
+
+            <!-- fine grain over everything (visual only, taps fall through) -->
+            <ImageView
+                android:id="@+id/grain"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:alpha="0.13"
+                android:background="@drawable/mk3_grain"
+                android:clickable="false"
+                android:contentDescription="@null"
+                android:focusable="false" />
+
+            <!-- invisible tap-catcher behind the dropdown -->
+            <View
+                android:id="@+id/menuScrim"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:visibility="gone" />
+
+            <!-- region dropdown -->
+            <LinearLayout
+                android:id="@+id/serverList"
+                android:layout_width="200dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|center_horizontal"
+                android:background="@drawable/mk3_menu"
+                android:elevation="18dp"
+                android:orientation="vertical"
+                android:padding="5dp"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <!-- ============ SERVERS ============ -->
         <ScrollView
@@ -1019,6 +764,207 @@
                 android:paddingTop="14dp"
                 android:paddingEnd="16dp"
                 android:paddingBottom="16dp">
+
+                <!-- ===== the code card ===== -->
+                <LinearLayout
+                    android:id="@+id/card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/jg_card"
+                    android:elevation="8dp"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:background="@drawable/jg_icon_chip">
+
+                            <ImageView
+                                android:layout_width="11dp"
+                                android:layout_height="11dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@null"
+                                android:src="@drawable/jg_i_link"
+                                android:tint="@color/lime" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/card_title"
+                            android:textColor="@color/jwhite"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/helpLink"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/jg_nav"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:paddingStart="8dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="4dp"
+                            android:text="@string/card_how"
+                            android:textColor="@color/lime"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/inputRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:addStatesFromChildren="true"
+                        android:background="@drawable/jg_input"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="4dp"
+                        android:paddingBottom="4dp">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:alpha="0.6"
+                            android:contentDescription="@null"
+                            android:src="@drawable/jg_i_lock"
+                            android:tint="@color/jwhite" />
+
+                        <EditText
+                            android:id="@+id/updateUrlField"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:fontFamily="monospace"
+                            android:hint="@string/code_hint"
+                            android:importantForAutofill="no"
+                            android:imeOptions="actionGo"
+                            android:inputType="textCapCharacters"
+                            android:letterSpacing="0.06"
+                            android:maxLength="19"
+                            android:paddingTop="0dp"
+                            android:paddingBottom="0dp"
+                            android:textColor="@color/jwhite"
+                            android:textColorHint="#52FFFFFF"
+                            android:textSize="12.5sp" />
+
+                        <TextView
+                            android:id="@+id/pasteBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:background="@drawable/jg_paste"
+                            android:clickable="true"
+                            android:elevation="2dp"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:letterSpacing="0.10"
+                            android:paddingStart="13dp"
+                            android:paddingEnd="13dp"
+                            android:text="@string/paste"
+                            android:textColor="@color/jwhite"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/hintText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="10dp"
+                            android:layout_weight="1"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/card_hint"
+                            android:textColor="@color/jdim"
+                            android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/saveBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:background="@drawable/jg_nav"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:letterSpacing="0.08"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="@string/save_short"
+                            android:textColor="@color/lime"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+
+                <!-- ===== quick actions ===== -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/refreshBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="50dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_action"
+                        android:clickable="true"
+                        android:drawablePadding="7dp"
+                        android:drawableStart="@drawable/jg_i_refresh"
+                        android:drawableTint="@color/jwhite"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:letterSpacing="0.10"
+                        android:text="@string/update"
+                        android:textColor="@color/jwhite"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/refreshSourcesBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="50dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/jg_action_primary"
+                        android:clickable="true"
+                        android:drawablePadding="7dp"
+                        android:drawableStart="@drawable/jg_i_bolt"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:letterSpacing="0.10"
+                        android:text="@string/full_test"
+                        android:textColor="@color/jink"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
 
                 <!-- ===== subscription ===== -->
                 <TextView
@@ -1467,7 +1413,23 @@
                     android:text="@string/ic_info"
                     android:textSize="15sp" />
 
+                    <!-- appears only when a newer APK exists -->
                 <TextView
+                    android:id="@+id/updateText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/jg_chip_on"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:padding="12dp"
+                    android:textColor="@color/lime2"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+            <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"

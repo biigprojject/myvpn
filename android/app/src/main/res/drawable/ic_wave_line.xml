@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the EKG line: a soft wide glow pass under a crisp 2.3px stroke -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="768dp"
+    android:height="64dp"
+    android:viewportWidth="768"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M0 32 H352 C357 32 357 20 361 20 C365 20 367 48 371 48 C376 48 379 2 384 2 C389 2 391 60 396 60 C400 60 402 20 407 20 C411 20 413 41 417 41 C420 41 421 32 425 32 H768"
+        android:strokeColor="#9BD66E"
+        android:strokeWidth="6.5"
+        android:strokeAlpha="0.32"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M0 32 H352 C357 32 357 20 361 20 C365 20 367 48 371 48 C376 48 379 2 384 2 C389 2 391 60 396 60 C400 60 402 20 407 20 C411 20 413 41 417 41 C420 41 421 32 425 32 H768"
+        android:strokeColor="#9BD66E"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

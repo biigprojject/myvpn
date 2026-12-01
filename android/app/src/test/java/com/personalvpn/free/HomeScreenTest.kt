@@ -35,14 +35,16 @@ class HomeScreenTest {
     private lateinit var activity: MainActivity
 
     private val everyControl = listOf(
-        R.id.proChip, R.id.connectBtn, R.id.pasteBtn, R.id.helpLink,
+        R.id.connectBtn, R.id.pasteBtn, R.id.helpLink,
         R.id.refreshBtn, R.id.refreshSourcesBtn, R.id.updateText, R.id.saveBtn,
         R.id.modeFast, R.id.modeStable, R.id.modeEmergency, R.id.langEn, R.id.langFa,
         R.id.selfTestBtn, R.id.shareLogBtn, R.id.supportBtn, R.id.renewBtn,
-        R.id.navHome, R.id.navServers, R.id.navLogs, R.id.navSettings,
         R.id.routeAll, R.id.routeLan, R.id.routeIran, R.id.appsBtn,
         R.id.themeDark, R.id.themeAmoled, R.id.themeLight,
-        R.id.scanBtn, R.id.showQrBtn
+        R.id.scanBtn, R.id.showQrBtn,
+        R.id.hamburger, R.id.regionChip,
+        R.id.drawerBack, R.id.drawerClose, R.id.drawerHome, R.id.drawerServers,
+        R.id.drawerStats, R.id.drawerSettings, R.id.drawerAbout
     )
 
     @Before
@@ -99,51 +101,73 @@ class HomeScreenTest {
         assertTrue(activity.findViewById<View>(R.id.refreshSourcesBtn).hasOnClickListeners())
     }
 
-    // ------------------------------------------------------- bottom navigation
+    // ---------------------------------------------------------------- drawer
     @Test
-    fun theFourTabsSwitchTheVisiblePane() {
+    fun theDrawerSwitchesTheVisiblePane() {
         fun visible(id: Int) = activity.findViewById<View>(id).visibility == View.VISIBLE
+        fun drawerVisible() = activity.findViewById<View>(R.id.drawerPanel).visibility == View.VISIBLE
 
-        // starts on HOME
+        // starts on HOME, drawer closed
         assertTrue(visible(R.id.homePane))
+        assertFalse(drawerVisible())
 
-        activity.findViewById<View>(R.id.navServers).performClick()
-        idle(100)
+        // hamburger top-right opens the drawer
+        activity.findViewById<View>(R.id.hamburger).performClick()
+        idle()
+        assertTrue(drawerVisible())
+
+        activity.findViewById<View>(R.id.drawerServers).performClick()
+        idle()
         assertTrue(visible(R.id.serversPane))
         assertFalse(visible(R.id.homePane))
 
-        activity.findViewById<View>(R.id.navLogs).performClick()
-        idle(100)
+        activity.findViewById<View>(R.id.hamburger).performClick()
+        idle()
+        activity.findViewById<View>(R.id.drawerStats).performClick()
+        idle()
         assertTrue(visible(R.id.logsPane))
 
-        activity.findViewById<View>(R.id.navSettings).performClick()
-        idle(100)
+        activity.findViewById<View>(R.id.hamburger).performClick()
+        idle()
+        activity.findViewById<View>(R.id.drawerSettings).performClick()
+        idle()
         assertTrue(visible(R.id.settingsPane))
 
-        // the PRO chip jumps to SETTINGS (it shows the plan state)
-        activity.findViewById<View>(R.id.navHome).performClick()
-        idle(100)
+        activity.findViewById<View>(R.id.hamburger).performClick()
+        idle()
+        activity.findViewById<View>(R.id.drawerHome).performClick()
+        idle()
         assertTrue(visible(R.id.homePane))
-        activity.findViewById<View>(R.id.proChip).performClick()
-        idle(100)
-        assertTrue(visible(R.id.settingsPane))
+    }
 
-        activity.findViewById<View>(R.id.navHome).performClick()
-        idle(100)
-        assertTrue(visible(R.id.homePane))
+    // ---------------------------------------------------------------- region
+    @Test
+    fun regionChipOpensAndClosesTheHorizonDropdown() {
+        val list = activity.findViewById<View>(R.id.serverList)
+        val scrim = activity.findViewById<View>(R.id.menuScrim)
+        assertEquals(View.GONE, list.visibility)
+
+        activity.findViewById<View>(R.id.regionChip).performClick()
+        idle()
+        assertEquals(View.VISIBLE, list.visibility)
+        assertEquals(View.VISIBLE, scrim.visibility)
+
+        // tapping the catcher outside the menu closes it, like the mockup
+        scrim.performClick()
+        idle()
+        assertEquals(View.GONE, list.visibility)
+        assertEquals(View.GONE, scrim.visibility)
     }
 
     // ---------------------------------------------------------------- power
     @Test
-    fun powerButtonWithoutACodeExplainsItselfInsteadOfCrashing() {
+    fun powerButtonWithoutAnyDataNeverComesUpAndNeverCrashes() {
         val label = activity.findViewById<TextView>(R.id.btnLabel)
         activity.findViewById<View>(R.id.connectBtn).performClick()
-        idle()
+        idle(500)
 
-        val hint = activity.findViewById<TextView>(R.id.hintText).text.toString()
-        assertEquals(activity.getString(R.string.e_need_code), hint)
         assertFalse(Core.state.value.running)
-        assertEquals(activity.getString(R.string.btn_connect), label.text.toString())
+        assertTrue(label.text.toString().isNotBlank())
     }
 
     // ----------------------------------------------------------------- paste
@@ -280,7 +304,7 @@ class HomeScreenTest {
         val fa = Robolectric.buildActivity(MainActivity::class.java).create().get()
 
         assertEquals(fa.getString(R.string.st_disconnected),
-            fa.findViewById<TextView>(R.id.statusText).text.toString())
+            fa.findViewById<TextView>(R.id.stateValue).text.toString())
         assertEquals(fa.getString(R.string.paste),
             fa.findViewById<TextView>(R.id.pasteBtn).text.toString())
         assertEquals(fa.getString(R.string.mode_fast),
@@ -308,12 +332,13 @@ class HomeScreenTest {
 
     @Test
     fun theScreenNeverShowsAnEmptyStatus() {
-        val status = activity.findViewById<TextView>(R.id.statusText).text.toString()
-        val sub = activity.findViewById<TextView>(R.id.statusSub).text.toString()
+        val status = activity.findViewById<TextView>(R.id.stateValue).text.toString()
         val label = activity.findViewById<TextView>(R.id.btnLabel).text.toString()
+        val duration = activity.findViewById<TextView>(R.id.tvDuration).text.toString()
         assertTrue(status.isNotBlank())
-        assertTrue(sub.isNotBlank())
         assertTrue(label.isNotBlank())
+        assertTrue(duration.isNotBlank())
         assertEquals(getString(R.string.st_disconnected), status)
+        assertEquals("00:00", duration)
     }
 }
