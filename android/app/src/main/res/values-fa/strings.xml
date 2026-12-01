@@ -5,6 +5,7 @@
 -->
 <resources>
     <string name="app_name">Jungle VPN</string>
+    <string name="drawer_open">باز کردن منو</string>
 
     <!-- ===== هدر -->
     <string name="brand_name">JUNGLE VPN</string>
@@ -196,6 +197,11 @@
     <string name="eyebrow_conn">وضعیت اتصال</string>
     <string name="state_connected_fmt">متصل · %1$s</string>
     <string name="reg_label">منطقه</string>
+    <string name="footer_duration">زمان اتصال</string>
+    <string name="duration_zero">00:00</string>
+    <string name="traffic_zero">0.0 MB</string>
+    <string name="footer_down">دانلود</string>
+    <string name="footer_up">آپلود</string>
     <string name="sel_region">انتخاب کشور سرور</string>
     <string name="orb_connect">اتصال</string>
     <string name="orb_disconnect">قطع اتصال</string>

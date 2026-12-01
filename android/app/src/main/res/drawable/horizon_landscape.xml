@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the horizon: dark jungle tree line, drawn from the mockup's own paths -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="768dp"
+    android:height="300dp"
+    android:viewportWidth="768"
+    android:viewportHeight="300">
+
+    <!-- far ridge -->
+    <path
+        android:fillColor="#0D160F"
+        android:fillAlpha="0.8"
+        android:pathData="M0 105 Q45 82 90 103 T175 100 T260 101 T350 98 T440 104 T520 93 T610 103 T690 95 T768 101 V300 H0 Z" />
+
+    <!-- tree line (the mockup's #tree, ten placements) -->
+    <group android:fillColor="#080E0B" android:fillAlpha="0.9">
+        <group android:translateX="8" android:translateY="210" android:scaleX="1.5" android:scaleY="1.2">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="80" android:translateY="210" android:scaleX="1.35" android:scaleY="1.05">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="154" android:translateY="220" android:scaleX="1.5" android:scaleY="1.2">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="235" android:translateY="219" android:scaleX="1.2" android:scaleY="1.05">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="327" android:translateY="220" android:scaleX="1.45" android:scaleY="1.2">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="410" android:translateY="223" android:scaleX="1.3" android:scaleY="1.1">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="500" android:translateY="220" android:scaleX="1.4" android:scaleY="1.12">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="587" android:translateY="224" android:scaleX="1.3" android:scaleY="1.0">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="682" android:translateY="222" android:scaleX="1.7" android:scaleY="1.3">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+        <group android:translateX="760" android:translateY="220" android:scaleX="1.4" android:scaleY="1.15">
+            <path android:pathData="M-5 0L-4-44 -16-60 -30-67 -21-72 -37-74 -32-81 -20-82 -17-91 -4-86 3-98 12-88 27-90 24-84 38-80 31-74 40-69 23-66 13-58 5-43 6 0 Z" />
+        </group>
+    </group>
+</vector>
