@@ -191,6 +191,16 @@
     <string name="country_AE">امارات</string>
     <string name="country_DE">آلمان</string>
     <string name="country_FI">فنلاند</string>
+    <string name="country_NL">هلند</string>
+    <string name="country_FR">فرانسه</string>
+    <string name="country_TR">ترکیه</string>
+    <string name="country_AT">اتریش</string>
+    <string name="country_GB">بریتانیا</string>
+    <string name="country_CA">کانادا</string>
+    <string name="country_SG">سنگاپور</string>
+    <string name="country_JP">ژاپن</string>
+    <string name="country_SE">سوئد</string>
+    <string name="country_PL">لهستان</string>
 
 
     <!-- ===== mockup redesign (5.1.0) ===== -->

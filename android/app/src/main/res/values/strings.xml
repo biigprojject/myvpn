@@ -191,6 +191,16 @@
     <string name="country_AE">UAE</string>
     <string name="country_DE">Germany</string>
     <string name="country_FI">Finland</string>
+    <string name="country_NL">Netherlands</string>
+    <string name="country_FR">France</string>
+    <string name="country_TR">Turkey</string>
+    <string name="country_AT">Austria</string>
+    <string name="country_GB">United Kingdom</string>
+    <string name="country_CA">Canada</string>
+    <string name="country_SG">Singapore</string>
+    <string name="country_JP">Japan</string>
+    <string name="country_SE">Sweden</string>
+    <string name="country_PL">Poland</string>
 
 
     <!-- ===== mockup redesign (5.1.0) ===== -->
