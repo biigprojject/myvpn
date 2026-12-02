@@ -12,13 +12,31 @@ Jungle VPN — Windows
 """
 import argparse
 import json
+import os
 import queue
 import sys
 import threading
 import time
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent      # bundled code (read-only when frozen)
+if getattr(sys, "frozen", False):
+    _exe_dir = Path(sys.executable).resolve().parent
+    try:
+        _probe = _exe_dir / ".jungleman-write-test"
+        _probe.write_text("x", encoding="utf-8")
+        _probe.unlink()
+        WRDIR = _exe_dir                                # next to the real .exe
+    except Exception:
+        WRDIR = Path(os.environ.get("LOCALAPPDATA") or
+                     str(Path.home())) / "JungleMan"    # installed read-only
+        try:
+            WRDIR.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            WRDIR = Path.home() / "JungleMan"
+            WRDIR.mkdir(parents=True, exist_ok=True)
+else:
+    WRDIR = BASE
 sys.path.insert(0, str(BASE))
 
 from app.core_manager import ensure_core
@@ -28,7 +46,7 @@ from app.connector import Connector, PROXY_PORT, kill_stale_core
 from app.parser import parse_link
 from app.updater import fetch_best, DEFAULT_UPDATE_URL
 
-SETTINGS_FILE = BASE / "settings.json"
+SETTINGS_FILE = WRDIR / "settings.json"
 OWN_NAME = "★ سرور من"
 
 
@@ -436,7 +454,9 @@ def gui():
     section("سرورهای گلچین")
     dark_btn("به‌روزرسانی لیست", lambda: (save_cfg(), task_update()), primary=True)
     dark_btn("تست کامل (کندتر، دقیق‌تر)",
-             lambda: threading.Thread(target=task_test_worker, daemon=True).start())
+             lambda: threading.Thread(target=task_test_worker,
+                                      kwargs={"limit": None},
+                                      daemon=True).start())
 
     def entry_row(label, value):
         sec = tk.Frame(drawer, bg="#0A0F0B")
@@ -648,7 +668,7 @@ def gui():
 
         threading.Thread(target=run, daemon=True).start()
 
-    def task_test_worker():
+    def task_test_worker(limit=None):
         singbox = ensure_core_bg()
         ui(lambda: set_state("در حال دریافت لیست…", "busy"))
         configs = fetch_all(st.get("sources") or DEFAULT_SOURCES, on_log=log)
@@ -656,14 +676,22 @@ def gui():
         S["own"] = own
         if own:
             configs = [own] + configs
-        ui(lambda: set_state("در حال تست…", "busy"))
-        rows = test_all(configs, singbox, on_progress=None, prefer=own)
+        total = len(configs) if limit is None else min(limit, len(configs))
+        configs = configs[:total]
+        log(f"تست عمیق روی {total} کانفیگ شروع شد…")
+
+        def on_progress(done, _total):
+            if done % 4 == 0 or done == total:
+                txt = f"در حال تست… {done}/{total}"
+                ui(lambda t=txt: cv.itemconfigure(status_id, text=t, fill=AMBER))
+
+        rows = test_all(configs, singbox, on_progress=on_progress, prefer=own)
         S["all"] = rows
         publish_ranked(rows)
         ui(lambda: set_state("قطع است", "off"))
         if not rows:
-            ui(lambda: flash_error("لیست سرورها نرسید"))
-        log(f"{len(rows)} کانفیگ سالم.")
+            ui(lambda: flash_error("هیچ سرور زنده‌ای نبود"))
+        log(f"تست تمام شد: {len(rows)} سرور سالم از {total} کانفیگ.")
 
     def start_mode(mode, rows, pinned=None):
         singbox = ensure_core_bg()
@@ -677,7 +705,7 @@ def gui():
         def attempt(use_tun):
             if kill_stale_core():
                 log("یک هسته‌ی قدیمی از اجرای قبلی بسته شد.")
-            conn = S["conn"] or Connector(singbox, BASE)
+            conn = S["conn"] or Connector(singbox, WRDIR)
             S["conn"] = conn
             own = S["own"]
             own_pair = ("own", own.outbound) if own else None
@@ -732,7 +760,7 @@ def gui():
                         "عمیق تست می‌کنم (چند دقیقه)…")
                     ui(lambda: flash_error("لیست مرده بود؛ تست عمیق شروع شد…"))
                     S["auto_connect"] = True
-                    task_test_worker()
+                    task_test_worker(limit=140)
                 else:
                     ui(lambda: flash_error("اتصال نشد! جزئیات در منوی ☰"))
 

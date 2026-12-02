@@ -108,8 +108,8 @@ class Connector:
         if not ok:
             self.disconnect()
             raise RuntimeError(
-                "وصل شد ولی ترافیک رد نشد — این کانفیگ مرده است؛ "
-                "سرور دیگری از خط «خودکار» انتخاب کن.")
+                f"وصل شد ولی ترافیک رد نشد — این کانفیگ مرده است. "
+                f"(probe: {self.probe_error or 'no reply'})")
 
         if set_system_proxy and not tun:
             self._set_system_proxy(f"127.0.0.1:{PROXY_PORT}", True)
@@ -141,11 +141,15 @@ class Connector:
 
         Uses literal anycast IPs with TLS SNI so no DNS lookup is on the
         probe path (Iranian resolvers poison Google/Cloudflare names).
+        The reason for the last failure is kept in self.probe_error so the
+        log can show it instead of a bare 'dead config'.
         """
+        self.probe_error = ""
         try:
             with socket.create_connection(("127.0.0.1", PROXY_PORT), timeout=2):
                 pass
-        except OSError:
+        except OSError as e:
+            self.probe_error = f"proxy port closed ({e})"
             return False
         import ssl
         from .netutil import socks5_connect
@@ -163,8 +167,9 @@ class Connector:
                 s.close()
                 if data:
                     return True
-            except Exception:
-                continue
+                self.probe_error = f"{host}: TLS OK but empty reply"
+            except Exception as e:
+                self.probe_error = f"{host}: {type(e).__name__}: {e}"
         return False
 
     def exit_ip(self, timeout=8):
