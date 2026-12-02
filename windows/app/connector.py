@@ -151,26 +151,10 @@ class Connector:
         except OSError as e:
             self.probe_error = f"proxy port closed ({e})"
             return False
-        import ssl
-        from .netutil import socks5_connect
-        for host, sni, path in (("1.1.1.1", "cp.cloudflare.com", "/generate_204"),
-                                ("8.8.8.8", "dns.google",
-                                 "/resolve?name=one.one.one.one&type=A")):
-            try:
-                s = socks5_connect("127.0.0.1", PROXY_PORT, host, 443, timeout)
-                ctx = ssl.create_default_context()
-                s = ctx.wrap_socket(s, server_hostname=sni)
-                req = (f"GET {path} HTTP/1.1\r\nHost: {sni}\r\n"
-                       f"User-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n")
-                s.sendall(req.encode())
-                data = s.recv(1024)
-                s.close()
-                if data:
-                    return True
-                self.probe_error = f"{host}: TLS OK but empty reply"
-            except Exception as e:
-                self.probe_error = f"{host}: {type(e).__name__}: {e}"
-        return False
+        from .netutil import any_tls_204
+        ok, detail = any_tls_204(PROXY_PORT, timeout=timeout)
+        self.probe_error = "" if ok else detail
+        return ok
 
     def exit_ip(self, timeout=8):
         from .netutil import http_get_via_proxy

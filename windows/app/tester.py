@@ -16,7 +16,7 @@ import socket
 import ipaddress
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from .netutil import http_get_via_proxy
+from .netutil import any_tls_204, http_get_via_proxy
 from .probes import check_sites, essential_ok, measure_speed
 
 QUICK_TARGETS = ("youtube", "aistudio")
@@ -135,14 +135,15 @@ def test_one(cfg, singbox_bin, timeout=8, deep=False, speed=False):
     """Liveness + (optionally) deep site probes + (optionally) throughput."""
     def body(port):
         t0 = time.time()
-        data = http_get_via_proxy(port, "www.gstatic.com", "/generate_204", timeout=timeout)
-        if not data:
+        ok, _detail = any_tls_204(port, timeout=timeout)
+        if not ok:
             return False
         cfg.latency_ms = int((time.time() - t0) * 1000)
         cfg.alive = True
 
         try:
-            ipdata = http_get_via_proxy(port, "api.ipify.org", "/", timeout=8)
+            ipdata = http_get_via_proxy(port, "api.ipify.org", "/", timeout=8,
+                                        use_tls=True)
             body_txt = ipdata.split(b"\r\n\r\n", 1)[-1].decode("utf-8", "ignore").strip()
             ip = body_txt.split()[0] if body_txt else ""
             if ip and all(ch in "0123456789abcdefABCDEF:." for ch in ip):
