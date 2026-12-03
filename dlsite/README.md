@@ -17,7 +17,7 @@ Free forever — no domain purchase needed, no secrets, no storage.
     npx wrangler pages deploy dlsite --project-name jungleman-dl
 
 Pick any project name you like — it becomes the subdomain:
-`<name>.pages.dev`. No feri63616, no biologyism, no github.com.
+`<name>.pages.dev`. No feri63616, no biigprojject, no github.com.
 
 ### B) Dashboard, no CLI
 

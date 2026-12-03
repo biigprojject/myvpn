@@ -1,6 +1,6 @@
 {
-  "versionName": "5.2.3",
-  "versionCode": 55,
+  "versionName": "5.3.0",
+  "versionCode": 56,
   "note": "bump this file together with app/build.gradle.kts — the app reads it to tell you a newer APK exists",
-  "apk": "https://github.com/biologyism/myvpn/workflows/build-apk.yml"
+  "apk": "https://github.com/biigprojject/myvpn/releases/latest/download/JungleMan.apk"
 }

@@ -21,7 +21,7 @@
  *   Secret  WEBHOOK_SECRET         any random string (also used by /init)
  *   Secret  INGEST_SECRET          the collector pushes the list with this
  *   Secret  GH_TOKEN               OPTIONAL GitHub fine-grained PAT, Contents: write
- *   Var     GH_REPO                biologyism/myvpn   (only used if GH_TOKEN is set)
+ *   Var     GH_REPO                biigprojject/myvpn   (only used if GH_TOKEN is set)
  *   Var     GH_PATH                users.json         (only used if GH_TOKEN is set)
  *   Var     CARD                   6037-XXXX-XXXX-XXXX
  *   Var     CARD_NAME              owner name on the card
@@ -909,7 +909,7 @@ export default {
     // Streams GitHub Releases through this Worker, so the audience only ever
     // sees this Worker's own URL — never a github.com address.
     if (url.pathname === '/dl') {
-      const src = 'https://github.com/biologyism/myvpn/releases/latest/download/JungleMan.apk';
+      const src = 'https://github.com/biigprojject/myvpn/releases/latest/download/JungleMan.apk';
       try {
         const upstream = await fetch(src, { redirect: 'follow' });
         if (!upstream.ok || !upstream.body) throw new Error('upstream HTTP ' + upstream.status);

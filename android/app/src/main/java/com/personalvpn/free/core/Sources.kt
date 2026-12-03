@@ -1,5 +1,6 @@
 package com.personalvpn.free.core
 
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -31,30 +32,92 @@ object Sources {
         }
     }
 
+    private fun dedupe(links: List<String>): List<String> {
+        val seen = HashSet<String>()
+        return links.filter { l ->
+            val ob = LinkParser.toOutbound(l, "t") ?: return@filter false
+            seen.add(
+                ob.optString("type") + "|" + ob.optString("server") + "|" +
+                    ob.optInt("server_port") + "|" +
+                    ob.optString("uuid").ifEmpty { ob.optString("password") }
+            )
+        }
+    }
+
+    fun parseLinks(text: String, log: (String) -> Unit): List<String> {
+        val links = text.lineSequence()
+            .map { it.trim() }
+            .filter { it.contains("://") && LinkParser.toOutbound(it, "t") != null }
+            .toList()
+        return dedupe(links)
+    }
+
+    /** A v2ray subscription body is base64 or a plain list — both work. */
+    fun decodeMaybeBase64(raw: String): String {
+        val t = raw.trim()
+        if (t.contains("://") || t.contains('\n')) return t
+        return try {
+            val cleaned = t.replace(Regex("\\s"), "")
+            String(Base64.decode(cleaned, Base64.DEFAULT), Charsets.UTF_8)
+        } catch (e: Exception) {
+            t
+        }
+    }
+
     /** Pulls the locked list. Nothing else can produce configs. */
     fun fetchLocked(url: String, log: (String) -> Unit): List<String> {
         if (url.isBlank()) return emptyList()
         return try {
             val raw = httpText(url, timeoutMs = 25000)
-            val links = raw.lineSequence()
-                .map { it.trim() }
-                .filter { it.contains("://") && LinkParser.toOutbound(it, "t") != null }
-                .toList()
-            val seen = HashSet<String>()
-            val unique = links.filter { l ->
-                val ob = LinkParser.toOutbound(l, "t") ?: return@filter false
-                seen.add(
-                    ob.optString("type") + "|" + ob.optString("server") + "|" +
-                        ob.optInt("server_port") + "|" +
-                        ob.optString("uuid").ifEmpty { ob.optString("password") }
-                )
-            }
-            log("${links.size} configs from the server (${unique.size} unique)")
+            val unique = parseLinks(raw, log)
+            log("${unique.size} unique configs from the server")
             unique
         } catch (e: Exception) {
             log("server list failed: ${e.javaClass.simpleName} ${e.message ?: ""}")
             emptyList()
         }
+    }
+
+    /** One subscription/link blob the user bought: http(s) URL, plain list, or base64. */
+    fun fetchSubscription(url: String, log: (String) -> Unit): List<String> {
+        val raw = httpText(url, timeoutMs = 25000)
+        return parseLinks(decodeMaybeBase64(raw), log)
+    }
+
+    fun fetchAll(urls: List<String>, log: (String) -> Unit): List<String> {
+        val merged = mutableListOf<String>()
+        for (u in urls) {
+            val host = u.substringAfter("://").substringBefore('/')
+            try {
+                val raw = httpText(u, timeoutMs = 25000)
+                val list = parseLinks(raw, log)
+                log("${list.size} configs from $host")
+                merged += list
+            } catch (e: Exception) {
+                log("source failed: $host (${e.javaClass.simpleName})")
+            }
+        }
+        return dedupe(merged)
+    }
+
+    /**
+     * Public bootstrap — ONLY used when the curated Worker list is unreachable
+     * (fresh install before the first successful /free, or an outage). These are
+     * the same public pools the collector deep-tests; they are a lifeline, not
+     * the product. Freshly deep-tested lists are supposed to come from /free.
+     */
+    private val PUBLIC_FALLBACK = listOf(
+        "https://raw.githubusercontent.com/mehrtat/vless-collector/main/vless.txt",
+        "https://raw.githubusercontent.com/VPNLK-online/VPNLK.online/main/configs/vmess-sub.txt",
+        "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Splitted-By-Protocol/vless.txt",
+        "https://raw.githubusercontent.com/ALIILAPRO/v2rayNG-Config/main/server.txt",
+        "https://raw.githubusercontent.com/mahdibland/ShadowsocksAggregator/master/Eternity",
+        "https://raw.githubusercontent.com/freefq/free/master/v2",
+    )
+
+    fun fetchPublicFallback(log: (String) -> Unit): List<String> {
+        log("curated list unavailable — trying public sources…")
+        return fetchAll(PUBLIC_FALLBACK, log)
     }
 
     fun loadLinks(dir: File): List<String> = load(dir).mapNotNull { it.optString("link").ifBlank { null } }
