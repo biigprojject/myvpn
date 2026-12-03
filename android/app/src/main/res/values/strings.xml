@@ -252,4 +252,21 @@
     <string name="d_status_idle">STATUS</string>
     <string name="zero_pct" translatable="false">0%</string>
     <string name="d_foot_idle">v · Encrypted tunnel · No logs</string>
+
+    <string name="sec_subs">MY SUBSCRIPTIONS</string>
+    <string name="subs_empty">Configs you buy from another seller work here — paste the link or subscription URL.</string>
+    <string name="subs_summary_fmt">%1$d subscriptions · %2$d configs</string>
+    <string name="subs_add">+ ADD LINK OR SUBSCRIPTION</string>
+    <string name="subs_imported_name">My configs</string>
+    <string name="subs_hint">Paste a subscription URL (https://…) or raw share links (vmess:// · vless:// · trojan:// · ss://)
+One per line is fine — base64 too</string>
+    <string name="subs_dialog_title">Import configs</string>
+    <string name="subs_added_toast">%1$d configs imported ✓</string>
+    <string name="subs_nothing_toast">Nothing importable — check the link</string>
+    <string name="subs_removed_toast">Removed</string>
+    <string name="subs_refreshing">Refreshing…</string>
+    <string name="upd_row_never">List not updated yet — tap to update</string>
+    <string name="upd_row_last">Updated %1$s · %2$d servers</string>
+    <string name="upd_row_added">+%1$d new</string>
+    <string name="home_ip">Exit %1$s · %2$d ms</string>
 </resources>

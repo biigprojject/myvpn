@@ -37,6 +37,7 @@ import com.personalvpn.free.core.Net
 import com.personalvpn.free.core.Prefs
 import com.personalvpn.free.core.PvVpnService
 import com.personalvpn.free.core.Sources
+import com.personalvpn.free.core.Subs
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Handler
@@ -125,6 +126,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var refreshBtn: TextView
     private lateinit var refreshSourcesBtn: TextView
     private lateinit var updateBanner: TextView
+    private lateinit var updateRow: TextView
+    private lateinit var ipPingLine: TextView
+    private lateinit var subsSummary: TextView
+    private lateinit var subsContainer: LinearLayout
+    private lateinit var subsAddBtn: TextView
     private lateinit var countText: TextView
     private lateinit var logText: TextView
 
@@ -311,6 +317,11 @@ class MainActivity : AppCompatActivity() {
         refreshBtn = findViewById(R.id.refreshBtn)
         refreshSourcesBtn = findViewById(R.id.refreshSourcesBtn)
         updateBanner = findViewById(R.id.updateBanner)
+        updateRow = findViewById(R.id.updateRow)
+        ipPingLine = findViewById(R.id.ipPingLine)
+        subsSummary = findViewById(R.id.subsSummary)
+        subsContainer = findViewById(R.id.subsContainer)
+        subsAddBtn = findViewById(R.id.subsAddBtn)
         countText = findViewById(R.id.countText)
         logText = findViewById(R.id.logText)
 
@@ -354,6 +365,7 @@ class MainActivity : AppCompatActivity() {
             Prefs.setSeenVersion(this, vc)
         }
         loadCandidates()
+        paintSubs()
         // stale cached list? quietly pull a fresh one in the background so the
         // next tap on the power button already sees live servers
         if (Prefs.freeMode(this) && freeListStale()) {
@@ -408,6 +420,8 @@ class MainActivity : AppCompatActivity() {
         refreshBtn.setOnClickListener { updateTap() }
         refreshSourcesBtn.setOnClickListener { fullTest() }
         updateBanner.setOnClickListener { startUpdate() }
+        updateRow.setOnClickListener { updateTap() }
+        subsAddBtn.setOnClickListener { showAddSubDialog() }
         selfTestBtn.setOnClickListener { selfTest() }
         shareLogBtn.setOnClickListener { shareLog() }
         supportBtn.setOnClickListener { openBot() }
@@ -843,10 +857,7 @@ class MainActivity : AppCompatActivity() {
     private fun fetchFreeList(done: (Boolean) -> Unit = {}) {
         val bases = Endpoint.load(this)
         if (bases.isEmpty()) {
-            toast(getString(R.string.e_not_configured))
-            Core.log("endpoint.txt is empty — nothing to fetch")
-            done(false)
-            return
+            Core.log("endpoint.txt is empty — going straight to public sources")
         }
         Prefs.setListCode(this, "free")
         runRefresh({
@@ -858,6 +869,9 @@ class MainActivity : AppCompatActivity() {
                     break
                 }
                 Core.log("no free list from $base — trying the next address")
+            }
+            if (links.isEmpty()) {
+                links = Sources.fetchPublicFallback { Core.log(it) }
             }
             links
         }, done)
@@ -1401,6 +1415,10 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.t_busy_update))
             return
         }
+        if (Prefs.freeMode(this)) {
+            fetchFreeList()
+            return
+        }
         pulse(refreshBtn)
         val typed = updateUrlField.text.toString().trim()
         val stored = Prefs.subKey(this)
@@ -1476,10 +1494,13 @@ class MainActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------ data
     private fun loadCandidates() {
-        candidates = Sources.loadLinks(filesDir)
+        val imported = Subs.links(this)
+        val local = Sources.loadLinks(filesDir)
+        candidates = (imported + local).distinct()
         val labels = candidates.mapIndexed { i, link ->
             val name = LinkParser.nameOf(link)
-            "${i + 1}. ${name.take(40)} [${LinkParser.protocolOf(link)}]"
+            val mark = if (i < imported.size) "★ " else ""
+            "$mark${i + 1}. ${name.take(40)} [${LinkParser.protocolOf(link)}]"
         }
         if (labels.isEmpty()) {
             pinSpinner.adapter = ArrayAdapter(
@@ -1530,6 +1551,7 @@ class MainActivity : AppCompatActivity() {
             done(false)
             return
         }
+        val before = Sources.loadLinks(filesDir).toSet()
         refreshing = true
         refreshBtn.isEnabled = false
         refreshSourcesBtn.isEnabled = false
@@ -1538,6 +1560,8 @@ class MainActivity : AppCompatActivity() {
             try {
                 val links = withContext(Dispatchers.IO) { block() }
                 if (links.isNotEmpty()) {
+                    val added = links.count { it !in before }
+                    Prefs.setUpdAdded(this@MainActivity, added)
                     Sources.save(filesDir, links)
                     Prefs.setLastRefresh(this@MainActivity, System.currentTimeMillis())
                     Prefs.setDnsStage(this@MainActivity, 0)
@@ -1680,7 +1704,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCount() {
-        val n = Sources.load(filesDir).size
+        val n = Subs.links(this).distinct().size + Sources.load(filesDir).size
+        paintUpdateRow()
         val last = Prefs.lastRefresh(this)
         countText.text = if (n == 0) {
             getString(R.string.configs_none)
@@ -1694,6 +1719,117 @@ class MainActivity : AppCompatActivity() {
         } else {
             getString(R.string.configs_count_plain, n)
         }
+    }
+
+    /** the "list is fresh — N new servers arrived" line on the home screen */
+    private fun paintUpdateRow() {
+        val n = Sources.loadLinks(filesDir).size
+        val last = Prefs.lastRefresh(this)
+        val added = Prefs.updAdded(this)
+        updateRow.text = if (last <= 0L) {
+            getString(R.string.upd_row_never)
+        } else {
+            val fmt = java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.US)
+            getString(R.string.upd_row_last, fmt.format(java.util.Date(last)), n) +
+                if (added > 0) "  " + getString(R.string.upd_row_added, added) else ""
+        }
+        updateRow.visibility = View.VISIBLE
+    }
+
+    /** render the imported-configs card inside the Servers tab */
+    private fun paintSubs() {
+        val subs = Subs.load(this)
+        subsContainer.removeAllViews()
+        subsSummary.text = if (subs.isEmpty()) {
+            getString(R.string.subs_empty)
+        } else {
+            getString(R.string.subs_summary_fmt, subs.size, Subs.total(this))
+        }
+        subsSummary.setTextColor(if (subs.isEmpty()) 0xFF9C9E92.toInt() else 0xFFE9DFBD.toInt())
+        for (sub in subs) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(9), 0, dp(9))
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val name = TextView(this).apply {
+                text = sub.name
+                setTextColor(0xFFE9DFBD.toInt())
+                textSize = 13f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val count = TextView(this).apply {
+                text = "  ·  ${sub.links.size}"
+                setTextColor(0xFF8B927E.toInt())
+                textSize = 11.5f
+            }
+            val refresh = TextView(this).apply {
+                text = "\u21BB"
+                setTextColor(0xFFFFC85E.toInt())
+                textSize = 17f
+                setPadding(dp(10), 0, dp(10), 0)
+                isClickable = true
+                setOnClickListener {
+                    toast(getString(R.string.subs_refreshing))
+                    uiScope.launch {
+                        withContext(Dispatchers.IO) { Subs.refresh(this@MainActivity, sub.id) { Core.log(it) } }
+                        paintSubs()
+                        loadCandidates()
+                    }
+                }
+            }
+            val remove = TextView(this).apply {
+                text = "\u2715"
+                setTextColor(0xFFE07856.toInt())
+                textSize = 16f
+                setPadding(dp(6), 0, 0, 0)
+                isClickable = true
+                setOnClickListener {
+                    Subs.remove(this@MainActivity, sub.id) { Core.log(it) }
+                    paintSubs()
+                    loadCandidates()
+                    toast(getString(R.string.subs_removed_toast))
+                }
+            }
+            row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(count)
+            row.addView(refresh)
+            row.addView(remove)
+            subsContainer.addView(row)
+        }
+    }
+
+    /** paste box for a subscription URL or raw links — the paid-configs door */
+    private fun showAddSubDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.subs_hint)
+            setHintTextColor(0xFF6E7263.toInt())
+            setTextColor(0xFFE9DFBD.toInt())
+            setSingleLine(false)
+            minLines = 3
+            maxLines = 8
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.subs_dialog_title)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val raw = input.text?.toString().orEmpty()
+                if (raw.isBlank()) return@setPositiveButton
+                uiScope.launch {
+                    val added = withContext(Dispatchers.IO) { Subs.add(this@MainActivity, raw) { Core.log(it) } }
+                    if (added != null) {
+                        toast(getString(R.string.subs_added_toast, added.links.size))
+                        paintSubs()
+                        loadCandidates()
+                    } else {
+                        toast(getString(R.string.subs_nothing_toast))
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     // ---------------------------------------------------------------- ui loop
@@ -1795,6 +1931,12 @@ class MainActivity : AppCompatActivity() {
         updateSessionViews(s.running)
         syncStatsTicker(s.running)
         logText.text = s.logs.takeLast(16).joinToString("\n")
+        if (s.running && s.exitIp.isNotBlank()) {
+            ipPingLine.visibility = View.VISIBLE
+            ipPingLine.text = getString(R.string.home_ip, s.exitIp, s.delayMs)
+        } else {
+            ipPingLine.visibility = View.GONE
+        }
     }
 
     /** mm:ss — h:mm:ss once we pass an hour */
@@ -2105,8 +2247,8 @@ class MainActivity : AppCompatActivity() {
         /** the free list is only worth anything when it is fresh — 2 hours is the budget */
         private const val FREE_LIST_TTL_MS = 2L * 60 * 60 * 1000
         private const val RELEASES_API =
-            "https://api.github.com/repos/biologyism/myvpn/releases/latest"
+            "https://api.github.com/repos/biigprojject/myvpn/releases/latest"
         private const val BUILD_URL =
-            "https://github.com/biologyism/myvpn/actions/workflows/build-apk.yml"
+            "https://github.com/biigprojject/myvpn/actions/workflows/build-apk.yml"
     }
 }

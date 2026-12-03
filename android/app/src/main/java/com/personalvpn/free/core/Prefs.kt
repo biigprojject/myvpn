@@ -41,7 +41,7 @@ object Prefs {
     fun planChecked(ctx: Context): Long = sp(ctx).getLong("plan_checked", 0L)
 
     // ---- stick to the server that works instead of hopping every minute
-    fun sticky(ctx: Context): Boolean = sp(ctx).getBoolean("sticky", true)
+    fun sticky(ctx: Context): Boolean = sp(ctx).getBoolean("sticky", false)
     fun setSticky(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("sticky", v).apply()
 
     /** the server that was carrying traffic last time, tried first on reconnect */
@@ -87,6 +87,10 @@ object Prefs {
     // ---- bookkeeping
     fun lastRefresh(ctx: Context): Long = sp(ctx).getLong("last_refresh", 0L)
     fun setLastRefresh(ctx: Context, v: Long) = sp(ctx).edit().putLong("last_refresh", v).apply()
+
+    /** how many servers in the last update were not in the list before it */
+    fun updAdded(ctx: Context): Int = sp(ctx).getInt("upd_added", 0)
+    fun setUpdAdded(ctx: Context, v: Int) = sp(ctx).edit().putInt("upd_added", v).apply()
 
     // ---- 3 Pro: routing ("all" | "bypasslan" | "bypassiran")
     fun routing(ctx: Context): String = sp(ctx).getString("routing", "all") ?: "all"

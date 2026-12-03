@@ -252,4 +252,21 @@
     <string name="d_status_idle">وضعیت</string>
     <string name="zero_pct" translatable="false">0%</string>
     <string name="d_foot_idle">نسخه · تونل رمزنگاری‌شده · بدون لاگ</string>
+
+    <string name="sec_subs">اشتراک‌های من</string>
+    <string name="subs_empty">کانفیگ‌هایی که از جای دیگر می‌خری، همین‌جا کار می‌کنند — لینک اشتراک یا کانفیگ را بگذار.</string>
+    <string name="subs_summary_fmt">%1$d اشتراک · %2$d کانفیگ</string>
+    <string name="subs_add">+ افزودن لینک یا اشتراک</string>
+    <string name="subs_imported_name">کانفیگ من</string>
+    <string name="subs_hint">آدرس اشتراک را بچسبان (https://…) یا کانفیگ‌های آماده (vmess:// · vless:// · trojan:// · ss://)
+هر خط یک کانفیگ — base64 هم مشکلی ندارد</string>
+    <string name="subs_dialog_title">وارد کردن کانفیگ</string>
+    <string name="subs_added_toast">%1$d کانفیگ وارد شد ✓</string>
+    <string name="subs_nothing_toast">چیزی قابل وارد کردن نبود — لینک را چک کن</string>
+    <string name="subs_removed_toast">حذف شد</string>
+    <string name="subs_refreshing">در حال بروزرسانی…</string>
+    <string name="upd_row_never">هنوز لیست بروز نشده — بزن تا بگیره</string>
+    <string name="upd_row_last">بروزرسانی %1$s · %2$d سرور</string>
+    <string name="upd_row_added">+%1$d جدید</string>
+    <string name="home_ip">خروج: %1$s · %2$d ms</string>
 </resources>

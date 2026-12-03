@@ -54,7 +54,7 @@ globalThis.fetch = async (url, opts = {}) => {
 
 const env = {
   BOT_TOKEN: 'TEST', ADMIN_ID: '999', WEBHOOK_SECRET: 's3cret', GH_TOKEN: 'gh',
-  GH_REPO: 'biologyism/myvpn', GH_PATH: 'users.json', INGEST_SECRET: 'ing3st',
+  GH_REPO: 'biigprojject/myvpn', GH_PATH: 'users.json', INGEST_SECRET: 'ing3st',
   CARD: '6037-1111-2222-3333', CARD_NAME: 'Ali', PANEL_PASS: 'pp', DB: new KV(),
 };
 

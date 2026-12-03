@@ -172,7 +172,7 @@ object ConfigBuilder {
     private fun urltest(members: JSONArray, tolerance: Int): JSONObject = JSONObject()
         .put("type", "urltest").put("tag", TAG_AUTO)
         .put("outbounds", members).put("url", TEST_URL)
-        .put("interval", "1m").put("tolerance", tolerance)
+        .put("interval", "15s").put("tolerance", tolerance)
         // never chop streams that are already flowing because the probe flipped
         .put("interrupt_exist_connections", false)
 

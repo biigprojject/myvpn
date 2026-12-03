@@ -10,7 +10,7 @@
  * zero secrets — the release asset is public.
  */
 export async function onRequestGet() {
-  const src = 'https://github.com/biologyism/myvpn/releases/latest/download/JungleMan.apk';
+  const src = 'https://github.com/biigprojject/myvpn/releases/latest/download/JungleMan.apk';
   try {
     const upstream = await fetch(src, { redirect: 'follow' });
     if (!upstream.ok || !upstream.body) throw new Error('upstream HTTP ' + upstream.status);

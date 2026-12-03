@@ -3,7 +3,7 @@ name: build-windows
 # Builds JungleMan for Windows: PyInstaller single-directory build of the
 # Tkinter GUI + the pinned sing-box core, zipped and published as a rolling
 # release so this permanent link always serves the newest build:
-#   github.com/biologyism/myvpn/releases/download/windows/JungleMan-Windows.zip
+#   github.com/biigprojject/myvpn/releases/download/windows/JungleMan-Windows.zip
 
 on:
   workflow_dispatch:
@@ -65,5 +65,5 @@ jobs:
           $size = (Get-Item JungleMan-Windows.zip).Length
           Write-Host "zip size: $size bytes"
           $notes = "JungleMan for Windows. Download, unzip, run JungleMan.exe (Run as administrator for system-wide tunnel). Unsigned - SmartScreen may warn on first run."
-          gh release create windows JungleMan-Windows.zip --title "JungleMan for Windows" --notes $notes `
+          gh release create windows JungleMan-Windows.zip --title "JungleMan for Windows" --notes $notes --latest=false `
             || gh release upload windows JungleMan-Windows.zip --clobber

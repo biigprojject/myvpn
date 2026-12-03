@@ -123,7 +123,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             pinnedIndex = Prefs.pinnedIndex(this)
             val aggressive = Prefs.aggressive(this)
             val own = Prefs.ownLink(this).ifBlank { null }
-            val all = Sources.loadLinks(filesDir)
+            val imported = Subs.links(this)
+            // paid/bought configs first — trusted, usually the fastest —
+            // then whatever the free list holds; never a refresh can remove them
+            val all = (imported + Sources.loadLinks(filesDir)).distinct()
+            if (imported.isNotEmpty()) Core.log("imported configs in play: ${imported.size}")
 
             val picked = when (mode) {
                 ConfigBuilder.MODE_STABLE -> listOfNotNull(all.getOrNull(pinnedIndex))
@@ -432,20 +436,22 @@ class PvVpnService : VpnService(), CommandServerHandler {
         // Never leave the app with nothing to try: the bot publishes a
         // pre-tested, latency-sorted list every 15 minutes.
         val code = Prefs.subKey(this)
-        if (code.isBlank()) {
-            fail("Enter your subscription code (menu ☰)")
-            return
-        }
+        val free = Prefs.freeMode(this)
         val bases = Endpoint.load(this)
-        if (bases.isEmpty()) {
-            fail("App is not set up — contact the seller")
-            return
+        if (!free) {
+            if (code.isBlank()) {
+                fail("Enter your subscription code (menu ☰)")
+                return
+            }
+            if (bases.isEmpty()) {
+                fail("App is not set up — contact the seller")
+                return
+            }
+            if (!Gate.canStart(this)) {
+                fail("Your code is not active — check it in the app")
+                return
+            }
         }
-        if (!Gate.canStart(this)) {
-            fail("Your code is not active — check it in the app")
-            return
-        }
-        val url = Endpoint.sub(bases.first(), code)
         if (refreshing) return
         if (System.currentTimeMillis() - Prefs.lastRefresh(this) < 4 * 60_000) {
             fail("No server works — tap FULL TEST")
@@ -454,7 +460,22 @@ class PvVpnService : VpnService(), CommandServerHandler {
         refreshing = true
         scope.launch {
             Core.log("nothing works — pulling a fresh list…")
-            val links = runCatching { Sources.fetchLocked(url) { Core.log(it) } }.getOrNull()
+            var links = emptyList<String>()
+            if (free) {
+                for (base in bases) {
+                    links = runCatching { Sources.fetchLocked(Endpoint.free(base)) { Core.log(it) } }
+                        .getOrElse { emptyList() }
+                    if (links.isNotEmpty()) {
+                        Core.log("free list from $base")
+                        break
+                    }
+                }
+                if (links.isEmpty()) links = Sources.fetchPublicFallback { Core.log(it) }
+            } else {
+                links = runCatching { Sources.fetchLocked(Endpoint.sub(bases.first(), code)) { Core.log(it) } }
+                    .getOrNull()
+                    .orEmpty()
+            }
             if (links.isNullOrEmpty()) {
                 refreshing = false
                 fail("No server works — tap FULL TEST")
@@ -486,15 +507,15 @@ class PvVpnService : VpnService(), CommandServerHandler {
             var tick = 0
             val currentMode = mode
             while (isActive && !stopping) {
-                delay(if (currentMode == ConfigBuilder.MODE_FAST) 4_000 else 6_000)
+                delay(if (currentMode == ConfigBuilder.MODE_FAST) 3_000 else 6_000)
                 if (scanning) continue
                 tick++
-                val alive = Net.relayProbe(5_000)
+                val alive = Net.relayProbe(if (currentMode == ConfigBuilder.MODE_FAST) 3_500 else 5_000)
 
                 if (alive) {
                     fails = 0
                     okStreak++
-                    if (tick % 8 == 0) upgradeIfFaster()
+                    if (tick % 4 == 0) upgradeIfFaster()
                     if (okStreak == 5 && currentMode == ConfigBuilder.MODE_FAST &&
                         !Prefs.sticky(this@PvVpnService)
                     ) excluded.clear()
@@ -584,7 +605,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
             .filter { it.value > 0 && it.key in currentTags }
             .minByOrNull { it.value } ?: return
         if (best.key == current) return
-        if (currentDelay in 1..Int.MAX_VALUE && best.value > currentDelay * 0.7) return
+        if (currentDelay in 1..Int.MAX_VALUE && best.value > currentDelay * 0.75) return
         Core.log("faster: ${best.key} (${best.value}ms) — hopping")
         runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, best.key) }
     }

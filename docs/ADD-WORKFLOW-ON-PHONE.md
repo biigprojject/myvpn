@@ -7,7 +7,7 @@ the APK build file is already in your repo from before.
 If you want the extra safety check (`config-selftest`) on your repo, do this —
 it takes five taps:
 
-1. Open your repo in the phone browser → `github.com/biologyism/myvpn`
+1. Open your repo in the phone browser → `github.com/biigprojject/myvpn`
 2. Tap **Add file → Create new file**
 3. In the name box type exactly:
 
