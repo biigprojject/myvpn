@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Jungle VPN — Horizon mockup layout.
+    Jungle VPN — mist IN the jungle.
 
-    Home is the Horizon screen exactly: logo + JUNGLE VPN + hamburger
-    top-right, the jungle horizon behind CONNECTED / DISCONNECTED, the EKG
-    wave, the region selector with its dropdown, the power button and the
-    DURATION / DOWN / UP footer. Servers / Logs / Settings live behind the
-    hamburger drawer.
+    Home: full-bleed misty-jungle photograph under a legibility scrim,
+    the EKG wave, the region selector with its dropdown, the power button
+    and the DURATION / DOWN / UP footer. A plus (top bar) adds a config or
+    subscription from anywhere; HOME / SERVERS / ACTIVITY / SETTINGS ride
+    the bottom navigation bar, and the hamburger keeps app-level actions.
 
     Every interactive id here is wired in MainActivity — nothing on screen is
     decoration the user can tap and get nothing.
@@ -62,6 +62,25 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <!-- plus: add a subscription / config anywhere -->
+        <FrameLayout
+            android:id="@+id/addConfigBtn"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="2dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/add_config"
+                android:src="@drawable/ic_plus"
+                android:tint="#E9DFBD" />
+        </FrameLayout>
+
         <!-- hamburger top-right INSTEAD of the mockup's SECURE pill (opens the drawer) -->
         <FrameLayout
             android:id="@+id/hamburger"
@@ -94,39 +113,21 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <!-- the jungle horizon — 47% from the top, 23% tall, soft fade -->
-            <FrameLayout
-                android:id="@+id/horizonLandscape"
-                android:layout_width="match_parent"
-                android:layout_height="148dp"
-                android:layout_gravity="top"
-                android:alpha="0.78"
-                android:visibility="invisible">
-
+                <!-- the jungle herself — real mist, first thing the eye lands on -->
                 <ImageView
+                    android:id="@+id/heroJungle"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:contentDescription="@null"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/horizon_landscape" />
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/journey_jungle" />
 
-                <LinearLayout
+                <!-- legibility scrim: image breathes at the top, UI sits in fog at the bottom -->
+                <View
+                    android:id="@+id/heroScrim"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:orientation="vertical">
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="0.38" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="0.62"
-                        android:background="@drawable/horizon_fade" />
-                </LinearLayout>
-            </FrameLayout>
+                    android:background="@drawable/hero_scrim" />
 
             <!-- middle: status / EKG wave / region selector / disconnect -->
             <LinearLayout
@@ -1287,6 +1288,166 @@
         </ScrollView>
     </FrameLayout>
 
+    <!-- ======================= bottom navigation ======================= -->
+    <LinearLayout
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="62dp"
+        android:background="@drawable/mk_navbar"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="4dp">
+
+        <FrameLayout
+            android:id="@+id/tabNavHome"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/tabNavHomeIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@string/nav_home"
+                    android:src="@drawable/ic_tab_home"
+                    android:tint="#7F8378" />
+
+                <TextView
+                    android:id="@+id/tabNavHomeLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.09"
+                    android:text="@string/nav_home"
+                    android:textColor="#7F8378"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/tabNavServers"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/tabNavServersIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@string/nav_servers"
+                    android:src="@drawable/ic_tab_servers"
+                    android:tint="#7F8378" />
+
+                <TextView
+                    android:id="@+id/tabNavServersLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.09"
+                    android:text="@string/nav_servers"
+                    android:textColor="#7F8378"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/tabNavLogs"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/tabNavLogsIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@string/nav_logs"
+                    android:src="@drawable/ic_tab_logs"
+                    android:tint="#7F8378" />
+
+                <TextView
+                    android:id="@+id/tabNavLogsLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.09"
+                    android:text="@string/nav_logs"
+                    android:textColor="#7F8378"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/tabNavSettings"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/tabNavSettingsIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="@string/nav_settings"
+                    android:src="@drawable/ic_tab_settings"
+                    android:tint="#7F8378" />
+
+                <TextView
+                    android:id="@+id/tabNavSettingsLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.09"
+                    android:text="@string/nav_settings"
+                    android:textColor="#7F8378"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
     </LinearLayout>
     <!-- /mainShell -->
 
@@ -1376,7 +1537,7 @@
             android:orientation="vertical">
 
             <LinearLayout
-                android:id="@+id/drawerHome"
+                android:id="@+id/drawerRefresh"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:clickable="true"
@@ -1391,7 +1552,7 @@
                     android:layout_width="26dp"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="@string/ic_home"
+                    android:text="@string/ic_refresh"
                     android:textSize="15sp" />
 
                 <TextView
@@ -1400,100 +1561,7 @@
                     android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:gravity="center_vertical"
-                    android:text="@string/d_home"
-                    android:textColor="#DFE9D6"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/drawerServers"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp">
-
-                <TextView
-                    android:layout_width="26dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="@string/ic_globe"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:gravity="center_vertical"
-                    android:text="@string/d_servers"
-                    android:textColor="#DFE9D6"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/drawerStats"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp">
-
-                <TextView
-                    android:layout_width="26dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="@string/ic_chart"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:gravity="center_vertical"
-                    android:text="@string/d_stats"
-                    android:textColor="#DFE9D6"
-                    android:textSize="13.5sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/drawerSettings"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:clickable="true"
-                android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp">
-
-                <TextView
-                    android:layout_width="26dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="@string/ic_gear"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:gravity="center_vertical"
-                    android:text="@string/d_settings"
+                    android:text="@string/d_refresh"
                     android:textColor="#DFE9D6"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
