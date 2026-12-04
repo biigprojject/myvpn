@@ -272,9 +272,5 @@ One per line is fine — base64 too</string>
     <string name="upd_row_added">+%1$d new</string>
     <string name="home_ip">Exit %1$s · %2$d ms</string>
 
-    <string name="nav_home">HOME</string>
-    <string name="nav_servers">SERVERS</string>
-    <string name="nav_logs">ACTIVITY</string>
-    <string name="nav_settings">SETTINGS</string>
     <string name="add_config">Add a config or subscription</string>
 </resources>
