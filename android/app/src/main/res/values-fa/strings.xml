@@ -223,6 +223,7 @@
     <string name="d_servers">کشورهای سرور</string>
     <string name="d_stats">آمار اتصال</string>
     <string name="d_settings">تنظیمات</string>
+    <string name="d_refresh">بروزرسانی سرورها</string>
     <string name="d_about">درباره</string>
     <string name="d_status_fmt">وضعیت:  %1$s</string>
     <string name="d_foot">نسخهٔ %1$s · تونل رمزنگاری‌شده · بدون لاگ</string>
@@ -249,6 +250,7 @@
     <string name="ic_chart" translatable="false">📊</string>
     <string name="ic_gear" translatable="false">⚙️</string>
     <string name="ic_info" translatable="false">ℹ️</string>
+    <string name="ic_refresh" translatable="false">🔄</string>
     <string name="d_status_idle">وضعیت</string>
     <string name="zero_pct" translatable="false">0%</string>
     <string name="d_foot_idle">نسخه · تونل رمزنگاری‌شده · بدون لاگ</string>
@@ -269,4 +271,6 @@
     <string name="upd_row_last">بروزرسانی %1$s · %2$d سرور</string>
     <string name="upd_row_added">+%1$d جدید</string>
     <string name="home_ip">خروج: %1$s · %2$d ms</string>
+
+    <string name="add_config">افزودن کانفیگ یا اشتراک</string>
 </resources>

@@ -88,15 +88,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawerClose: View
     private lateinit var drawerStatus: TextView
     private lateinit var drawerFoot: TextView
-    private lateinit var drawerHome: View
-    private lateinit var drawerServers: View
-    private lateinit var drawerStats: View
-    private lateinit var drawerSettings: View
+    private lateinit var tabNavHomeIcon: android.widget.ImageView
+    private lateinit var tabNavServersIcon: android.widget.ImageView
+    private lateinit var tabNavLogsIcon: android.widget.ImageView
+    private lateinit var tabNavSettingsIcon: android.widget.ImageView
+    private lateinit var tabNavHomeLabel: android.widget.TextView
+    private lateinit var tabNavServersLabel: android.widget.TextView
+    private lateinit var tabNavLogsLabel: android.widget.TextView
+    private lateinit var tabNavSettingsLabel: android.widget.TextView
     private lateinit var drawerAbout: View
+    private lateinit var drawerRefresh: View
     private lateinit var serverChevron: ImageView
     private lateinit var serverList: LinearLayout
     private lateinit var versionText: TextView
-    private lateinit var horizonLandscape: View
     private lateinit var horizonMiddle: View
     private lateinit var stateValue: TextView
     private lateinit var waveLine: ImageView
@@ -262,15 +266,19 @@ class MainActivity : AppCompatActivity() {
         drawerClose = findViewById(R.id.drawerClose)
         drawerStatus = findViewById(R.id.drawerStatus)
         drawerFoot = findViewById(R.id.drawerFoot)
-        drawerHome = findViewById(R.id.drawerHome)
-        drawerServers = findViewById(R.id.drawerServers)
-        drawerStats = findViewById(R.id.drawerStats)
-        drawerSettings = findViewById(R.id.drawerSettings)
+        tabNavHomeIcon = findViewById(R.id.tabNavHomeIcon)
+        tabNavServersIcon = findViewById(R.id.tabNavServersIcon)
+        tabNavLogsIcon = findViewById(R.id.tabNavLogsIcon)
+        tabNavSettingsIcon = findViewById(R.id.tabNavSettingsIcon)
+        tabNavHomeLabel = findViewById(R.id.tabNavHomeLabel)
+        tabNavServersLabel = findViewById(R.id.tabNavServersLabel)
+        tabNavLogsLabel = findViewById(R.id.tabNavLogsLabel)
+        tabNavSettingsLabel = findViewById(R.id.tabNavSettingsLabel)
         drawerAbout = findViewById(R.id.drawerAbout)
+        drawerRefresh = findViewById(R.id.drawerRefresh)
         serverChevron = findViewById(R.id.serverChevron)
         serverList = findViewById(R.id.serverList)
         homePane = findViewById(R.id.homePane)
-        horizonLandscape = findViewById(R.id.horizonLandscape)
         horizonMiddle = findViewById(R.id.horizonMiddle)
         stateValue = findViewById(R.id.stateValue)
         waveLine = findViewById(R.id.waveLine)
@@ -391,11 +399,13 @@ class MainActivity : AppCompatActivity() {
         hamburger.setOnClickListener { openDrawer() }
         drawerBack.setOnClickListener { closeDrawer() }
         drawerClose.setOnClickListener { closeDrawer() }
-        drawerHome.setOnClickListener { closeDrawer(); selectTab("home") }
-        drawerServers.setOnClickListener { closeDrawer(); selectTab("servers") }
-        drawerStats.setOnClickListener { closeDrawer(); selectTab("logs") }
-        drawerSettings.setOnClickListener { closeDrawer(); selectTab("settings") }
         drawerAbout.setOnClickListener { closeDrawer(); showAbout() }
+        drawerRefresh.setOnClickListener { closeDrawer(); updateTap() }
+        findViewById<View>(R.id.tabNavHome).setOnClickListener { selectTab("home") }
+        findViewById<View>(R.id.tabNavServers).setOnClickListener { selectTab("servers") }
+        findViewById<View>(R.id.tabNavLogs).setOnClickListener { selectTab("logs") }
+        findViewById<View>(R.id.tabNavSettings).setOnClickListener { selectTab("settings") }
+        findViewById<View>(R.id.addConfigBtn).setOnClickListener { showAddSubDialog() }
         regionChip.setOnClickListener { toggleServerList() }
         menuScrim.setOnClickListener { toggleServerList(false) }
         selectTab("home")
@@ -510,11 +520,15 @@ class MainActivity : AppCompatActivity() {
         serversPane.visibility = if (tab == "servers") View.VISIBLE else View.GONE
         logsPane.visibility = if (tab == "logs") View.VISIBLE else View.GONE
         settingsPane.visibility = if (tab == "settings") View.VISIBLE else View.GONE
-        fun mark(v: View, on: Boolean) { v.alpha = if (on) 1f else 0.55f }
-        mark(drawerHome, tab == "home")
-        mark(drawerServers, tab == "servers")
-        mark(drawerStats, tab == "logs")
-        mark(drawerSettings, tab == "settings")
+        fun tint(l: android.widget.TextView, i: android.widget.ImageView, on: Boolean) {
+            val c = if (on) 0xFFE9DFBD.toInt() else 0xFF7F8378.toInt()
+            l.setTextColor(c)
+            i.setColorFilter(c)
+        }
+        tint(tabNavHomeLabel, tabNavHomeIcon, tab == "home")
+        tint(tabNavServersLabel, tabNavServersIcon, tab == "servers")
+        tint(tabNavLogsLabel, tabNavLogsIcon, tab == "logs")
+        tint(tabNavSettingsLabel, tabNavSettingsIcon, tab == "settings")
     }
 
     // --------------------------------------------------------------- visuals
@@ -956,10 +970,6 @@ class MainActivity : AppCompatActivity() {
                 val h = homePane.height
                 val w = homePane.width
                 if (h <= 0 || w <= 0) return
-                (horizonLandscape.layoutParams as FrameLayout.LayoutParams).apply {
-                    topMargin = (h * 0.47f).toInt()
-                    height = (h * 0.23f).toInt()
-                }
                 (horizonMiddle.layoutParams as FrameLayout.LayoutParams).topMargin =
                     (h * 0.416f).toInt()
                 val routeW = minOf(w * 0.53f, dp(410).toFloat()).toInt()
@@ -981,10 +991,8 @@ class MainActivity : AppCompatActivity() {
                     @Suppress("DEPRECATION")
                     homePane.viewTreeObserver.removeGlobalOnLayoutListener(this)
                 }
-                horizonLandscape.visibility = View.VISIBLE
                 horizonMiddle.visibility = View.VISIBLE
                 findViewById<View>(R.id.horizonFooter).visibility = View.VISIBLE
-                horizonLandscape.requestLayout()
                 horizonMiddle.requestLayout()
                 routeWrap.requestLayout()
                 serverList.requestLayout()
