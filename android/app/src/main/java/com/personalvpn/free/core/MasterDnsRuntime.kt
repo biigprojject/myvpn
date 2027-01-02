@@ -4,6 +4,7 @@ import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.net.VpnService
+import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import java.io.Closeable
@@ -99,7 +100,10 @@ internal class MasterDnsRuntime(private val vpn: VpnService) : Closeable {
             Os.chmod(config.path, 384)
             resolvers.writeText(resolverText)
             Os.chmod(resolvers.path, 384)
-            val fdProtector = DnsProtectServer(sock) { vpn.protect(it) }
+            val fdProtector = DnsProtectServer(sock) { fd ->
+                // protect(int) applies to the shared socket, not only this FD.
+                ParcelFileDescriptor.dup(fd).use { vpn.protect(it.fd) }
+            }
             protector = fdProtector
             fdProtector.start()
             process = ProcessBuilder(exe.absolutePath, "-config", config.absolutePath, "-resolvers", resolvers.absolutePath)
