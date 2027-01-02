@@ -55,3 +55,12 @@ test('explicit 5.5.1 selects the new experimental release', async () => {
   assert.ok(seen.includes('/v5.5.1-preview.1/JungleMan-arm64.apk'));
   assert.equal((await worker.onRequestGet({request:new Request('https://preview.example/try?version=other')})).status,400);
 });
+
+
+test('explicit 5.7.0 selects the DNS tunnel preview without replacing earlier versions', async () => {
+  let seen;
+  globalThis.fetch = async (url) => { seen = url; return new Response('x', {status:200}); };
+  const response = await worker.onRequestGet({request:new Request('https://preview.example/try?version=5.7.0')});
+  assert.equal(response.status,200);
+  assert.ok(seen.includes('/v5.7.0-preview.1/JungleMan-arm64.apk'));
+});

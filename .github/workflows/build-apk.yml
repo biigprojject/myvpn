@@ -193,8 +193,8 @@ jobs:
           cp "$D/app-armeabi-v7a-release.apk" JungleMan-armv7.apk
           cp "$D/app-universal-release.apk" JungleMan-universal.apk
           sha256sum JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk > SHA256SUMS.txt
-          gh release create v5.6.0-preview.1 JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "JungleMan 5.6.0 experimental" \
+          gh release create v5.7.0-preview.1 JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "JungleMan 5.7.0 experimental" \
             --notes "Experimental Android build; not device-verified. Existing release is unchanged." \
             --prerelease --latest=false
 
@@ -202,7 +202,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/arena/437182c7-myvpn'
         run: |
           set -euo pipefail
-          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try?version=5.6.0'
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try?version=5.7.0'
           curl -fsS --retry 5 --retry-delay 5 --max-time 60 -H 'Range: bytes=100-199' \
             -D "$RUNNER_TEMP/range-headers" -o "$RUNNER_TEMP/range-body" "$URL"
           tr -d '\r' < "$RUNNER_TEMP/range-headers" | grep -Eiq '^content-range: bytes 100-199/[0-9]+$'

@@ -16,8 +16,8 @@ android {
         applicationId = "com.personalvpn.free"
         minSdk = 24
         targetSdk = 34
-        versionCode = 60
-        versionName = "5.6.0"
+        versionCode = 61
+        versionName = "5.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // the shipped libbox.aar contains all four, keep the APK small
