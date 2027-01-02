@@ -1888,15 +1888,17 @@ class MainActivity : AppCompatActivity() {
     private fun render(s: CoreState) {
         val online = s.running && s.message.startsWith("Online")
         val busy = s.busy || flowBusy
+        val presentation = connectionPresentation(s.running, busy, s.message)
+        val statusText = getString(when (presentation) {
+            ConnectionPresentation.CONNECTING -> R.string.st_connecting
+            ConnectionPresentation.CONNECTED -> R.string.st_connected
+            ConnectionPresentation.LIMITED -> R.string.st_limited
+            ConnectionPresentation.DISCONNECTED -> R.string.st_disconnected
+        })
 
         // the jungle overlay ends itself the moment the tunnel is up
         if (journeyVisible && online) journeyDone(true)
-        stateValue.text = when {
-            busy -> getString(R.string.st_connecting)
-            online -> getString(R.string.st_connected)
-            s.running -> getString(R.string.st_limited)
-            else -> getString(R.string.st_disconnected)
-        }
+        stateValue.text = statusText
         stateValue.setTextColor(
             when {
                 online -> Color.parseColor("#E9DFBD")
@@ -1928,7 +1930,7 @@ class MainActivity : AppCompatActivity() {
 
         drawerStatus.text = getString(
             R.string.d_status_fmt,
-            getString(if (online) R.string.st_connected else if (s.running) R.string.st_limited else R.string.st_disconnected)
+            statusText
         )
         drawerStatus.setTextColor(
             if (s.running) Color.parseColor("#E9DFBD") else Color.parseColor("#9C9E92")
