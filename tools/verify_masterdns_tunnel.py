@@ -92,7 +92,7 @@ http = http.server.ThreadingHTTPServer(('0.0.0.0', 19280), Handler)
 threading.Thread(target=http.serve_forever, daemon=True).start()
 with tempfile.TemporaryDirectory() as dirname:
     tmp = Path(dirname)
-    (tmp / 'key.txt').write_text('01' * 32)
+    (tmp / 'key.txt').write_text('01' * 16)
     (tmp / 'server.toml').write_text('''DOMAIN = ["fixture.example.invalid"]
 PROTOCOL_TYPE = "SOCKS5"
 UDP_HOST = "127.0.0.1"
@@ -100,7 +100,12 @@ UDP_PORT = 19053
 DATA_ENCRYPTION_METHOD = 5
 ENCRYPTION_KEY_FILE = "key.txt"
 ''')
-    (tmp / 'client.toml').write_text(config.read_text())
+    # The standalone test server requires a 32-character fixture key, while
+    # an embedded account server can use the 64-character profile key.
+    # This only replaces a synthetic key in this temporary fixture.
+    client_config = config.read_text()
+    assert ('01' * 32) in client_config
+    (tmp / 'client.toml').write_text(client_config.replace('01' * 32, '01' * 16))
     # Only the resolver port is changed to avoid requiring a privileged port.
     assert (Path(str(config) + '.resolvers')).read_text() == '127.0.0.1\n'
     (tmp / 'resolvers.txt').write_text('127.0.0.1:19053\n')
