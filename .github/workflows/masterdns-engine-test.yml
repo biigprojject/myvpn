@@ -50,3 +50,16 @@ jobs:
           file /tmp/masterdns-arm64
           ls -lh /tmp/masterdns-arm64
           echo 'This Linux cross-build is not an Android app or Android test.'
+      - name: Cross-compile Android ARM executables for research
+        run: |
+          set -euo pipefail
+          NDK=$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -n "$NDK"
+          TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          CC="$TOOLCHAIN/aarch64-linux-android24-clang" GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
+            go build -trimpath -buildmode=pie -ldflags='-s -w' -o /tmp/masterdns-android-arm64 ./cmd/client
+          CC="$TOOLCHAIN/armv7a-linux-androideabi24-clang" GOOS=android GOARCH=arm GOARM=7 CGO_ENABLED=1 \
+            go build -trimpath -buildmode=pie -ldflags='-s -w' -o /tmp/masterdns-android-armv7 ./cmd/client
+          file /tmp/masterdns-android-*
+          ls -lh /tmp/masterdns-android-*
+          echo 'Cross-compilation is not proof of Android execution.'
