@@ -36,11 +36,9 @@ object Sources {
         val seen = HashSet<String>()
         return links.filter { l ->
             val ob = LinkParser.toOutbound(l, "t") ?: return@filter false
-            seen.add(
-                ob.optString("type") + "|" + ob.optString("server") + "|" +
-                    ob.optInt("server_port") + "|" +
-                    ob.optString("uuid").ifEmpty { ob.optString("password") }
-            )
+            // Endpoints can share host/port/credentials but differ in their
+            // transport, TLS or path; dropping those removes viable routes.
+            seen.add(ob.toString())
         }
     }
 
@@ -55,13 +53,17 @@ object Sources {
     /** A v2ray subscription body is base64 or a plain list — both work. */
     fun decodeMaybeBase64(raw: String): String {
         val t = raw.trim()
-        if (t.contains("://") || t.contains('\n')) return t
-        return try {
-            val cleaned = t.replace(Regex("\\s"), "")
-            String(Base64.decode(cleaned, Base64.DEFAULT), Charsets.UTF_8)
-        } catch (e: Exception) {
-            t
+        if (t.contains("://")) return t
+        val cleaned = t.replace(Regex("\\s"), "")
+        for (flags in listOf(Base64.DEFAULT, Base64.URL_SAFE)) {
+            try {
+                val decoded = String(Base64.decode(cleaned, flags), Charsets.UTF_8)
+                if (decoded.contains("://")) return decoded
+            } catch (_: IllegalArgumentException) {
+                // Try the other alphabet, then preserve the original text.
+            }
         }
+        return t
     }
 
     /** Pulls the locked list. Nothing else can produce configs. */

@@ -57,7 +57,19 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    // One APK per CPU architecture, plus a universal fallback. Native libraries
+    // are compressed in the APK to reduce downloads on slow networks.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
+
     packaging {
+        jniLibs.useLegacyPackaging = true
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES")
     }
 

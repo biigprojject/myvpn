@@ -68,8 +68,13 @@ object Net {
         socket.tcpNoDelay = true
         val target = if (resolveLocally) InetSocketAddress(host, port)
         else InetSocketAddress.createUnresolved(host, port)
-        socket.connect(target, timeoutMs)
-        return socket
+        try {
+            socket.connect(target, timeoutMs)
+            return socket
+        } catch (e: Exception) {
+            runCatching { socket.close() }
+            throw e
+        }
     }
 
     /** A plain TCP connection through the tunnel.  IP first, then by name. */
@@ -105,12 +110,17 @@ object Net {
 
     /** HTTPS 204 through the local proxy, including DNS and certificate checks. */
     fun tunnelDnsProbe(timeoutMs: Int = 6_000): Boolean {
-        for (url in listOf("https://cp.cloudflare.com/generate_204", "https://www.gstatic.com/generate_204")) {
+        val targets = listOf(
+            "https://cp.cloudflare.com/generate_204" to setOf(204),
+            "https://www.gstatic.com/generate_204" to setOf(204),
+            "https://www.microsoft.com/" to setOf(200, 301, 302)
+        )
+        for ((url, accepted) in targets) {
             var conn: HttpURLConnection? = null
             try {
                 conn = open(url, timeoutMs, true)
                 conn.instanceFollowRedirects = false
-                if (conn.responseCode == 204) return true
+                if (conn.responseCode in accepted) return true
             } catch (_: Exception) {
                 // Try another endpoint; a failed probe alone does not prove a server is dead.
             } finally {

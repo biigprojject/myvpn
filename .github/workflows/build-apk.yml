@@ -9,6 +9,11 @@ name: build-apk
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: "Publish this commit as an experimental download (never latest)"
+        type: boolean
+        default: false
   push:
     paths:
       - "android/**"
@@ -75,10 +80,13 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Test resumable download proxy
+        run: node --test dlsite/tests/try.test.mjs
+
       - name: Test Android recovery policy
         working-directory: android
         run: |
-          gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --stacktrace
+          gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --stacktrace
 
       - name: Build release APK
         working-directory: android
@@ -101,6 +109,51 @@ jobs:
             exit 1
           fi
 
+      - name: Verify architecture, compression and existing signing identity
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          D=android/app/build/outputs/apk/release
+          for abi in arm64-v8a armeabi-v7a universal; do test -s "$D/app-$abi-release.apk"; done
+          python3 tools/verify_apk_splits.py "$D"
+          SIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          gh release download v5.4.0 -p JungleMan.apk -D "$RUNNER_TEMP"
+          digest() { "$SIGNER" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
+          ORIGINAL=$(digest "$RUNNER_TEMP/JungleMan.apk")
+          test -n "$ORIGINAL"
+          for apk in "$D"/app-*-release.apk; do
+            test "$(digest "$apk")" = "$ORIGINAL" || { echo "::error::APK signature differs from v5.4.0"; exit 1; }
+          done
+          echo 'All APK signatures match v5.4.0.'
+
+      - name: Publish experimental APKs on explicit request
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/arena/437182c7-myvpn'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          D=android/app/build/outputs/apk/release
+          cp "$D/app-arm64-v8a-release.apk" JungleMan-arm64.apk
+          cp "$D/app-armeabi-v7a-release.apk" JungleMan-armv7.apk
+          cp "$D/app-universal-release.apk" JungleMan-universal.apk
+          sha256sum JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk > SHA256SUMS.txt
+          gh release create v5.5.0-preview.1 JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "JungleMan 5.5.0 experimental" \
+            --notes "Experimental Android build; not device-verified. Existing release is unchanged." \
+            --prerelease --latest=false
+
+      - name: Verify the direct preview supports resume
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/arena/437182c7-myvpn'
+        run: |
+          set -euo pipefail
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try'
+          curl -fsS --retry 5 --retry-delay 5 --max-time 60 -H 'Range: bytes=100-199' \
+            -D "$RUNNER_TEMP/range-headers" -o "$RUNNER_TEMP/range-body" "$URL"
+          tr -d '\r' < "$RUNNER_TEMP/range-headers" | grep -Eiq '^content-range: bytes 100-199/[0-9]+$'
+          test "$(wc -c < "$RUNNER_TEMP/range-body")" -eq 100
+          echo 'Preview download returned the requested 100-byte range.'
+
       - name: Show result
         run: |
           ls -lh android/app/build/outputs/apk/release/
@@ -114,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts | head -1)
-          SRC=android/app/build/outputs/apk/release/app-release.apk
+          SRC=android/app/build/outputs/apk/release/app-universal-release.apk
           cp "$SRC" "jungleman-$VER.apk"
           cp "$SRC" "JungleMan.apk"   # stable asset name → permanent "latest" link
           echo "publishing v$VER"
@@ -127,7 +180,19 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: JungleMan-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          name: JungleMan-arm64
+          path: android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JungleMan-armv7
+          path: android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JungleMan-universal
+          path: android/app/build/outputs/apk/release/app-universal-release.apk
           if-no-files-found: error
           retention-days: 90

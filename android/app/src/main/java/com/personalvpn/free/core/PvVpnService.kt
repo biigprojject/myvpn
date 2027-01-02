@@ -461,7 +461,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
             if (stopping) { refreshing = false; return@launch }
             if (links.isEmpty()) {
                 refreshing = false
-                fail("No usable update — retrying cached servers")
+                if (!Core.state.value.message.startsWith("Online"))
+                    fail("No usable update — retrying cached servers")
                 return@launch
             }
             val merged = (links + Sources.loadLinks(filesDir)).distinct().take(200)

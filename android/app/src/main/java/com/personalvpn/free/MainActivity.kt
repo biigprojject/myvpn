@@ -927,8 +927,7 @@ class MainActivity : AppCompatActivity() {
 
         // AUTO — the smart switch (urltest), always first
         row(getString(R.string.auto_short), mode == ConfigBuilder.MODE_FAST) {
-            Prefs.setMode(this, ConfigBuilder.MODE_FAST)
-            renderMode(ConfigBuilder.MODE_FAST)
+            pickMode(ConfigBuilder.MODE_FAST)
             Core.log("server mode -> auto (fastest)")
         }
 
@@ -948,9 +947,9 @@ class MainActivity : AppCompatActivity() {
             val name = if (cc.isNotEmpty()) countryNameOf(cc) else raw.take(22)
             val selected = mode == ConfigBuilder.MODE_STABLE && pin == i
             row(name, selected) {
-                Prefs.setMode(this, ConfigBuilder.MODE_STABLE)
                 Prefs.setPinnedIndex(this, i)
-                renderMode(ConfigBuilder.MODE_STABLE)
+                pinSpinner.setSelection(i)
+                pickMode(ConfigBuilder.MODE_STABLE)
                 Core.log("server pinned -> ${cc.ifEmpty { "#${i + 1}" }}")
             }
         }
