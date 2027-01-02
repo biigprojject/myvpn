@@ -89,7 +89,7 @@ jobs:
           CORE_INTEGRATION_CONFIG: ${{ github.workspace }}/android/app/build/core-integration-config.json
         run: |
           set -o pipefail
-          if gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --tests 'com.personalvpn.free.core.QuicLinkParserTest' --tests 'com.personalvpn.free.ConnectionPresentationTest' --stacktrace 2>&1 | tee /tmp/android-tests.log; then
+          if gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --tests 'com.personalvpn.free.core.QuicLinkParserTest' --tests 'com.personalvpn.free.ConnectionPresentationTest' --tests 'com.personalvpn.free.core.DnsTunnelProfileTest' --stacktrace 2>&1 | tee /tmp/android-tests.log; then
             echo "Android tests passed"
           else
             python3 ../tools/report_android_test_errors.py /tmp/android-tests.log
