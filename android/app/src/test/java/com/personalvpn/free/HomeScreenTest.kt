@@ -282,7 +282,7 @@ class HomeScreenTest {
 
     @Test
     fun theUpdateChipIsHiddenUntilThereIsAnUpdate() {
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.updateRow).visibility)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.updateBanner).visibility)
     }
 
     // ------------------------------------------------------------- bilingual

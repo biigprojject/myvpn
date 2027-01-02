@@ -343,7 +343,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 val pinned = c != null && runCatching { c.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }.isSuccess
                 if (!pinned && i == 0) Core.log("cannot pin servers — selector has no members")
                 delay(150)
-                if (pinned && Net.tlsProbe(4_000)) {
+                if (pinned && (Net.tlsProbe(4_000) || Net.tunnelDnsProbe(4_000))) {
                     Core.log("✓ $tag (${i + 1}/${tags.size}, ${delays[tag] ?: 0}ms)")
                     return tag
                 }
@@ -411,13 +411,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
     }
 
     /**
-     * Nothing in the list answers.  Instead of asking the user to go and tap
-     * things on GitHub, fetch a fresh list once and try again — the bot rebuilds
-     * it every 15 minutes anyway.
+     * Refresh at a bounded rate while retaining the last usable list. Scheduled
+     * server collection can be delayed; it is not assumed to run on time.
      */
     private fun autoRefreshAndRetry() {
-        // Never leave the app with nothing to try: the bot publishes a
-        // pre-tested, latency-sorted list every 15 minutes.
+        // A failing list download must not discard the offline cache.
         val code = Prefs.subKey(this)
         val free = Prefs.freeMode(this)
         val bases = Endpoint.load(this)
@@ -436,8 +434,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
             }
         }
         if (refreshing) return
-        if (System.currentTimeMillis() - lastRefreshAttemptAt < 4 * 60_000) return
-        lastRefreshAttemptAt = System.currentTimeMillis()
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastRefreshAttemptAt > 0 && now - lastRefreshAttemptAt < 4 * 60_000) return
+        lastRefreshAttemptAt = now
         refreshing = true
         scope.launch {
             try {
