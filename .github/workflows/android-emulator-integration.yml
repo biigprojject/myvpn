@@ -12,6 +12,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch pinned MasterDNS client source
+        uses: actions/checkout@v4
+        with:
+          repository: Hidden-Node/MasterDnsVPN-AndroidClient
+          ref: 0ad3e94ec89d3a265eae8a641a7619db83f6d3f5
+          path: .masterdns-upstream
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .masterdns-upstream/go.mod
+          cache: false
+      - name: Build DNS engine for the emulator
+        env:
+          MASTERDNS_ABIS: x86_64
+        run: tools/build_masterdns_android.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

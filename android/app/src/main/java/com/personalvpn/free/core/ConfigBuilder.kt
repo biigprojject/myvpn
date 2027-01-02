@@ -178,6 +178,17 @@ object ConfigBuilder {
         // never chop streams that are already flowing because the probe flipped
         .put("interrupt_exist_connections", false)
 
+    /** Route the device through the local MasterDNS SOCKS endpoint. */
+    internal fun buildMasterDns(routing: String, appsMode: String, apps: List<String>, dnsServer: String): String {
+        val endpoint = JSONObject().put("type", "socks").put("tag", "dns-path")
+            .put("server", "127.0.0.1").put("server_port", MasterDnsConfig.SOCKS_PORT).put("version", "5")
+        val members = JSONArray().put("dns-path")
+        val outbounds = JSONArray().put(endpoint).put(selector(members, "dns-path"))
+            .put(JSONObject().put("type", "direct").put("tag", "direct"))
+        // Mux and stream TLS fragmentation are not applied to this local hop.
+        return wrap(outbounds, TAG_MAIN, 0, routing, appsMode, apps, dnsServer, false)
+    }
+
     // -------------------------------------------------------------------- modes
     fun build(
         mode: String,

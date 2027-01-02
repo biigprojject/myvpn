@@ -44,6 +44,7 @@
                 <data android:scheme="ss" />
                 <data android:scheme="hysteria2" />
                 <data android:scheme="hy2" />
+                <data android:scheme="masterdns" />
                 <data android:scheme="tuic" />
                 <data android:scheme="wireguard" />
             </intent-filter>

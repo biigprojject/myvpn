@@ -46,6 +46,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
     private var loopJob: Job? = null
     private var starting = false
     private var tunPfd: android.os.ParcelFileDescriptor? = null
+    private var dnsRuntime: MasterDnsRuntime? = null
+    @Volatile private var dnsActive = false
 
     @Volatile private var startingSecond = false
     @Volatile private var stopping = false
@@ -129,6 +131,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             pinnedIndex = Prefs.pinnedIndex(this)
             val aggressive = Prefs.aggressive(this)
             val own = Prefs.ownLink(this).ifBlank { null }
+            val dnsProfile = own?.let { DnsTunnelProfileParser.parse(it) }
+            if (own != null && listOf("masterdns://", "cottendns://", "soar://").any { own.startsWith(it, true) }) {
+                check(dnsProfile != null) { "Invalid DNS tunnel profile" }
+                check(dnsProfile.engine == "masterdns") { "This DNS tunnel engine is not installed" }
+            }
             val imported = Subs.links(this)
             // paid/bought configs first — trusted, usually the fastest —
             // then whatever the free list holds; never a refresh can remove them
@@ -151,11 +158,22 @@ class PvVpnService : VpnService(), CommandServerHandler {
             Core.log("mode $mode — ${picked.size} options${if (own != null) " + own server" else ""}")
             // Automatic resolver changes stay inside the encrypted tunnel.
             dnsStage = 0
-            val config = ConfigBuilder.build(
-                mode, own, picked, pinnedIndex, aggressive, dnsStage,
-                Prefs.routing(this), Prefs.appsMode(this), Prefs.apps(this),
-                recovery.resolver, Prefs.mux(this)
-            )
+            val config = if (dnsProfile != null && dnsProfile.engine == "masterdns") {
+                val candidates = assets.open("dns/mci-resolvers.txt").bufferedReader().use { it.readText() }
+                val runtime = MasterDnsRuntime(this)
+                dnsRuntime = runtime
+                runtime.start(dnsProfile, candidates)
+                dnsActive = true
+                Core.log("DNS tunnel starting — checking resolver candidates")
+                ConfigBuilder.buildMasterDns(Prefs.routing(this), Prefs.appsMode(this), Prefs.apps(this), recovery.resolver)
+            } else {
+                dnsActive = false
+                ConfigBuilder.build(
+                    mode, own, picked, pinnedIndex, aggressive, dnsStage,
+                    Prefs.routing(this), Prefs.appsMode(this), Prefs.apps(this),
+                    recovery.resolver, Prefs.mux(this)
+                )
+            }
 
             val routeTag = org.json.JSONObject(config).getJSONObject("route").optString("final")
             check(routeTag != "direct") { "No usable proxy configuration" }
@@ -203,6 +221,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 runCatching { server?.closeService() }
                 runCatching { server?.close() }
                 server = null
+                runCatching { dnsRuntime?.close() }
+                dnsRuntime = null
+                dnsActive = false
                 delay(300)
                 if (!stopping) startCore()
             } finally {
@@ -507,6 +528,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
         loopJob = scope.launch {
             delay(1_500)
             while (isActive && !stopping) {
+                if (dnsActive && dnsRuntime?.alive() != true) {
+                    Core.log("DNS tunnel engine stopped — no connection")
+                    fail("DNS tunnel unavailable")
+                    return@launch
+                }
                 if (!Net.proxyReady()) {
                     if (recovery.failed()) {
                         recovery.clearFailures()
@@ -531,6 +557,12 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 Core.update { it.copy(busy = false, message = "Checking connection…") }
                 updateNotification("Checking connection…")
 
+                // MasterDNS itself tests and rotates the resolver pool. Never
+                // replace its profile with unrelated free servers on failure.
+                if (dnsActive) {
+                    delay(12_000)
+                    continue
+                }
                 val relayWorks = Net.tlsProbe(4_000)
                 if (relayWorks) {
                     val next = recovery.nextResolver()
@@ -584,6 +616,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
     private fun teardown() {
         stopping = true
         starting = false
+        dnsActive = false
+        runCatching { dnsRuntime?.close() }
+        dnsRuntime = null
         loopJob?.cancel()
         loopJob = null
         runCatching { client?.disconnect() }

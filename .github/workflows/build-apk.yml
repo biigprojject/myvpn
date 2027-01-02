@@ -44,6 +44,21 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Fetch pinned MasterDNS client source
+        uses: actions/checkout@v4
+        with:
+          repository: Hidden-Node/MasterDnsVPN-AndroidClient
+          ref: 0ad3e94ec89d3a265eae8a641a7619db83f6d3f5
+          path: .masterdns-upstream
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .masterdns-upstream/go.mod
+          cache: false
+
+      - name: Build Android DNS tunnel engine
+        run: tools/build_masterdns_android.sh
+
       - name: Download and verify libbox.aar
         run: |
           set -euo pipefail
@@ -89,7 +104,7 @@ jobs:
           CORE_INTEGRATION_CONFIG: ${{ github.workspace }}/android/app/build/core-integration-config.json
         run: |
           set -o pipefail
-          if gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --tests 'com.personalvpn.free.core.QuicLinkParserTest' --tests 'com.personalvpn.free.ConnectionPresentationTest' --tests 'com.personalvpn.free.core.DnsTunnelProfileTest' --tests 'com.personalvpn.free.core.MasterDnsConfigTest' --stacktrace 2>&1 | tee /tmp/android-tests.log; then
+          if gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --tests 'com.personalvpn.free.core.QuicLinkParserTest' --tests 'com.personalvpn.free.ConnectionPresentationTest' --tests 'com.personalvpn.free.core.DnsTunnelProfileTest' --tests 'com.personalvpn.free.core.MasterDnsConfigTest' --tests 'com.personalvpn.free.core.MasterDnsRouteTest' --stacktrace 2>&1 | tee /tmp/android-tests.log; then
             echo "Android tests passed"
           else
             python3 ../tools/report_android_test_errors.py /tmp/android-tests.log

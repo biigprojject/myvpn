@@ -19,4 +19,6 @@ for name, abis in expected.items():
             raise SystemExit(f"{apk}: expected compressed libs for {abis}, got {actual}")
         if not all(any(i.filename in (f"lib/{abi}/libbox.so", f"lib/{abi}/libgojni.so") for i in libs) for abi in abis):
             raise SystemExit(f"{apk}: libbox missing")
+        if not all(any(i.filename == f"lib/{abi}/libmasterdns.so" for i in libs) for abi in abis):
+            raise SystemExit(f"{apk}: DNS tunnel engine missing")
     print(f"{apk.name}: {apk.stat().st_size:,} bytes, ABI {', '.join(sorted(abis))}")

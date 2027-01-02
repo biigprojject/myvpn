@@ -16,3 +16,7 @@ android/local.properties
 windows/build/
 windows/dist/
 windows/*.spec
+
+# Native DNS engine is built in CI from pinned source, not committed
+android/app/src/main/jniLibs/*/libmasterdns.so
+.masterdns-upstream/
