@@ -38,3 +38,9 @@ resume. The preview does not replace `/dl` or the production latest release.
 A preview is published only via an explicitly requested workflow dispatch;
 release identity and ABI contents are checked first. It is not a guarantee of
 connectivity or phone compatibility.
+
+When Git-connected Pages uses the repository root as its project root, Pages
+Functions must be in the top-level `functions/` directory, regardless of the
+build output directory. The top-level `/try` handler re-exports the implementation
+in `dlsite/functions/try.js`. A deploy with `dlsite` as the project root instead
+finds the implementation directly.

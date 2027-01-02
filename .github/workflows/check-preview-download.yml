@@ -1,0 +1,30 @@
+name: check-preview-download
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check direct APK download and resume
+        run: |
+          set -euo pipefail
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try'
+          for attempt in $(seq 1 12); do
+            status=$(curl -sS --max-time 30 -H 'Range: bytes=100-199' -D headers -o part -w '%{http_code}' "$URL" || true)
+            range=$(tr -d '\r' < headers | grep -i '^content-range:' | tail -1 || true)
+            bytes=$(wc -c < part)
+            if [ "$status" = 206 ] && echo "$range" | grep -Eiq '^content-range: bytes 100-199/[0-9]+$' && [ "$bytes" -eq 100 ]; then
+              curl -fsSL --max-time 60 -H 'Range: bytes=100-199' -o origin 'https://github.com/biigprojject/myvpn/releases/download/v5.5.0-preview.1/JungleMan-arm64.apk'
+              if cmp -s part origin; then
+                echo 'Direct download returned the exact requested range.'
+                exit 0
+              fi
+            fi
+            echo "Attempt $attempt: HTTP $status, $range, $bytes bytes"
+            sleep 10
+          done
+          echo "::error::Preview does not correctly serve requested APK range (HTTP $status, $range, $bytes bytes)."
+          exit 1
