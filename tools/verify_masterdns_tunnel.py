@@ -118,8 +118,11 @@ ENCRYPTION_KEY_FILE = "key.txt"
             processes.append(process)
             return process
         relay = launch('server', [str(server), '-config', str(tmp / 'server.toml')])
+        time.sleep(1)
+        if relay.poll() is not None:
+            raise RuntimeError('fixture server exited before client started')
         tunnel = launch('client', [str(client), '-config', str(tmp / 'client.toml'), '-resolvers', str(tmp / 'resolvers.txt')])
-        wait_listen(18000, tunnel, 90)
+        wait_listen(18000, tunnel, 45)
         proxy = launch('sing-box', [str(singbox), 'run', '-c', str(tmp / 'route.json')])
         wait_listen(2080, proxy, 15)
         for scheme in ('--proxy', '--socks5-hostname'):
@@ -134,7 +137,7 @@ ENCRYPTION_KEY_FILE = "key.txt"
         for name, log in logs:
             log.flush()
             log.seek(0)
-            print(f'{name} log:\n{log.read()[-12000:]}', file=sys.stderr)
+            print(f'{name} log:\n{log.read()[-1800:]}', file=sys.stderr)
         raise
     finally:
         for process in reversed(processes):
