@@ -30,6 +30,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.personalvpn.free.core.ConfigBuilder
 import com.personalvpn.free.core.Core
 import com.personalvpn.free.core.CoreState
+import com.personalvpn.free.core.DnsTunnelProfileParser
 import com.personalvpn.free.core.Endpoint
 import com.personalvpn.free.core.Gate
 import com.personalvpn.free.core.LinkParser
@@ -781,6 +782,20 @@ class MainActivity : AppCompatActivity() {
             saveCode()
             startFlow(Prefs.subKey(this), connectAfter = false)
             toast(getString(R.string.import_code))
+            return
+        }
+        if (listOf("masterdns://", "cottendns://", "soar://").any { text.startsWith(it, true) }) {
+            val profile = DnsTunnelProfileParser.parse(text)
+            if (profile == null) {
+                toast(getString(R.string.import_bad))
+            } else if (profile.engine != "masterdns") {
+                toast(getString(R.string.dns_engine_unsupported))
+            } else {
+                Prefs.setOwnLink(this, text)
+                ownLinkField.setText(text)
+                Core.log("MasterDNS profile imported")
+                toast(getString(R.string.dns_profile_imported))
+            }
             return
         }
         if (text.contains("://")) {
@@ -1829,6 +1844,10 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val raw = input.text?.toString().orEmpty()
                 if (raw.isBlank()) return@setPositiveButton
+                if (listOf("masterdns://", "cottendns://", "soar://").any { raw.trim().startsWith(it, true) }) {
+                    handleImported(raw)
+                    return@setPositiveButton
+                }
                 uiScope.launch {
                     val added = withContext(Dispatchers.IO) { Subs.add(this@MainActivity, raw) { Core.log(it) } }
                     if (added != null) {

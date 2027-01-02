@@ -174,6 +174,8 @@
     <string name="qr_no_camera">Camera permission is needed to scan</string>
     <string name="import_code">Code imported ✅</string>
     <string name="import_link">Own-server link imported ✅</string>
+    <string name="dns_profile_imported">MasterDNS profile saved. Tap Connect.</string>
+    <string name="dns_engine_unsupported">This DNS tunnel engine is not supported yet. Use a MasterDNS link.</string>
     <string name="import_bad">That QR / link is not a code or a config</string>
     <string name="session_line">⏱ %1$d:%2$02d  ·  ↓ %3$s  ·  ↑ %4$s</string>
     <string name="session_idle">session — not connected</string>
@@ -260,7 +262,7 @@
     <string name="subs_summary_fmt">%1$d subscriptions · %2$d configs</string>
     <string name="subs_add">+ ADD LINK OR SUBSCRIPTION</string>
     <string name="subs_imported_name">My configs</string>
-    <string name="subs_hint">Paste a subscription URL (https://…) or raw share links (vmess:// · vless:// · trojan:// · ss://)
+    <string name="subs_hint">Paste a subscription URL (https://…) or raw share links (vmess:// · vless:// · trojan:// · ss:// · masterdns://)
 One per line is fine — base64 too</string>
     <string name="subs_dialog_title">Import configs</string>
     <string name="subs_added_toast">%1$d configs imported ✓</string>

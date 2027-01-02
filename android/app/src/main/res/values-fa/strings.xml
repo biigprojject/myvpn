@@ -174,6 +174,8 @@
     <string name="qr_no_camera">برای اسکن، اجازهٔ دوربین لازم است</string>
     <string name="import_code">کد وارد شد ✅</string>
     <string name="import_link">لینک سرور شخصی وارد شد ✅</string>
+    <string name="dns_profile_imported">کانفیگ MasterDNS ذخیره شد. اتصال را بزنید.</string>
+    <string name="dns_engine_unsupported">این نوع تونل DNS هنوز پشتیبانی نمی‌شود. لینک MasterDNS را وارد کنید.</string>
     <string name="import_bad">این QR / لینک کد یا کانفیگ نیست</string>
     <string name="session_line">⏱ %1$d:%2$02d  ·  ↓ %3$s  ·  ↑ %4$s</string>
     <string name="session_idle">جلسه — وصل نیست</string>
@@ -260,7 +262,7 @@
     <string name="subs_summary_fmt">%1$d اشتراک · %2$d کانفیگ</string>
     <string name="subs_add">+ افزودن لینک یا اشتراک</string>
     <string name="subs_imported_name">کانفیگ من</string>
-    <string name="subs_hint">آدرس اشتراک را بچسبان (https://…) یا کانفیگ‌های آماده (vmess:// · vless:// · trojan:// · ss://)
+    <string name="subs_hint">آدرس اشتراک را بچسبان (https://…) یا کانفیگ‌های آماده (vmess:// · vless:// · trojan:// · ss:// · masterdns://)
 هر خط یک کانفیگ — base64 هم مشکلی ندارد</string>
     <string name="subs_dialog_title">وارد کردن کانفیگ</string>
     <string name="subs_added_toast">%1$d کانفیگ وارد شد ✓</string>
