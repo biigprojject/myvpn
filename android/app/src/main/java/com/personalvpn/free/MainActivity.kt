@@ -843,8 +843,7 @@ class MainActivity : AppCompatActivity() {
         showJourney()
         uiScope.launch {
             try {
-                val cached = candidates.isNotEmpty() || Subs.links(this@MainActivity).isNotEmpty() ||
-                    Prefs.ownLink(this@MainActivity).isNotBlank()
+                val cached = candidates.isNotEmpty() || Prefs.ownLink(this@MainActivity).isNotBlank()
                 if (cached) {
                     // Do not hold a usable offline list hostage to a slow download.
                     connect()
