@@ -44,6 +44,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Test actual Android 13 VPN with controlled relay
+        timeout-minutes: 10
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -53,17 +54,19 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -euo pipefail
+            echo '::notice::Emulator booted; starting fixture and app'
             python3 tools/android_emulator_fixture.py "$RUNNER_TEMP/sing-box-1.14.4-linux-amd64/sing-box" &
             FIXTURE=$!
             trap 'kill "$FIXTURE" 2>/dev/null || true' EXIT
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             adb shell appops set com.personalvpn.free ACTIVATE_VPN allow
+            echo '::notice::Starting instrumentation tests'
             cd android
             set -o pipefail
-            if gradle connectedDebugAndroidTest --no-daemon -PemulatorTest=true 2>&1 | tee /tmp/emulator-test.log; then
+            if timeout 180s gradle connectedDebugAndroidTest --no-daemon -PemulatorTest=true 2>&1 | tee /tmp/emulator-test.log; then
               echo 'Android 13 VPN relay test passed'
             else
-              grep -E 'FAILED|FAILURES|Exception|Error|Execution failed' /tmp/emulator-test.log | tail -20 | while IFS= read -r line; do echo "::error::$line"; done
+              tail -20 /tmp/emulator-test.log | while IFS= read -r line; do echo "::error::$line"; done
               adb logcat -d -s PvVpnService:E AndroidRuntime:E | tail -80 | while IFS= read -r line; do echo "::error::$line"; done
               exit 1
             fi
