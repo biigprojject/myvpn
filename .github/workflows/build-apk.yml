@@ -85,8 +85,17 @@ jobs:
 
       - name: Test Android recovery policy
         working-directory: android
+        env:
+          CORE_INTEGRATION_CONFIG: ${{ github.workspace }}/android/app/build/core-integration-config.json
         run: |
           gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --stacktrace
+
+      - name: Verify real proxy traffic with generated Android config
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sing-box.tgz" https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-linux-amd64.tar.gz
+          tar -xzf "$RUNNER_TEMP/sing-box.tgz" -C "$RUNNER_TEMP"
+          python3 tools/verify_core_tunnel.py "$RUNNER_TEMP/sing-box-1.14.4-linux-amd64/sing-box" android/app/build/core-integration-config.json
 
       - name: Build release APK
         working-directory: android

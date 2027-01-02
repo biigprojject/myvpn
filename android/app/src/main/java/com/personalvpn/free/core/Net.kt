@@ -87,9 +87,9 @@ object Net {
      * Test a real, certificate-validated TLS handshake through the proxy to an
      * IP literal. This avoids relying on the resolver we are diagnosing.
      */
-    fun tlsProbe(timeoutMs: Int = 5_000): Boolean {
+    fun tlsProbe(timeoutMs: Int = 5_000, startIndex: Int = 0, maxTargets: Int = Int.MAX_VALUE): Boolean {
         val targets = listOf("1.1.1.1" to "cloudflare-dns.com", "8.8.8.8" to "dns.google")
-        for ((ip, hostname) in targets) {
+        for ((ip, hostname) in orderedTargets(targets, startIndex, maxTargets)) {
             try {
                 connectViaProxy(ip, 443, true, timeoutMs).use { raw ->
                     val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
@@ -109,13 +109,13 @@ object Net {
     }
 
     /** HTTPS 204 through the local proxy, including DNS and certificate checks. */
-    fun tunnelDnsProbe(timeoutMs: Int = 6_000): Boolean {
+    fun tunnelDnsProbe(timeoutMs: Int = 6_000, startIndex: Int = 0, maxTargets: Int = Int.MAX_VALUE): Boolean {
         val targets = listOf(
             "https://cp.cloudflare.com/generate_204" to setOf(204),
             "https://www.gstatic.com/generate_204" to setOf(204),
             "https://www.microsoft.com/" to setOf(200, 301, 302)
         )
-        for ((url, accepted) in targets) {
+        for ((url, accepted) in orderedTargets(targets, startIndex, maxTargets)) {
             var conn: HttpURLConnection? = null
             try {
                 conn = open(url, timeoutMs, true)
@@ -128,6 +128,12 @@ object Net {
             }
         }
         return false
+    }
+
+    internal fun <T> orderedTargets(targets: List<T>, startIndex: Int, maxTargets: Int): List<T> {
+        if (targets.isEmpty() || maxTargets <= 0) return emptyList()
+        val start = Math.floorMod(startIndex, targets.size)
+        return (targets.drop(start) + targets.take(start)).take(maxTargets)
     }
 
     /** The phone's own resolver, with no tunnel involved. */

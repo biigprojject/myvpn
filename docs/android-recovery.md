@@ -40,3 +40,17 @@ Free mode no longer tells users to enter a code. When a dead cache cannot be
 refreshed from the curated source, the service can also try the existing public
 fallback sources; public servers are untrusted, may be blocked or stale, and
 should not be treated as private infrastructure.
+
+## Reported slow scans and real-core fixture
+
+A scan now tests one rotating target per probe on its first pass rather than
+serially waiting on all five destinations for every candidate. A shorter first
+pass can still miss slow or destination-filtered paths; a failed probe is not
+proof a server is unusable. Fast mode no longer forces TLS fragmentation on
+all servers; emergency mode or the explicit fragmentation option still does.
+Unsupported URI transports (including XHTTP in the shipped core) are skipped
+instead of being silently misrepresented or breaking the entire core config.
+
+CI also uses an actual ConfigBuilder-produced config and a local VLESS relay to
+verify HTTP and SOCKS traffic through a Linux sing-box core. Its TUN inbound is
+removed for this fixture, so this is not an Android device or carrier test.

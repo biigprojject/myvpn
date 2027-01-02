@@ -197,8 +197,8 @@ object ConfigBuilder {
                 ?: return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
             val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
             val list = JSONArray()
-            if (own != null) list.put(frag(own, aggressive))
-            list.put(frag(pinned, aggressive))
+            if (own != null) list.put(if (aggressive) frag(own, true) else own)
+            list.put(if (aggressive) frag(pinned, true) else pinned)
             list.put(JSONObject().put("type", "direct").put("tag", "direct"))
             return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage, routing, appsMode, apps, dnsServer, mux)
         }
@@ -215,9 +215,9 @@ object ConfigBuilder {
         candidates.forEachIndexed { i, link ->
             val tag = "s$i"
             tagged(tag, link)?.let {
-                // fragmenting the TLS ClientHello is what gets past DPI, and it
-                // costs nothing when the network is not filtering
-                outbounds.put(frag(it, aggressive))
+                // Preserve the server's normal transport in fast mode. Optional
+                // fragmentation can affect compatibility; emergency mode uses it.
+                outbounds.put(if (aggressive) frag(it, true) else it)
                 members.put(tag)
             }
         }

@@ -29,6 +29,12 @@ class RecoveryPolicyTest {
         assertNull(policy.nextResolver())
     }
 
+    @Test fun scanDestinationsRotateWithoutRepeating() {
+        assertEquals(listOf("b"), Net.orderedTargets(listOf("a", "b", "c"), 1, 1))
+        assertEquals(listOf("c", "a"), Net.orderedTargets(listOf("a", "b", "c"), 2, 2))
+        assertEquals(emptyList<String>(), Net.orderedTargets(emptyList(), 0, 1))
+    }
+
     @Test fun transientFailureDoesNotTriggerSwitch() {
         val policy = RecoveryPolicy("cf")
         assertFalse(policy.failed())

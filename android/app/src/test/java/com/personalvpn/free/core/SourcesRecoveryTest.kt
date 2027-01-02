@@ -41,6 +41,15 @@ class SourcesRecoveryTest {
         assertEquals(listOf(first, second), result)
     }
 
+    @Test fun unsupportedTransportsAreNotTurnedIntoBadServerConfigs() {
+        assertNotNull(LinkParser.toOutbound(first, "s0"))
+        assertNull(LinkParser.toOutbound(first.replace("type=ws", "type=xhttp"), "s0"))
+        assertNull(LinkParser.toOutbound(first.replace("type=ws", "type=kcp"), "s0"))
+        val vmess = """{"add":"example.org","id":"11111111-2222-3333-4444-555555555555","net":"xhttp"}"""
+        val encoded = Base64.encodeToString(vmess.toByteArray(), Base64.NO_WRAP)
+        assertNull(LinkParser.toOutbound("vmess://$encoded", "s0"))
+    }
+
     @Test fun plainAndInvalidTextRemainUnchanged() {
         assertEquals(first, Sources.decodeMaybeBase64(first))
         assertEquals("not base64!", Sources.decodeMaybeBase64("not base64!"))

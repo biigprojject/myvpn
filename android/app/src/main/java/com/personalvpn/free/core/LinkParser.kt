@@ -151,7 +151,8 @@ object LinkParser {
         if (body.isEmpty()) null else {
             val d = JSONObject(body)
             val add = d.optString("add")
-            if (add.isEmpty()) null else {
+            val network = d.optString("net", "tcp").lowercase().ifBlank { "tcp" }
+            if (add.isEmpty() || network !in supportedTransports) null else {
                 val port = d.optString("port", "443").toIntOrNull() ?: 443
                 val out = JSONObject()
                     .put("type", "vmess").put("tag", tag)
@@ -159,7 +160,7 @@ object LinkParser {
                     .put("uuid", d.optString("id", ""))
                     .put("alter_id", d.optString("aid", "0").toIntOrNull() ?: 0)
                     .put("security", d.optString("scy", "auto").ifEmpty { "auto" })
-                val net = d.optString("net", "tcp").lowercase()
+                val net = network
                 val hostHdr = d.optString("host", "")
                 val path = d.optString("path", "")
                 if (d.optString("tls", "").equals("tls", true)) {
@@ -240,12 +241,24 @@ object LinkParser {
         } catch (e: Exception) { null }
     }
 
+    // The shipped sing-box core supports only these V2Ray transports. Do not
+    // silently convert an unsupported transport to raw TCP or emit invalid JSON.
+    private val supportedTransports = setOf("tcp", "ws", "grpc", "httpupgrade", "http", "h2")
+
+    private fun supportedUri(link: String): Boolean = try {
+        val uri = Uri.parse(link)
+        val transport = uri.getQueryParameter("type")?.lowercase().orEmpty().ifBlank { "tcp" }
+        val security = uri.getQueryParameter("security")?.lowercase().orEmpty().ifBlank { "none" }
+        val encryption = uri.getQueryParameter("encryption")?.lowercase().orEmpty().ifBlank { "none" }
+        transport in supportedTransports && security in setOf("none", "tls", "reality") && encryption == "none"
+    } catch (_: Exception) { false }
+
     fun toOutbound(link: String, tag: String): JSONObject? {
         val l = link.trim()
         return when {
-            l.startsWith("vless://") -> parseVless(l, tag)
+            l.startsWith("vless://") -> if (supportedUri(l)) parseVless(l, tag) else null
             l.startsWith("vmess://") -> parseVmess(l, tag)
-            l.startsWith("trojan://") -> parseTrojan(l, tag)
+            l.startsWith("trojan://") -> if (supportedUri(l)) parseTrojan(l, tag) else null
             l.startsWith("ss://") -> parseSs(l, tag)
             else -> null
         }

@@ -28,6 +28,28 @@ class RecoveryConfigTest {
         }
     }
 
+    @Test fun fastModeDoesNotUnconditionallyChangeTlsTransport() {
+        fun tls(mode: String, aggressive: Boolean = false): JSONObject {
+            val root = JSONObject(ConfigBuilder.build(mode, null, listOf(link), aggressive = aggressive))
+            val out = root.getJSONArray("outbounds")
+            val server = (0 until out.length()).map { out.getJSONObject(it) }.first { it.optString("tag") == "s0" }
+            return server.getJSONObject("tls")
+        }
+        assertFalse(tls(ConfigBuilder.MODE_FAST).optBoolean("record_fragment"))
+        assertTrue(tls(ConfigBuilder.MODE_FAST, true).optBoolean("record_fragment"))
+        assertTrue(tls(ConfigBuilder.MODE_EMERGENCY).optBoolean("record_fragment"))
+    }
+
+    @Test fun emitRealConfigForCoreIntegration() {
+        val dest = System.getenv("CORE_INTEGRATION_CONFIG") ?: return
+        val loopback = "vless://11111111-2222-3333-4444-555555555555@127.0.0.1:19081?security=none&type=tcp"
+        val json = ConfigBuilder.build(ConfigBuilder.MODE_FAST, null, listOf(loopback), dnsStage = 0)
+        val file = java.io.File(dest)
+        file.parentFile?.mkdirs()
+        file.writeText(json)
+        assertEquals("main", JSONObject(json).getJSONObject("route").getString("final"))
+    }
+
     @Test fun localResolverOnlyWhenExplicitlySelected() {
         val root = JSONObject(ConfigBuilder.build(ConfigBuilder.MODE_FAST, null, listOf(link), dnsServer = "local"))
         assertEquals(ConfigBuilder.TAG_DNS_LOCAL, root.getJSONObject("dns").getString("final"))

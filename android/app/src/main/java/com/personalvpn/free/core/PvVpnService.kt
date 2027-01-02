@@ -343,7 +343,9 @@ class PvVpnService : VpnService(), CommandServerHandler {
                 val pinned = c != null && runCatching { c.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }.isSuccess
                 if (!pinned && i == 0) Core.log("cannot pin servers — selector has no members")
                 delay(150)
-                if (pinned && (Net.tlsProbe(4_000) || Net.tunnelDnsProbe(4_000))) {
+                // Bound each candidate's first pass. Alternate destinations so
+                // one blocked probe provider doesn't reject the whole list.
+                if (pinned && (Net.tlsProbe(3_000, i, 1) || Net.tunnelDnsProbe(3_000, i, 1))) {
                     Core.log("✓ $tag (${i + 1}/${tags.size}, ${delays[tag] ?: 0}ms)")
                     return tag
                 }
