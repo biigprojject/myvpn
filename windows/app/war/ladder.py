@@ -47,7 +47,7 @@ def default_ladder(store=None):
               note="Fragment و double-hop برای وقتی سرور مستقیم دیده می‌شود."),
         Layer("warp_wg", "WARP وایرگارد (کلید ثبت‌شده)",
               needs=("warp_account",),
-              note="کلید باید قبل از قطعی ثبت شده باشد — ثبت‌نام الان بلاک است."),
+              note="ثبت‌نام خودکار پشتیبانی نمی‌شود؛ کلاینت رسمی را بررسی کنید."),
         Layer("dns_tunnel", "تونل DNS (SlipNet)",
               needs=("slipnet_link",),
               note="آزمایشی — اتصال و سرعت تضمین نشده‌اند."),
@@ -81,7 +81,7 @@ def available(layer_name, store=None, has_warp_cli=None):
 def missing_hint(layer_name):
     """Persian one-liner telling the user what to prepare."""
     return {
-        "warp_wg": "کلید WARP نداری — با دکمه «ثبت‌نام WARP الان» بگیر.",
+        "warp_wg": "اکانت آزمایش‌شده در دسترس نیست؛ کلاینت رسمی را بررسی کنید.",
         "dns_tunnel": "لینک SlipNet نداری — با دکمه «افزودن لینک SlipNet» اضافه کن.",
         "warp_masque": "کلاینت رسمی WARP نصب نیست — از cloudflare.com/warp دانلود کن.",
     }.get(layer_name, "پیش‌نیازهای این لایه آماده نیست.")
