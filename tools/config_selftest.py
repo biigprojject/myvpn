@@ -175,8 +175,26 @@ def main():
             for own in (False, True):
                 label = f"{mode:9s} dns-stage {stage} own={'yes' if own else 'no '}"
                 ok &= check(core, build(mode, stage, own), label)
+
+    # ---- experimental Windows-only config shapes.
+    # WireGuard in sing-box >= 1.10 is an *endpoint* (not an outbound): if this
+    # shape drifts, the experimental prototype must not ship as working.
+    for label, cfg in war_configs():
+        ok &= check(core, cfg, label)
+
     print("\nall configs valid" if ok else "\nCONFIG REGRESSION — see above")
     return 0 if ok else 1
+
+
+def war_configs():
+    """Validate the actual experimental Windows builders, not a copy."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "windows"))
+    from app import modes
+    account = {"private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+               "config": {"client": {"reserved": [0, 0, 0]}}}
+    return [("experimental Windows WARP endpoint", modes.build_warp(account)),
+            ("experimental Windows SOCKS outbound", modes.build_dns_tunnel())]
+
 
 
 if __name__ == "__main__":

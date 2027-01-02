@@ -105,6 +105,7 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish as a Release (this is what the app downloads)
+        if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' android/app/build.gradle.kts | head -1)

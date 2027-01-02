@@ -16,3 +16,6 @@ android/local.properties
 windows/build/
 windows/dist/
 windows/*.spec
+# war-ready offline state — never commit a WARP key or a personal link
+windows/war/
+warp_account.json
