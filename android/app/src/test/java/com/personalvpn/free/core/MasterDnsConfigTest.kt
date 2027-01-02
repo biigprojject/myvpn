@@ -21,4 +21,11 @@ class MasterDnsConfigTest {
         val other = DnsTunnelProfile("cottendns", "test.example.invalid", "01".repeat(32), 5, emptyList())
         assertThrows(IllegalArgumentException::class.java) { MasterDnsConfig.create(other, "192.0.2.1", "/tmp/p.sock") }
     }
+    @Test fun writeSyntheticConfigurationForControlledIntegration() {
+        val target = System.getenv("MASTER_DNS_CONFIG") ?: return
+        val fixture = DnsTunnelProfile("masterdns", "fixture.example.invalid", "01".repeat(32), 5, emptyList())
+        val (config, resolvers) = MasterDnsConfig.create(fixture, "127.0.0.1", "/tmp/jungle-dns-protect.sock")
+        java.io.File(target).apply { parentFile.mkdirs(); writeText(config) }
+        java.io.File(target + ".resolvers").writeText(resolvers)
+    }
 }

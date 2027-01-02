@@ -102,6 +102,8 @@ jobs:
         working-directory: android
         env:
           CORE_INTEGRATION_CONFIG: ${{ github.workspace }}/android/app/build/core-integration-config.json
+          MASTER_DNS_CONFIG: ${{ github.workspace }}/android/app/build/masterdns-client.toml
+          MASTER_DNS_ROUTE: ${{ github.workspace }}/android/app/build/masterdns-route.json
         run: |
           set -o pipefail
           if gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --tests 'com.personalvpn.free.core.QuicLinkParserTest' --tests 'com.personalvpn.free.ConnectionPresentationTest' --tests 'com.personalvpn.free.core.DnsTunnelProfileTest' --tests 'com.personalvpn.free.core.MasterDnsConfigTest' --tests 'com.personalvpn.free.core.MasterDnsRouteTest' --stacktrace 2>&1 | tee /tmp/android-tests.log; then
@@ -120,6 +122,24 @@ jobs:
             echo 'Controlled relay tests passed'
           else
             tail -35 /tmp/core-integration.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+
+      - name: Verify generated Android configuration through local MasterDNS tunnel
+        run: |
+          set -euo pipefail
+          cd .masterdns-upstream
+          go build -o "$RUNNER_TEMP/masterdns-client" ./cmd/client
+          go build -o "$RUNNER_TEMP/masterdns-server" ./cmd/server
+          cd ..
+          sudo ip address add 203.0.113.19/32 dev lo
+          trap 'sudo ip address del 203.0.113.19/32 dev lo || true' EXIT
+          if python3 tools/verify_masterdns_tunnel.py "$RUNNER_TEMP/masterdns-client" \
+             "$RUNNER_TEMP/masterdns-server" "$RUNNER_TEMP/sing-box-1.14.4-linux-amd64/sing-box" \
+             android/app/build/masterdns-client.toml android/app/build/masterdns-route.json 2>&1 | tee /tmp/masterdns-fixture.log; then
+            echo 'Generated DNS route passed controlled tunnel test'
+          else
+            tail -35 /tmp/masterdns-fixture.log | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
 

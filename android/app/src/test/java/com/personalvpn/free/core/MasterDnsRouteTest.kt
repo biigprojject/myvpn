@@ -26,4 +26,11 @@ class MasterDnsRouteTest {
             .single { it.optString("tag") == ConfigBuilder.TAG_DNS_REMOTE }
         assertEquals("main", remote.getString("detour"))
     }
+    @Test fun writeSyntheticRouteForControlledIntegration() {
+        val target = System.getenv("MASTER_DNS_ROUTE") ?: return
+        java.io.File(target).apply {
+            parentFile.mkdirs()
+            writeText(ConfigBuilder.buildMasterDns("all", "off", emptyList(), "cf"))
+        }
+    }
 }
