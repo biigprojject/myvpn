@@ -482,7 +482,9 @@ class MainActivity : AppCompatActivity() {
         ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
 
         val code = Prefs.subKey(this)
-        if (code.isBlank()) {
+        if (Prefs.freeMode(this)) {
+            Core.log("free mode — no code required; tap connect")
+        } else if (code.isBlank()) {
             Core.log("waiting for your code — paste it, then tap the big button")
         } else {
             recheckPlan()
@@ -841,7 +843,8 @@ class MainActivity : AppCompatActivity() {
         showJourney()
         uiScope.launch {
             try {
-                val cached = candidates.isNotEmpty() || Prefs.ownLink(this@MainActivity).isNotBlank()
+                val cached = candidates.isNotEmpty() || Subs.links(this@MainActivity).isNotEmpty() ||
+                    Prefs.ownLink(this@MainActivity).isNotBlank()
                 if (cached) {
                     // Do not hold a usable offline list hostage to a slow download.
                     connect()

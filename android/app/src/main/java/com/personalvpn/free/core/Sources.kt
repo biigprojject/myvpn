@@ -92,7 +92,7 @@ object Sources {
             val host = u.substringAfter("://").substringBefore('/')
             try {
                 val raw = httpText(u, timeoutMs = 25000)
-                val list = parseLinks(raw, log)
+                val list = parseLinks(decodeMaybeBase64(raw), log)
                 log("${list.size} configs from $host")
                 merged += list
             } catch (e: Exception) {
@@ -119,7 +119,24 @@ object Sources {
 
     fun fetchPublicFallback(log: (String) -> Unit): List<String> {
         log("curated list unavailable — trying public sources…")
-        return fetchAll(PUBLIC_FALLBACK, log)
+        // Stop at the first usable source instead of blocking connection while
+        // every other source times out; retain the cached list on failure.
+        return firstUsableSource(PUBLIC_FALLBACK, log) { httpText(it, timeoutMs = 10_000) }
+    }
+
+    internal fun firstUsableSource(urls: List<String>, log: (String) -> Unit, fetch: (String) -> String): List<String> {
+        for (url in urls) {
+            val host = url.substringAfter("://").substringBefore('/')
+            try {
+                val raw = fetch(url)
+                val links = parseLinks(decodeMaybeBase64(raw), log).take(200)
+                log("${links.size} configs from $host")
+                if (links.isNotEmpty()) return links
+            } catch (e: Exception) {
+                log("source failed: $host (${e.javaClass.simpleName})")
+            }
+        }
+        return emptyList()
     }
 
     fun loadLinks(dir: File): List<String> = load(dir).mapNotNull { it.optString("link").ifBlank { null } }

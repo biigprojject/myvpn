@@ -191,13 +191,20 @@ object Net {
         }
     }
 
-    /** Six short lines that say exactly where the chain breaks. */
-    fun selfTest(): List<String> = listOf(
-        "1 phone net   " + fetch("http://$TRACE_IP/", false),
-        "2 phone DNS   " + if (resolverOk()) "ok" else "FAILED",
-        "3 relay       " + if (relayProbe()) "ok" else "FAILED",
-        "4 TLS         " + if (tlsProbe()) "ok" else "FAILED",
-        "5 tunnel DNS  " + if (tunnelDnsProbe()) "ok" else "FAILED",
-        "6 exit IP     " + (exitIp() ?: "none")
-    )
+    /** Diagnostic probes are destination-specific; absence of a running proxy
+     * is not evidence that DNS servers or relays are broken. */
+    fun selfTest(): List<String> {
+        val lines = mutableListOf<String>()
+        lines += "1 phone HTTPS (Cloudflare) " + fetch("https://cp.cloudflare.com/generate_204", false)
+        lines += "2 phone DNS (example.com) " + if (resolverOk()) "ok" else "FAILED"
+        if (!proxyReady()) {
+            lines += "3-6 tunnel checks NOT RUN — connect first (local proxy not running)"
+            return lines
+        }
+        lines += "3 relay       " + if (relayProbe()) "ok" else "FAILED"
+        lines += "4 TLS         " + if (tlsProbe()) "ok" else "FAILED"
+        lines += "5 tunnel DNS  " + if (tunnelDnsProbe()) "ok" else "FAILED"
+        lines += "6 exit IP     " + (exitIp() ?: "none")
+        return lines
+    }
 }

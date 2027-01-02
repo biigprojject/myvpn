@@ -26,6 +26,21 @@ class SourcesRecoveryTest {
         assertEquals(2, parsed.size)
     }
 
+    @Test fun fallbackSkipsFailuresDecodesAndStopsAtFirstUsableSource() {
+        val calls = mutableListOf<String>()
+        val encoded = Base64.encodeToString("$first\n$second".toByteArray(), Base64.DEFAULT)
+        val result = Sources.firstUsableSource(listOf("one", "two", "three"), {}) { url ->
+            calls += url
+            when (url) {
+                "one" -> throw java.io.IOException("offline")
+                "two" -> encoded
+                else -> error("must stop once usable configs are found")
+            }
+        }
+        assertEquals(listOf("one", "two"), calls)
+        assertEquals(listOf(first, second), result)
+    }
+
     @Test fun plainAndInvalidTextRemainUnchanged() {
         assertEquals(first, Sources.decodeMaybeBase64(first))
         assertEquals("not base64!", Sources.decodeMaybeBase64("not base64!"))

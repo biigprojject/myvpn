@@ -22,3 +22,21 @@ servers, a DNS-only outage, a dead server, intentional disconnect during retry,
 service restart, and split-tunneling on the user's networks. Do not uninstall
 an existing installation to make an experimental APK fit: its signing identity
 must match for an in-place update and uninstalling can remove app data.
+
+## Android physical-network and diagnostic corrections (5.5.1)
+
+The platform monitor requests an Internet-capable non-VPN network, rather than
+using the app's active network as its underlay after establishing TUN. On API
+31+ it observes the best match; older supported versions use a network request.
+VPN socket protection failures are surfaced instead of silently ignored. The
+architecture is informed by the official open-source [sing-box Android default
+network listener](https://github.com/SagerNet/sing-box-for-android/blob/176cc080b440283b41133efaecd086ff4e3f34c3/app/src/main/java/io/nekohasekai/sfa/bg/DefaultNetworkListener.kt).
+This fixes a plausible routing loop; only a device test can confirm its effect.
+
+The diagnostic no longer uses cleartext HTTP, which Android can reject before
+any network request. It reports tunnel checks as not run when the local proxy is
+absent; a provider-specific failed test does not prove all internet is down.
+Free mode no longer tells users to enter a code. When a dead cache cannot be
+refreshed from the curated source, the service can also try the existing public
+fallback sources; public servers are untrusted, may be blocked or stale, and
+should not be treated as private infrastructure.

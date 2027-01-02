@@ -451,7 +451,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
                         break
                     }
                 }
-                if (links.isEmpty() && Sources.loadLinks(filesDir).isEmpty())
+                if (links.isEmpty())
                     links = Sources.fetchPublicFallback { Core.log(it) }
             } else {
                 links = runCatching { Sources.fetchLocked(Endpoint.sub(bases.first(), code)) { Core.log(it) } }
