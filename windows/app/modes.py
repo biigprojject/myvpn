@@ -74,9 +74,9 @@ def _inbounds(tun, port):
     return inbounds
 
 
-def _base(tun, port, outbounds, final_tag, dns_final=None, endpoints=None):
+def _base(tun, port, outbounds, final_tag, dns_final=None):
     dns_final = dns_final or final_tag
-    cfg = {
+    return {
         "log": {"level": "warn", "timestamp": True},
         # localhost-only clash API so the GUI can show live DOWN/UP traffic
         "experimental": {"clash_api": {"external_controller": "127.0.0.1:9097"}},
@@ -95,10 +95,6 @@ def _base(tun, port, outbounds, final_tag, dns_final=None, endpoints=None):
             "final": final_tag,
         },
     }
-    if endpoints:
-        # sing-box >= 1.10: wireguard lives in "endpoints", not "outbounds"
-        cfg["endpoints"] = endpoints
-    return cfg
 
 
 # ----------------------------------------------------------------------- modes
@@ -178,14 +174,8 @@ def build_emergency(own, candidates, tun=False, port=MIXED_PORT, aggressive=Fals
 
 
 def build(mode, own=None, candidates=None, pinned=None, tun=False,
-          port=MIXED_PORT, aggressive=False, warp_account=None, socks_port=10809):
+          port=MIXED_PORT, aggressive=False):
     candidates = candidates or []
-    if mode == "warp":
-        if not warp_account:
-            raise ValueError("حالت WARP به اکانت ثبت‌شده نیاز دارد (اول warp.enrol)")
-        return build_warp(warp_account, tun=tun, port=port)
-    if mode == "dnstunnel":
-        return build_dns_tunnel(tun=tun, port=port, socks_port=socks_port)
     if mode == "stable":
         if not pinned:
             raise ValueError("حالت امن به یک سرور ثابت نیاز دارد")
@@ -193,29 +183,3 @@ def build(mode, own=None, candidates=None, pinned=None, tun=False,
     if mode == "emergency":
         return build_emergency(own, candidates, tun=tun, port=port, aggressive=aggressive)
     return build_fast(own, candidates, tun=tun, port=port)
-
-
-# ------------------------------------------------------------ war-ready modes
-def build_warp(warp_account, tun=False, port=MIXED_PORT, endpoint=None):
-    """Cloudflare WARP (WireGuard) — no config needed, key enrolled beforehand.
-
-    warp_account: dict from warp.enrol() / warp.load_account().
-    endpoint:     optional (ip, port) — key stays put, only which Cloudflare
-                  address we dial rotates (see warp.WARP_ENDPOINTS).
-    Works offline once enrolled.
-    """
-    from . import warp as _warp
-    ep = _warp.build_endpoint(warp_account, tag="warp", endpoint=endpoint)
-    return _base(tun, port, [], "warp", endpoints=[ep])
-
-
-def build_dns_tunnel(tun=False, port=MIXED_PORT, socks_port=10809):
-    """DNS tunnel (SlipNet DNSTT/NoizDNS/VayDNS) via a local SOCKS proxy.
-
-    The SlipNet CLI must already be running and listening on socks_port
-    (see app/slipnet.py SlipNetRunner). sing-box just routes through it.
-    Last-resort mode: slow (~20-50 KB/s) but DNS is the last thing to die.
-    """
-    from . import slipnet as _slipnet
-    outbound = _slipnet.build_outbound(tag="dnstunnel", port=socks_port)
-    return _base(tun, port, [outbound], "dnstunnel")

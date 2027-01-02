@@ -72,12 +72,18 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     /** one list download at a time */
     @Volatile private var refreshing = false
+    @Volatile private var lastRefreshAttemptAt = 0L
+    private lateinit var recovery: RecoveryPolicy
+    private var pendingTag = ""
+    private var windowStart = 0
+    private var availableCount = 0
     // emergency: rotate the order on every retry
     private var emergencyShift = 0
     private var pinnedIndex = 0
 
     override fun onCreate() {
         super.onCreate()
+        recovery = RecoveryPolicy(Prefs.dnsServer(this))
         platform = BoxPlatform(this).apply {
             protector = { fd -> protect(fd) }
             tunOpener = { options -> makeTun(options) }
@@ -129,10 +135,10 @@ class PvVpnService : VpnService(), CommandServerHandler {
             val all = (imported + Sources.loadLinks(filesDir)).distinct()
             if (imported.isNotEmpty()) Core.log("imported configs in play: ${imported.size}")
 
+            availableCount = all.size
             val picked = when (mode) {
                 ConfigBuilder.MODE_STABLE -> listOfNotNull(all.getOrNull(pinnedIndex))
-                ConfigBuilder.MODE_EMERGENCY -> rotate(all, emergencyShift)
-                else -> all.withIndex().filterNot { it.index in excluded }.map { it.value }
+                else -> rotate(all, windowStart)
             }.take(40)
 
             if (own == null && picked.isEmpty()) {
@@ -143,26 +149,33 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
             Core.update { it.copy(mode = mode) }
             Core.log("mode $mode — ${picked.size} options${if (own != null) " + own server" else ""}")
-            dnsStage = Prefs.dnsStage(this).coerceIn(0, ConfigBuilder.DNS_STAGES - 1)
+            // Automatic resolver changes stay inside the encrypted tunnel.
+            dnsStage = 0
             val config = ConfigBuilder.build(
                 mode, own, picked, pinnedIndex, aggressive, dnsStage,
                 Prefs.routing(this), Prefs.appsMode(this), Prefs.apps(this),
-                Prefs.dnsServer(this), Prefs.mux(this)
+                recovery.resolver, Prefs.mux(this)
             )
 
+            val routeTag = org.json.JSONObject(config).getJSONObject("route").optString("final")
+            check(routeTag != "direct") { "No usable proxy configuration" }
             val s = Libbox.newCommandServer(this, platform)
             s.start()
             server = s
             s.startOrReloadService(config, OverrideOptions())
             attachStatus()
+            currentTags = candidateTags(config)
+            if (pendingTag in currentTags) {
+                val target = pendingTag
+                client?.let { runCatching { it.selectOutbound(ConfigBuilder.TAG_MAIN, target) } }
+            }
+            pendingTag = ""
             starting = false
             Core.update { it.copy(running = true, busy = true, message = "Checking the tunnel…") }
             updateNotification("Checking…")
-            currentTags = candidateTags(picked.size, own != null)
-            currentHash = all.joinToString("\n").hashCode()
+            currentHash = picked.joinToString("\n").hashCode()
             delays.clear()
             startWatchdog()
-            verifyTunnel()
         } catch (e: Exception) {
             Log.e(TAG, "start failed", e)
             Core.log("Connect failed: ${e.message}")
@@ -173,19 +186,25 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     /** reloads the core with the current settings (used by failover) */
     private fun reloadCore() {
-        if (startingSecond) return
+        if (startingSecond || stopping) return
         startingSecond = true
+        if (pendingTag.isBlank()) {
+            val selected = if (mainSelected == ConfigBuilder.TAG_AUTO) autoSelected else mainSelected
+            if (selected in currentTags) pendingTag = selected
+        }
         scope.launch {
             try {
                 runCatching { client?.disconnect() }
                 client = null
+                mainSelected = ""
+                autoSelected = ""
                 loopJob?.cancel()
                 loopJob = null
                 runCatching { server?.closeService() }
                 runCatching { server?.close() }
                 server = null
                 delay(300)
-                startCore()
+                if (!stopping) startCore()
             } finally {
                 startingSecond = false
             }
@@ -194,9 +213,8 @@ class PvVpnService : VpnService(), CommandServerHandler {
 
     private fun rotate(list: List<String>, shift: Int): List<String> {
         if (list.isEmpty()) return list
-        val n = shift % list.size
-        val (head, tail) = list.partition { list.indexOf(it) >= n }
-        return tail + head
+        val n = Math.floorMod(shift, list.size)
+        return list.drop(n) + list.take(n)
     }
 
     // ---------------------------------------------------------------- status
@@ -227,7 +245,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
                             while (items.hasNext()) {
                                 val item = items.next() ?: continue
                                 val d = item.urlTestDelay
-                                if (d > 0) delays[item.tag] = d
+                                if (d > 0) delays[item.tag] = d else delays.remove(item.tag)
                                 if (item.tag == ConfigBuilder.TAG_OWN) own = d
                                 if (item.tag == g.selected) current = d
                                 if (d > 0 && (best == 0 || d < best)) best = d
@@ -274,12 +292,17 @@ class PvVpnService : VpnService(), CommandServerHandler {
         Core.log("status socket connect failed")
     }
 
-    /** Tags of the servers that went into this build, in order. */
-    private fun candidateTags(count: Int, withOwn: Boolean): List<String> {
-        val tags = mutableListOf<String>()
-        if (withOwn) tags += ConfigBuilder.TAG_OWN
-        for (i in 0 until count) tags += "s$i"
-        return tags
+    /** Use the actual selector members, including emergency chain tags. */
+    private fun candidateTags(config: String): List<String> {
+        val outbounds = org.json.JSONObject(config).getJSONArray("outbounds")
+        for (i in 0 until outbounds.length()) {
+            val ob = outbounds.optJSONObject(i) ?: continue
+            if (ob.optString("tag") != ConfigBuilder.TAG_MAIN) continue
+            val members = ob.optJSONArray("outbounds") ?: return emptyList()
+            return (0 until members.length()).map { members.getString(it) }
+                .filter { it != ConfigBuilder.TAG_AUTO }
+        }
+        return emptyList()
     }
 
     /**
@@ -290,7 +313,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
      * kept.  Switching the selector costs ~200ms; reloading the whole core cost
      * ~8s, which is why the old build felt like it was thrashing.
      */
-    private suspend fun pickServer(): String? {
+    private suspend fun pickServer(skip: String = ""): String? {
         if (mode == ConfigBuilder.MODE_STABLE) return null
         lastScanAt = System.currentTimeMillis()
         // A refused connection on 127.0.0.1 means the core is still booting.
@@ -305,7 +328,10 @@ class PvVpnService : VpnService(), CommandServerHandler {
             Core.log("core is not listening yet — waiting instead of blaming servers")
             return null
         }
-        val tags = orderedTags().take(12)
+        val candidates = orderedTags().let { all ->
+            if (skip.isNotBlank() && all.size > 1) all.filterNot { it == skip } else all
+        }
+        val tags = recovery.scanBatch(candidates)
         if (tags.isEmpty()) return null
         scanning = true
         Core.log("scanning ${tags.size} servers…")
@@ -313,11 +339,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             for ((i, tag) in tags.withIndex()) {
                 if (stopping) return null
                 // selectOutbound returns Unit, so success (not a value) is what counts
-                val pinned = runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }.isSuccess &&
-                    client != null
+                val c = client
+                val pinned = c != null && runCatching { c.selectOutbound(ConfigBuilder.TAG_MAIN, tag) }.isSuccess
                 if (!pinned && i == 0) Core.log("cannot pin servers — selector has no members")
                 delay(150)
-                if (Net.tlsProbe(4_000)) {
+                if (pinned && Net.tlsProbe(4_000)) {
                     Core.log("✓ $tag (${i + 1}/${tags.size}, ${delays[tag] ?: 0}ms)")
                     return tag
                 }
@@ -354,60 +380,17 @@ class PvVpnService : VpnService(), CommandServerHandler {
         Prefs.setGood(this, next.joinToString(","), currentHash)
     }
 
-    /**
-     * ONLINE is only reported after a TLS handshake and a name lookup have both
-     * travelled the tunnel.  If names are the only broken part, the DNS ladder
-     * is climbed and the core is reloaded once per step.
-     */
-    private fun verifyTunnel() {
-        scope.launch {
-            delay(1_500)
-            if (Net.tlsProbe() && Net.tunnelDnsProbe()) {
-                // autoSelected is the server that really carried this probe
-                online(autoSelected.ifBlank { null })
-                return@launch
-            }
-
-            // urltest measures all 27 servers in parallel; waiting for its
-            // numbers turns a 40s blind scan into a 2s pick
-            for (i in 1..12) {
-                if (delays.values.any { it > 0 }) break
-                delay(1_000)
-            }
-            val tag = pickServer()
-            if (tag == null) {
-                fail("No server works — fetching a fresh list…")
-                autoRefreshAndRetry()
-                return@launch
-            }
-            if (Net.tunnelDnsProbe()) {
-                online(tag)
-                return@launch
-            }
-            // the pipe works, names do not: climb the DNS ladder
-            if (dnsStage < ConfigBuilder.DNS_STAGES - 1) {
-                dnsStage += 1
-                Prefs.setDnsStage(this@PvVpnService, dnsStage)
-                Core.log("DNS ladder → stage $dnsStage")
-                Core.update { it.copy(busy = true, message = "Trying another DNS…") }
-                reloadCore()
-            } else {
-                fail("Tunnel up — DNS failing")
-                Core.log("self test:")
-                Net.selfTest().forEach { Core.log(it) }
-            }
-        }
-    }
-
     private fun online(tag: String?) {
-        if (tag != null) {
+        val wasOnline = Core.state.value.message.startsWith("Online")
+        if (tag != null && tag in currentTags) {
             rememberGood(tag)
             // The whole point of "sticky": once a server has carried real traffic
             // we select THAT server, not the urltest group, so sing-box stops
             // re-ranking every minute and the IP stays put.
             if (Prefs.sticky(this)) {
-                val ok = runCatching {
-                    client?.selectOutbound(ConfigBuilder.TAG_MAIN, tag)
+                val c = client
+                val ok = c != null && runCatching {
+                    c.selectOutbound(ConfigBuilder.TAG_MAIN, tag)
                 }.isSuccess
                 if (ok) {
                     pinnedTag = tag
@@ -424,7 +407,7 @@ class PvVpnService : VpnService(), CommandServerHandler {
         }
         Core.update { it.copy(busy = false, message = label) }
         updateNotification(label)
-        Core.log("online${if (tag != null) " via $tag" else ""} · dns stage $dnsStage")
+        if (!wasOnline) Core.log("online${if (tag != null) " via $tag" else ""} · DNS ${recovery.resolver}")
     }
 
     /**
@@ -453,12 +436,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             }
         }
         if (refreshing) return
-        if (System.currentTimeMillis() - Prefs.lastRefresh(this) < 4 * 60_000) {
-            fail("No server works — tap FULL TEST")
-            return
-        }
+        if (System.currentTimeMillis() - lastRefreshAttemptAt < 4 * 60_000) return
+        lastRefreshAttemptAt = System.currentTimeMillis()
         refreshing = true
         scope.launch {
+            try {
             Core.log("nothing works — pulling a fresh list…")
             var links = emptyList<String>()
             if (free) {
@@ -470,18 +452,31 @@ class PvVpnService : VpnService(), CommandServerHandler {
                         break
                     }
                 }
-                if (links.isEmpty()) links = Sources.fetchPublicFallback { Core.log(it) }
+                if (links.isEmpty() && Sources.loadLinks(filesDir).isEmpty())
+                    links = Sources.fetchPublicFallback { Core.log(it) }
             } else {
                 links = runCatching { Sources.fetchLocked(Endpoint.sub(bases.first(), code)) { Core.log(it) } }
                     .getOrNull()
                     .orEmpty()
             }
-            if (links.isNullOrEmpty()) {
+            if (stopping) { refreshing = false; return@launch }
+            if (links.isEmpty()) {
                 refreshing = false
-                fail("No server works — tap FULL TEST")
+                fail("No usable update — retrying cached servers")
                 return@launch
             }
-            Sources.save(filesDir, links)
+            val merged = (links + Sources.loadLinks(filesDir)).distinct().take(200)
+            if (merged == Sources.loadLinks(filesDir)) {
+                refreshing = false
+                Core.log("list unchanged — continuing with cached servers")
+                return@launch
+            }
+            pendingTag = "" // tags may refer to different links after a refresh
+            currentTags = emptyList()
+            mainSelected = ""
+            autoSelected = ""
+            windowStart = 0
+            Sources.save(filesDir, merged)
             Prefs.setLastRefresh(this@PvVpnService, System.currentTimeMillis())
             Prefs.setDnsStage(this@PvVpnService, 0)
             Core.log("${links.size} fresh configs — retrying")
@@ -489,6 +484,11 @@ class PvVpnService : VpnService(), CommandServerHandler {
             delays.clear()
             refreshing = false
             reloadCore()
+            } catch (e: Exception) {
+                if (!stopping) Core.log("server update failed: ${e.javaClass.simpleName}")
+            } finally {
+                refreshing = false
+            }
         }
     }
 
@@ -499,119 +499,89 @@ class PvVpnService : VpnService(), CommandServerHandler {
     }
 
     // ---------------------------------------------------------------- watchdog
+    /** One recovery loop owns verification, resolver changes and server scans. */
     private fun startWatchdog() {
         loopJob?.cancel()
         loopJob = scope.launch {
-            var fails = 0
-            var okStreak = 0
-            var tick = 0
-            val currentMode = mode
+            delay(1_500)
             while (isActive && !stopping) {
-                delay(if (currentMode == ConfigBuilder.MODE_FAST) 3_000 else 6_000)
-                if (scanning) continue
-                tick++
-                val alive = Net.relayProbe(if (currentMode == ConfigBuilder.MODE_FAST) 3_500 else 5_000)
-
-                if (alive) {
-                    fails = 0
-                    okStreak++
-                    if (tick % 4 == 0) upgradeIfFaster()
-                    if (okStreak == 5 && currentMode == ConfigBuilder.MODE_FAST &&
-                        !Prefs.sticky(this@PvVpnService)
-                    ) excluded.clear()
-                    if (okStreak >= 15 && ConfigBuilder.fragBoost > 0) {
-                        ConfigBuilder.fragBoost = 0          // this network is fine again
-                        Core.log("fragmentation back to normal")
+                if (!Net.proxyReady()) {
+                    if (recovery.failed()) {
+                        recovery.clearFailures()
+                        Core.log("local VPN core is not responding — restarting")
+                        reloadCore()
+                        return@launch
                     }
-                    if (tick % 5 == 0) Net.exitIp()?.let { ip -> Core.update { it.copy(exitIp = ip) } }
-                    if (mainSelected == ConfigBuilder.TAG_AUTO && ownDelay > 0 &&
-                        Prefs.ownLink(this@PvVpnService).isNotBlank()
-                    ) {
-                        runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, ConfigBuilder.TAG_OWN) }
-                    }
+                    delay(4_000)
                     continue
                 }
 
-                fails++
-                okStreak = 0
-                if (currentMode != ConfigBuilder.MODE_STABLE && ConfigBuilder.fragBoost < 2) {
-                    // the next rebuild splits the ClientHello harder; costs a few ms,
-                    // saves a connection that DPI keeps cutting
-                    ConfigBuilder.fragBoost++
-                    Core.log("handshakes dying - fragment boost ${ConfigBuilder.fragBoost}")
-                }
-                val needed = if (currentMode == ConfigBuilder.MODE_STABLE) 3
-                    else if (Prefs.sticky(this@PvVpnService)) 3 else 2
-                if (fails < needed) continue
-                // never abandon a server we just attached to: mobile networks
-                // drop single packets all the time, that is not a dead server
-                val dwell = System.currentTimeMillis() - pinnedAt
-                if (Prefs.sticky(this@PvVpnService) && pinnedAt > 0 && dwell < 45_000) {
-                    Core.log("no answer ${dwell / 1000}s — holding on to $pinnedTag")
+                if (Net.tunnelDnsProbe(4_000)) {
+                    recovery.healthy()
+                    val tag = if (mainSelected == ConfigBuilder.TAG_AUTO) autoSelected else mainSelected
+                    if (!Core.state.value.message.startsWith("Online")) online(tag.ifBlank { null })
+                    delay(12_000)
                     continue
                 }
-                fails = 0
-                if (System.currentTimeMillis() - lastScanAt < 6_000) continue
 
-                when (currentMode) {
-                    ConfigBuilder.MODE_FAST -> {
-                        // drop the server that just died and switch to a live one
-                        val tag = autoSelected
-                        if (tag.startsWith("s")) {
-                            tag.removePrefix("s").toIntOrNull()?.let { excluded.add(it) }
-                            delays.remove(tag)
-                        }
-                        if (excluded.size >= 30) excluded.clear()
-                        if (pinnedTag.isNotBlank()) {
-                            Core.log("$pinnedTag is gone — moving to the next best server")
-                            pinnedTag = ""
-                            pinnedAt = 0
-                        } else {
-                            Core.log("server died — switching…")
-                        }
-                        when (val next = pickServer()) {
-                            null -> if (!Net.proxyReady()) reloadCore() else {
-                                fail("No live server right now — searching again…")
-                                autoRefreshAndRetry()
-                            }
-                            else -> online(next)      // pin the new server for good
-                        }
-                    }
-                    ConfigBuilder.MODE_STABLE -> {
-                        Core.log("pinned server did not answer; re-dialing the same one (IP stays)")
+                if (!recovery.failed()) { delay(4_000); continue }
+                recovery.clearFailures()
+                Core.update { it.copy(busy = false, message = "Checking connection…") }
+                updateNotification("Checking connection…")
+
+                val relayWorks = Net.tlsProbe(4_000)
+                if (relayWorks) {
+                    val next = recovery.nextResolver()
+                    if (next != null) {
+                        Core.log("DNS test failed — trying encrypted DNS $next through the tunnel")
                         reloadCore()
+                        return@launch
                     }
-                    else -> {
-                        emergencyShift += 3
-                        Core.log("rotating emergency path…")
+                }
+
+                if (mode == ConfigBuilder.MODE_STABLE) {
+                    Core.log("selected server is unavailable — retrying it")
+                    recovery.newServer()
+                    reloadCore()
+                    return@launch
+                }
+
+                val previous = if (mainSelected == ConfigBuilder.TAG_AUTO) autoSelected else mainSelected
+                val next = pickServer(if (relayWorks) previous else "")
+                if (stopping) return@launch
+                if (next != null) {
+                    val oldDns = recovery.resolver
+                    pendingTag = next
+                    recovery.newServer()
+                    Core.log("testing another path: $next")
+                    if (oldDns != recovery.resolver) {
                         reloadCore()
+                        return@launch
                     }
+                    pendingTag = "" // no restart; the selector is already set
+                    // Do not claim success until the next complete HTTPS probe.
+                    delay(1_000)
+                } else {
+                    Core.log("no verified path in this batch — retaining cached servers")
+                    if (recovery.consumeScanCycle() && availableCount > 40) {
+                        windowStart = (windowStart + 40) % availableCount
+                        pendingTag = ""
+                        currentTags = emptyList()
+                        recovery.newServer()
+                        Core.log("trying the next cached server batch")
+                        reloadCore()
+                        return@launch
+                    }
+                    autoRefreshAndRetry()
+                    delay(12_000)
                 }
             }
         }
     }
 
-    /**
-     * urltest keeps measuring every server every minute, so when another server
-     * becomes clearly faster we hop to it — without a disconnect, because only
-     * the selector changes.
-     */
-    private fun upgradeIfFaster() {
-        if (scanning || stopping) return
-        if (Prefs.sticky(this)) return      // user asked to stay put until it dies
-        val current = autoSelected.ifEmpty { mainSelected }
-        val currentDelay = delays[current] ?: 0
-        val best = delays.entries
-            .filter { it.value > 0 && it.key in currentTags }
-            .minByOrNull { it.value } ?: return
-        if (best.key == current) return
-        if (currentDelay in 1..Int.MAX_VALUE && best.value > currentDelay * 0.75) return
-        Core.log("faster: ${best.key} (${best.value}ms) — hopping")
-        runCatching { client?.selectOutbound(ConfigBuilder.TAG_MAIN, best.key) }
-    }
-
     private fun teardown() {
         stopping = true
+        starting = false
         loopJob?.cancel()
         loopJob = null
         runCatching { client?.disconnect() }

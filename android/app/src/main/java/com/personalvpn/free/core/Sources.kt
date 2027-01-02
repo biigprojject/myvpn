@@ -124,6 +124,7 @@ object Sources {
 
     private fun storeFile(dir: File) = File(dir, "candidates.json")
 
+    @Synchronized
     fun save(dir: File, links: List<String>) {
         val arr = JSONArray()
         links.forEach { link ->
@@ -134,14 +135,22 @@ object Sources {
                     .put("protocol", LinkParser.protocolOf(link))
             )
         }
-        storeFile(dir).writeText(arr.toString())
+        val file = android.util.AtomicFile(storeFile(dir))
+        val out = file.startWrite()
+        try {
+            out.write(arr.toString().toByteArray(Charsets.UTF_8))
+            file.finishWrite(out)
+        } catch (e: Exception) {
+            file.failWrite(out)
+            throw e
+        }
     }
 
+    @Synchronized
     fun load(dir: File): List<JSONObject> {
-        val f = storeFile(dir)
-        if (!f.exists()) return emptyList()
         return try {
-            val arr = JSONArray(f.readText())
+            val text = android.util.AtomicFile(storeFile(dir)).openRead().bufferedReader().use { it.readText() }
+            val arr = JSONArray(text)
             (0 until arr.length()).map { arr.getJSONObject(it) }
         } catch (e: Exception) {
             emptyList()

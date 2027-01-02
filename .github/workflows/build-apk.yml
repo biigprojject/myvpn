@@ -75,6 +75,11 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Test Android recovery policy
+        working-directory: android
+        run: |
+          gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --stacktrace
+
       - name: Build release APK
         working-directory: android
         env:

@@ -7,11 +7,8 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
 import java.net.URL
-import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
-import java.security.cert.X509Certificate
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Network helpers.
@@ -81,44 +78,46 @@ object Net {
         return runCatching { connectViaProxy(TLS_HOSTS[0], 443, false, timeoutMs).close() }.isSuccess
     }
 
-    private val trustAll: TrustManager = object : X509TrustManager {
-        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-    }
-
     /**
-     * A full TLS handshake to the far side.  This is the real "does this server
-     * carry traffic" test: it needs the relay, the remote egress and a working
-     * end-to-end TCP stream.  Certificates are not checked on purpose — we are
-     * testing the pipe, not the identity.
+     * Test a real, certificate-validated TLS handshake through the proxy to an
+     * IP literal. This avoids relying on the resolver we are diagnosing.
      */
     fun tlsProbe(timeoutMs: Int = 5_000): Boolean {
-        for (host in TLS_HOSTS) {
+        val targets = listOf("1.1.1.1" to "cloudflare-dns.com", "8.8.8.8" to "dns.google")
+        for ((ip, hostname) in targets) {
             try {
-                val raw = connectViaProxy(host, 443, false, timeoutMs)
-                val ctx = SSLContext.getInstance("TLS")
-                ctx.init(null, arrayOf(trustAll), java.security.SecureRandom())
-                val tls = ctx.socketFactory.createSocket(raw, host, 443, true) as SSLSocket
-                tls.soTimeout = timeoutMs
-                tls.startHandshake()
-                val ok = tls.session != null
-                tls.close()
-                if (ok) return true
+                connectViaProxy(ip, 443, true, timeoutMs).use { raw ->
+                    val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                    (factory.createSocket(raw, hostname, 443, true) as SSLSocket).use { tls ->
+                        tls.soTimeout = timeoutMs
+                        tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                        tls.startHandshake()
+                    }
+                }
+                lastError = ""
+                return true
             } catch (e: Exception) {
-                lastError = e.javaClass.simpleName + (e.message?.let { ": ${it.take(60)}" } ?: "")
-                // try the next host
+                lastError = e.javaClass.simpleName
             }
         }
         return false
     }
 
-    /** Lets the *proxy* resolve a name — proves the tunnel's DNS works. */
-    fun tunnelDnsProbe(timeoutMs: Int = 6_000): Boolean = try {
-        connectViaProxy(NAME_HOST, 443, false, timeoutMs).close()
-        true
-    } catch (e: Exception) {
-        false
+    /** HTTPS 204 through the local proxy, including DNS and certificate checks. */
+    fun tunnelDnsProbe(timeoutMs: Int = 6_000): Boolean {
+        for (url in listOf("https://cp.cloudflare.com/generate_204", "https://www.gstatic.com/generate_204")) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = open(url, timeoutMs, true)
+                conn.instanceFollowRedirects = false
+                if (conn.responseCode == 204) return true
+            } catch (_: Exception) {
+                // Try another endpoint; a failed probe alone does not prove a server is dead.
+            } finally {
+                conn?.disconnect()
+            }
+        }
+        return false
     }
 
     /** The phone's own resolver, with no tunnel involved. */
