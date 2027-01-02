@@ -153,8 +153,8 @@ jobs:
           cp "$D/app-armeabi-v7a-release.apk" JungleMan-armv7.apk
           cp "$D/app-universal-release.apk" JungleMan-universal.apk
           sha256sum JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk > SHA256SUMS.txt
-          gh release create v5.5.0-preview.1 JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "JungleMan 5.5.0 experimental" \
+          gh release create v5.5.1-preview.1 JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "JungleMan 5.5.1 experimental" \
             --notes "Experimental Android build; not device-verified. Existing release is unchanged." \
             --prerelease --latest=false
 
@@ -162,12 +162,16 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/arena/437182c7-myvpn'
         run: |
           set -euo pipefail
-          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try'
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try?version=5.5.1'
           curl -fsS --retry 5 --retry-delay 5 --max-time 60 -H 'Range: bytes=100-199' \
             -D "$RUNNER_TEMP/range-headers" -o "$RUNNER_TEMP/range-body" "$URL"
           tr -d '\r' < "$RUNNER_TEMP/range-headers" | grep -Eiq '^content-range: bytes 100-199/[0-9]+$'
           test "$(wc -c < "$RUNNER_TEMP/range-body")" -eq 100
-          echo 'Preview download returned the requested 100-byte range.'
+          dd if=JungleMan-arm64.apk of="$RUNNER_TEMP/expected-range" bs=1 skip=100 count=100 status=none
+          cmp "$RUNNER_TEMP/range-body" "$RUNNER_TEMP/expected-range"
+          curl -fsS --retry 3 --retry-delay 5 --max-time 120 -o "$RUNNER_TEMP/preview-full.apk" "$URL"
+          cmp "$RUNNER_TEMP/preview-full.apk" JungleMan-arm64.apk
+          echo 'Preview supports resume and matches the entire signed APK.'
 
       - name: Show result
         run: |

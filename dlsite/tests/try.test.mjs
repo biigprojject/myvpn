@@ -46,3 +46,12 @@ test('HEAD returns metadata without a response body', async () => {
   assert.equal(response.headers.get('content-length'),'100');
   assert.equal(response.body,null);
 });
+
+test('explicit 5.5.1 selects the new experimental release', async () => {
+  let seen;
+  globalThis.fetch = async (url) => { seen = url; return new Response('x', {status:200}); };
+  const response = await worker.onRequestGet({request:new Request('https://preview.example/try?version=5.5.1')});
+  assert.equal(response.status,200);
+  assert.ok(seen.includes('/v5.5.1-preview.1/JungleMan-arm64.apk'));
+  assert.equal((await worker.onRequestGet({request:new Request('https://preview.example/try?version=other')})).status,400);
+});

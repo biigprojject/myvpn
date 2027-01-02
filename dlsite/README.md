@@ -32,7 +32,7 @@ and the file never need manual updating.
 ## Experimental Android preview
 
 `/try` serves the explicitly published `v5.5.0-preview.1` experimental
-arm64 APK. `?abi=armv7` and `?abi=universal` select other builds. It forwards
+arm64 APK. `/try?version=5.5.1` selects the separate 5.5.1 preview. `?abi=armv7` and `?abi=universal` select other builds. It forwards
 HTTP Range and If-Range headers without buffering so compatible downloaders can
 resume. The preview does not replace `/dl` or the production latest release.
 A preview is published only via an explicitly requested workflow dispatch;

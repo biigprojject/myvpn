@@ -4,10 +4,17 @@ const assets = {
   armv7: 'JungleMan-armv7.apk',
   universal: 'JungleMan-universal.apk',
 };
-const base = 'https://github.com/biigprojject/myvpn/releases/download/v5.5.0-preview.1/';
+const releases = {
+  '5.5.0': 'v5.5.0-preview.1',
+  '5.5.1': 'v5.5.1-preview.1',
+};
 
 async function serve(request) {
-  const abi = new URL(request.url).searchParams.get('abi') || 'arm64';
+  const query = new URL(request.url).searchParams;
+  const abi = query.get('abi') || 'arm64';
+  const version = query.get('version') || '5.5.0';
+  if (!Object.hasOwn(releases, version)) return new Response('Unknown preview version', { status: 400 });
+  const base = `https://github.com/biigprojject/myvpn/releases/download/${releases[version]}/`;
   if (!Object.hasOwn(assets, abi)) return new Response('Unknown architecture', { status: 400 });
   const headers = new Headers({ 'Accept-Encoding': 'identity' });
   for (const key of ['range', 'if-range', 'if-none-match', 'if-modified-since']) {
