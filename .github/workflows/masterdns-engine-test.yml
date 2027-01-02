@@ -1,0 +1,52 @@
+name: masterdns-engine-research
+
+# This validates an independently licensed upstream engine. It does not ship
+# an engine, connect to public resolvers, or prove Android/carrier connectivity.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/437182c7-myvpn"]
+    paths: [".github/workflows/masterdns-engine-test.yml"]
+permissions:
+  contents: read
+jobs:
+  local-dns-tunnel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Hidden-Node/MasterDnsVPN-AndroidClient
+          ref: 0ad3e94ec89d3a265eae8a641a7619db83f6d3f5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify protected sockets and configuration parsing
+        run: go test -count=1 ./internal/sockprotect ./internal/config ./internal/client -run 'Test(ProtectFD|DialUDPResolverUsesProtectServer|ListenUDPProtectedUsesProtectServer|LoadClientConfig)' -timeout 3m
+      - name: Exercise authenticated local DNS tunnel and resolver failover
+        run: |
+          set -euo pipefail
+          # Adapt the upstream loopback-only acceptance fixture to use a synthetic
+          # AES-256 test key. This changes no implementation or user credentials.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('internal/client/resolver_manager_acceptance_test.go')
+          s = p.read_text()
+          assert s.count('security.NewCodec(0, "")') == 2
+          s = s.replace('security.NewCodec(0, "")', 'security.NewCodec(5, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")')
+          old = 'serverCfg.Domain, serverCfg.DataEncryptionMethod = domains, 0'
+          assert old in s
+          s = s.replace(old, 'serverCfg.Domain, serverCfg.DataEncryptionMethod = domains, 5')
+          old = 'cfg.DataEncryptionMethod = 0'
+          assert old in s
+          s = s.replace(old, 'cfg.DataEncryptionMethod = 5\n\tcfg.EncryptionKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"', 1)
+          p.write_text(s)
+          PY
+          go test -count=1 -v ./internal/client -run '^TestIntegratedResolverManagerAcceptance$' -timeout 3m
+      - name: Verify small ARM build is possible
+        run: |
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -buildmode=pie -o /tmp/masterdns-arm64 ./cmd/client
+          file /tmp/masterdns-arm64
+          ls -lh /tmp/masterdns-arm64
+          echo 'This Linux cross-build is not an Android app or Android test.'
