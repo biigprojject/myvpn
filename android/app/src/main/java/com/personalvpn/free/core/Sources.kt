@@ -75,7 +75,8 @@ object Sources {
             log("${unique.size} unique configs from the server")
             unique
         } catch (e: Exception) {
-            log("server list failed: ${e.javaClass.simpleName} ${e.message ?: ""}")
+            // Exception messages may include the phone's IP or a private URL.
+            log("server list failed: ${e.javaClass.simpleName}")
             emptyList()
         }
     }

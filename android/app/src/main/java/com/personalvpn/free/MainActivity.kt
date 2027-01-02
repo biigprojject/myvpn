@@ -1600,7 +1600,7 @@ class MainActivity : AppCompatActivity() {
                     toast(getString(R.string.t_nothing))
                 }
             } catch (e: Exception) {
-                Core.log("Error: ${e.message}")
+                Core.log("Refresh failed: ${e.javaClass.simpleName}")
             } finally {
                 refreshing = false
                 refreshBtn.isEnabled = true
