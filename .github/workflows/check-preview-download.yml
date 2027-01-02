@@ -31,3 +31,16 @@ jobs:
           done
           echo "::error::Preview does not correctly serve requested APK range (HTTP $status, $range, $bytes bytes)."
           exit 1
+      - name: Verify complete download exactly matches published APK
+        run: |
+          set -euo pipefail
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try'
+          expected='6256dcbc1a4fafc2d473187bfa99d643f22fef485a3c6a0dbd8ac1d26d8277aa'
+          code=$(curl -sS --max-time 120 -D full-headers -o apk -w '%{http_code}' "$URL") || { echo '::error::Full download failed'; exit 1; }
+          actual=$(sha256sum apk | cut -d' ' -f1)
+          size=$(wc -c < apk)
+          if [ "$code" != 200 ] || [ "$actual" != "$expected" ] || [ "$size" -ne 33299818 ]; then
+            echo "::error::Full download failed validation: HTTP $code, $size bytes, SHA256 $actual"
+            exit 1
+          fi
+          echo "Full APK downloaded and verified: $size bytes"
