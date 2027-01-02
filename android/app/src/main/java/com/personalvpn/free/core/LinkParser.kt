@@ -7,8 +7,7 @@ import org.json.JSONObject
 import java.net.URLDecoder
 
 /**
- * Turns proxy share links (vless / vmess / trojan / ss) into sing-box outbound
- * JSON. Mirrors windows/app/parser.py so both apps behave the same.
+ * Turns supported Android proxy share links into sing-box outbound JSON.
  */
 object LinkParser {
 
@@ -241,6 +240,65 @@ object LinkParser {
         } catch (e: Exception) { null }
     }
 
+    /** QUIC protocols always use TLS. Never silently disable certificate checks. */
+    private fun quicTls(uri: Uri, host: String): JSONObject? {
+        for (key in listOf("insecure", "allowInsecure", "allow_insecure", "skip-cert-verify")) {
+            val v = uri.getQueryParameter(key)?.lowercase()
+            if (v != null && v !in setOf("", "0", "false")) return null
+        }
+        val name = uri.getQueryParameter("sni")?.takeIf { it.isNotBlank() }
+            ?: uri.getQueryParameter("peer")?.takeIf { it.isNotBlank() } ?: host
+        val tls = JSONObject().put("enabled", true).put("server_name", name)
+        val alpn = uri.getQueryParameter("alpn")
+        if (!alpn.isNullOrBlank()) {
+            val values = alpn.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            if (values.isNotEmpty()) tls.put("alpn", JSONArray(values))
+        }
+        return tls
+    }
+
+    fun parseHysteria2(link: String, tag: String): JSONObject? {
+        return try {
+            val u = Uri.parse(link)
+            val host = u.host?.takeIf { it.isNotBlank() } ?: return null
+            val password = u.userInfo?.takeIf { it.isNotBlank() } ?: return null
+            val port = if (u.port == -1) 443 else u.port
+            if (port !in 1..65535 || u.getQueryParameter("mport") != null) return null
+            val tls = quicTls(u, host) ?: return null
+            val out = JSONObject().put("type", "hysteria2").put("tag", tag)
+                .put("server", host).put("server_port", port).put("password", password).put("tls", tls)
+            val obfs = u.getQueryParameter("obfs").orEmpty()
+            if (obfs.isNotBlank()) {
+                if (obfs != "salamander") return null
+                val secret = u.getQueryParameter("obfs-password")?.takeIf { it.isNotEmpty() } ?: return null
+                out.put("obfs", JSONObject().put("type", "salamander").put("password", secret))
+            }
+            out
+        } catch (_: Exception) { null }
+    }
+
+    fun parseTuic(link: String, tag: String): JSONObject? {
+        return try {
+            val u = Uri.parse(link)
+            val host = u.host?.takeIf { it.isNotBlank() } ?: return null
+            val credentials = u.userInfo?.split(':', limit = 2) ?: return null
+            if (credentials.size != 2 || credentials[1].isBlank()) return null
+            val uuid = java.util.UUID.fromString(credentials[0]).toString()
+            val port = if (u.port == -1) 443 else u.port
+            if (port !in 1..65535) return null
+            val tls = quicTls(u, host) ?: return null
+            val congestion = (u.getQueryParameter("congestion_control")
+                ?: u.getQueryParameter("congestion-controller") ?: "cubic").lowercase()
+            if (congestion !in setOf("cubic", "new_reno", "bbr")) return null
+            val relay = (u.getQueryParameter("udp_relay_mode") ?: "native").lowercase()
+            if (relay !in setOf("native", "quic")) return null
+            JSONObject().put("type", "tuic").put("tag", tag)
+                .put("server", host).put("server_port", port).put("uuid", uuid)
+                .put("password", credentials[1]).put("tls", tls)
+                .put("congestion_control", congestion).put("udp_relay_mode", relay)
+        } catch (_: Exception) { null }
+    }
+
     // The shipped sing-box core supports only these V2Ray transports. Do not
     // silently convert an unsupported transport to raw TCP or emit invalid JSON.
     private val supportedTransports = setOf("tcp", "ws", "grpc", "httpupgrade", "http", "h2")
@@ -260,6 +318,8 @@ object LinkParser {
             l.startsWith("vmess://") -> parseVmess(l, tag)
             l.startsWith("trojan://") -> if (supportedUri(l)) parseTrojan(l, tag) else null
             l.startsWith("ss://") -> parseSs(l, tag)
+            l.startsWith("hysteria2://") || l.startsWith("hy2://") -> parseHysteria2(l, tag)
+            l.startsWith("tuic://") -> parseTuic(l, tag)
             else -> null
         }
     }
@@ -269,6 +329,8 @@ object LinkParser {
         link.startsWith("vmess://") -> "vmess"
         link.startsWith("trojan://") -> "trojan"
         link.startsWith("ss://") -> "ss"
+        link.startsWith("hysteria2://") || link.startsWith("hy2://") -> "hysteria2"
+        link.startsWith("tuic://") -> "tuic"
         else -> "?"
     }
 

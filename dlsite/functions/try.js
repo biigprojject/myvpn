@@ -7,6 +7,7 @@ const assets = {
 const releases = {
   '5.5.0': 'v5.5.0-preview.1',
   '5.5.1': 'v5.5.1-preview.1',
+  '5.6.0': 'v5.6.0-preview.1',
 };
 
 async function serve(request) {

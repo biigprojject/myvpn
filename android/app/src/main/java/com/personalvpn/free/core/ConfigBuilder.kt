@@ -39,6 +39,8 @@ object ConfigBuilder {
 
     private fun frag(ob: JSONObject, aggressive: Boolean): JSONObject {
         val copy = JSONObject(ob.toString())
+        // TLS record fragmentation applies to stream TLS, not QUIC over UDP.
+        if (copy.optString("type") in setOf("hysteria2", "tuic")) return copy
         val tls = copy.optJSONObject("tls") ?: return copy
         if (!tls.optBoolean("enabled")) return copy
         // fragBoost climbs when this network keeps eating handshakes (see
@@ -89,7 +91,7 @@ object ConfigBuilder {
     private fun applyMux(outbounds: JSONArray) {
         for (i in 0 until outbounds.length()) {
             val ob = outbounds.optJSONObject(i) ?: continue
-            if (!ob.has("server")) continue      // only real proxy outbounds
+            if (!ob.has("server") || ob.optString("type") in setOf("hysteria2", "tuic")) continue
             ob.put("multiplex", JSONObject()
                 .put("enabled", true).put("protocol", "smux")
                 .put("max_connections", 4).put("min_streams", 2)

@@ -89,7 +89,7 @@ jobs:
           CORE_INTEGRATION_CONFIG: ${{ github.workspace }}/android/app/build/core-integration-config.json
         run: |
           set -o pipefail
-          if gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --stacktrace 2>&1 | tee /tmp/android-tests.log; then
+          if gradle testDebugUnitTest --no-daemon --tests 'com.personalvpn.free.core.RecoveryPolicyTest' --tests 'com.personalvpn.free.core.RecoveryConfigTest' --tests 'com.personalvpn.free.core.SourcesRecoveryTest' --tests 'com.personalvpn.free.core.ServerSelectionTest' --tests 'com.personalvpn.free.core.PhysicalNetworkTrackerTest' --tests 'com.personalvpn.free.core.BoxPlatformTest' --tests 'com.personalvpn.free.core.QuicLinkParserTest' --stacktrace 2>&1 | tee /tmp/android-tests.log; then
             echo "Android tests passed"
           else
             python3 ../tools/report_android_test_errors.py /tmp/android-tests.log
@@ -101,7 +101,12 @@ jobs:
           set -euo pipefail
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/sing-box.tgz" https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-linux-amd64.tar.gz
           tar -xzf "$RUNNER_TEMP/sing-box.tgz" -C "$RUNNER_TEMP"
-          python3 tools/verify_core_tunnel.py "$RUNNER_TEMP/sing-box-1.14.4-linux-amd64/sing-box" android/app/build/core-integration-config.json
+          if python3 tools/verify_core_tunnel.py "$RUNNER_TEMP/sing-box-1.14.4-linux-amd64/sing-box" android/app/build/core-integration-config.json 2>&1 | tee /tmp/core-integration.log; then
+            echo 'Controlled relay tests passed'
+          else
+            tail -35 /tmp/core-integration.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
 
       - name: Build release APK
         working-directory: android
@@ -153,8 +158,8 @@ jobs:
           cp "$D/app-armeabi-v7a-release.apk" JungleMan-armv7.apk
           cp "$D/app-universal-release.apk" JungleMan-universal.apk
           sha256sum JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk > SHA256SUMS.txt
-          gh release create v5.5.1-preview.1 JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "JungleMan 5.5.1 experimental" \
+          gh release create v5.6.0-preview.1 JungleMan-arm64.apk JungleMan-armv7.apk JungleMan-universal.apk SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "JungleMan 5.6.0 experimental" \
             --notes "Experimental Android build; not device-verified. Existing release is unchanged." \
             --prerelease --latest=false
 
@@ -162,7 +167,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish_preview && github.ref == 'refs/heads/arena/437182c7-myvpn'
         run: |
           set -euo pipefail
-          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try?version=5.5.1'
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try?version=5.6.0'
           curl -fsS --retry 5 --retry-delay 5 --max-time 60 -H 'Range: bytes=100-199' \
             -D "$RUNNER_TEMP/range-headers" -o "$RUNNER_TEMP/range-body" "$URL"
           tr -d '\r' < "$RUNNER_TEMP/range-headers" | grep -Eiq '^content-range: bytes 100-199/[0-9]+$'
