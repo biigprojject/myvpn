@@ -1,6 +1,9 @@
 name: check-preview-download
 on:
   workflow_dispatch:
+  push:
+    branches: ["arena/437182c7-myvpn"]
+    paths: ["functions/**", ".github/workflows/check-preview-download.yml"]
 permissions:
   contents: read
 jobs:
