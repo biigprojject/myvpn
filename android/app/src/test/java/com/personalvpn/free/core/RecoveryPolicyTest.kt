@@ -32,7 +32,7 @@ class RecoveryPolicyTest {
     @Test fun scanDestinationsRotateWithoutRepeating() {
         assertEquals(listOf("b"), Net.orderedTargets(listOf("a", "b", "c"), 1, 1))
         assertEquals(listOf("c", "a"), Net.orderedTargets(listOf("a", "b", "c"), 2, 2))
-        assertEquals(emptyList<String>(), Net.orderedTargets(emptyList(), 0, 1))
+        assertEquals(emptyList<String>(), Net.orderedTargets(emptyList<String>(), 0, 1))
     }
 
     @Test fun transientFailureDoesNotTriggerSwitch() {
