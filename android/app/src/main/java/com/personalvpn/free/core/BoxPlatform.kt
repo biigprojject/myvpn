@@ -3,6 +3,12 @@ package com.personalvpn.free.core
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import android.system.OsConstants
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
@@ -52,12 +58,13 @@ class BoxPlatform(private val ctx: Context) : PlatformInterface {
     var underlyingSetter: ((android.net.Network?) -> Unit)? = null
 
     private val connectivity = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    private val monitorCallback = HashMap<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>()
+    private data class Monitor(val callback: ConnectivityManager.NetworkCallback, val thread: HandlerThread, val active: AtomicBoolean)
+    private val monitorCallback = ConcurrentHashMap<InterfaceUpdateListener, Monitor>()
 
     override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
     override fun autoDetectInterfaceControl(fd: Int) {
-        protector?.invoke(fd) ?: throw IllegalStateException("no protector")
+        check(protector?.invoke(fd) == true) { "could not protect VPN socket" }
     }
 
     override fun openTun(options: TunOptions): Int =
@@ -66,37 +73,88 @@ class BoxPlatform(private val ctx: Context) : PlatformInterface {
     override fun findConnectionOwner(
         ipProtocol: Int, sourceAddress: String, sourcePort: Int,
         destinationAddress: String, destinationPort: Int
-    ): ConnectionOwner {
-        // we never route per-app, so skip the binder call
-        return ConnectionOwner().also { it.userId = -1 }
-    }
+    ): ConnectionOwner = ConnectionOwner().also { it.userId = -1 }
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        val cb = object : ConnectivityManager.NetworkCallback() {
-            private fun push() {
-                val net = connectivity.activeNetwork ?: return
-                val caps = connectivity.getNetworkCapabilities(net) ?: return
-                val lp = connectivity.getLinkProperties(net) ?: return
-                runCatching { underlyingSetter?.invoke(net) }
-                val name = lp.interfaceName ?: return
-                var index = 0
-                runCatching { NetworkInterface.getByName(name)?.index?.let { index = it } }
-                val expensive = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-                val constrained = if (android.os.Build.VERSION.SDK_INT >= 28)
-                    !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED) else false
-                runCatching { listener.updateDefaultInterface(name, index, expensive, constrained) }
-            }
-            override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) = push()
-            override fun onLinkPropertiesChanged(network: android.net.Network, lp: android.net.LinkProperties) = push()
-            override fun onAvailable(network: android.net.Network) = push()
+        // Android's per-app default network can be this VPN. Like the official
+        // sing-box Android client, request a non-VPN physical network instead.
+        val tracker = PhysicalNetworkTracker<android.net.Network>()
+        val active = AtomicBoolean(true)
+        val thread = HandlerThread("physical-network-monitor").apply { start() }
+        val handler = Handler(thread.looper)
+        fun publish(net: android.net.Network) {
+            if (!active.get() || !tracker.isCurrent(net)) return
+            val caps = connectivity.getNetworkCapabilities(net) ?: return
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return
+            val name = connectivity.getLinkProperties(net)?.interfaceName ?: return
+            val index = runCatching { NetworkInterface.getByName(name)?.index }.getOrNull() ?: return
+            if (!active.get() || !tracker.isCurrent(net)) return
+            runCatching { underlyingSetter?.invoke(net) }
+            val expensive = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            val constrained = Build.VERSION.SDK_INT >= 28 &&
+                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED)
+            runCatching { listener.updateDefaultInterface(name, index, expensive, constrained) }
         }
-        monitorCallback[listener] = cb
-        runCatching { connectivity.registerDefaultNetworkCallback(cb) }
-            .onFailure { runCatching { connectivity.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), cb) } }
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                val caps = connectivity.getNetworkCapabilities(network)
+                if (active.get() && tracker.available(network, caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)) publish(network)
+            }
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: NetworkCapabilities) {
+                if (!active.get()) return
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    if (tracker.lost(network)) {
+                        runCatching { underlyingSetter?.invoke(null) }
+                        runCatching { listener.updateDefaultInterface("", -1, false, false) }
+                    }
+                } else if (tracker.isCurrent(network)) publish(network)
+            }
+            override fun onLinkPropertiesChanged(network: android.net.Network, lp: android.net.LinkProperties) {
+                if (active.get() && tracker.isCurrent(network)) publish(network)
+            }
+            override fun onLost(network: android.net.Network) {
+                if (active.get() && tracker.lost(network)) {
+                    runCatching { underlyingSetter?.invoke(null) }
+                    runCatching { listener.updateDefaultInterface("", -1, false, false) }
+                }
+            }
+        }
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        // Seed only before registering so an old snapshot cannot overwrite a newer callback.
+        connectivity.activeNetwork?.let { net ->
+            val caps = connectivity.getNetworkCapabilities(net)
+            if (caps != null && tracker.available(net, caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))) publish(net)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                connectivity.registerBestMatchingNetworkCallback(request, cb, handler)
+            } else if (Build.VERSION.SDK_INT >= 26) {
+                connectivity.requestNetwork(request, cb, handler)
+            } else {
+                connectivity.requestNetwork(request, cb)
+            }
+            monitorCallback.put(listener, Monitor(cb, thread, active))?.let { old ->
+                old.active.set(false)
+                runCatching { connectivity.unregisterNetworkCallback(old.callback) }
+                old.thread.quitSafely()
+            }
+        } catch (e: Exception) {
+            active.set(false)
+            thread.quitSafely()
+            throw IllegalStateException("could not monitor physical network", e)
+        }
     }
 
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-        monitorCallback.remove(listener)?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
+        monitorCallback.remove(listener)?.let {
+            it.active.set(false)
+            runCatching { connectivity.unregisterNetworkCallback(it.callback) }
+            it.thread.quitSafely()
+        }
     }
 
     @Suppress("DEPRECATION")

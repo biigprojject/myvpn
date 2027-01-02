@@ -36,11 +36,9 @@ object Sources {
         val seen = HashSet<String>()
         return links.filter { l ->
             val ob = LinkParser.toOutbound(l, "t") ?: return@filter false
-            seen.add(
-                ob.optString("type") + "|" + ob.optString("server") + "|" +
-                    ob.optInt("server_port") + "|" +
-                    ob.optString("uuid").ifEmpty { ob.optString("password") }
-            )
+            // Endpoints can share host/port/credentials but differ in their
+            // transport, TLS or path; dropping those removes viable routes.
+            seen.add(ob.toString())
         }
     }
 
@@ -55,13 +53,17 @@ object Sources {
     /** A v2ray subscription body is base64 or a plain list — both work. */
     fun decodeMaybeBase64(raw: String): String {
         val t = raw.trim()
-        if (t.contains("://") || t.contains('\n')) return t
-        return try {
-            val cleaned = t.replace(Regex("\\s"), "")
-            String(Base64.decode(cleaned, Base64.DEFAULT), Charsets.UTF_8)
-        } catch (e: Exception) {
-            t
+        if (t.contains("://")) return t
+        val cleaned = t.replace(Regex("\\s"), "")
+        for (flags in listOf(Base64.DEFAULT, Base64.URL_SAFE)) {
+            try {
+                val decoded = String(Base64.decode(cleaned, flags), Charsets.UTF_8)
+                if (decoded.contains("://")) return decoded
+            } catch (_: IllegalArgumentException) {
+                // Try the other alphabet, then preserve the original text.
+            }
         }
+        return t
     }
 
     /** Pulls the locked list. Nothing else can produce configs. */
@@ -90,7 +92,7 @@ object Sources {
             val host = u.substringAfter("://").substringBefore('/')
             try {
                 val raw = httpText(u, timeoutMs = 25000)
-                val list = parseLinks(raw, log)
+                val list = parseLinks(decodeMaybeBase64(raw), log)
                 log("${list.size} configs from $host")
                 merged += list
             } catch (e: Exception) {
@@ -117,13 +119,31 @@ object Sources {
 
     fun fetchPublicFallback(log: (String) -> Unit): List<String> {
         log("curated list unavailable — trying public sources…")
-        return fetchAll(PUBLIC_FALLBACK, log)
+        // Stop at the first usable source instead of blocking connection while
+        // every other source times out; retain the cached list on failure.
+        return firstUsableSource(PUBLIC_FALLBACK, log) { httpText(it, timeoutMs = 10_000) }
+    }
+
+    internal fun firstUsableSource(urls: List<String>, log: (String) -> Unit, fetch: (String) -> String): List<String> {
+        for (url in urls) {
+            val host = url.substringAfter("://").substringBefore('/')
+            try {
+                val raw = fetch(url)
+                val links = parseLinks(decodeMaybeBase64(raw), log).take(200)
+                log("${links.size} configs from $host")
+                if (links.isNotEmpty()) return links
+            } catch (e: Exception) {
+                log("source failed: $host (${e.javaClass.simpleName})")
+            }
+        }
+        return emptyList()
     }
 
     fun loadLinks(dir: File): List<String> = load(dir).mapNotNull { it.optString("link").ifBlank { null } }
 
     private fun storeFile(dir: File) = File(dir, "candidates.json")
 
+    @Synchronized
     fun save(dir: File, links: List<String>) {
         val arr = JSONArray()
         links.forEach { link ->
@@ -134,14 +154,22 @@ object Sources {
                     .put("protocol", LinkParser.protocolOf(link))
             )
         }
-        storeFile(dir).writeText(arr.toString())
+        val file = android.util.AtomicFile(storeFile(dir))
+        val out = file.startWrite()
+        try {
+            out.write(arr.toString().toByteArray(Charsets.UTF_8))
+            file.finishWrite(out)
+        } catch (e: Exception) {
+            file.failWrite(out)
+            throw e
+        }
     }
 
+    @Synchronized
     fun load(dir: File): List<JSONObject> {
-        val f = storeFile(dir)
-        if (!f.exists()) return emptyList()
         return try {
-            val arr = JSONArray(f.readText())
+            val text = android.util.AtomicFile(storeFile(dir)).openRead().bufferedReader().use { it.readText() }
+            val arr = JSONArray(text)
             (0 until arr.length()).map { arr.getJSONObject(it) }
         } catch (e: Exception) {
             emptyList()

@@ -366,7 +366,7 @@ class MainActivity : AppCompatActivity() {
             packageManager.getPackageInfo(packageName, 0).versionCode
         }.getOrDefault(0)
         if (vc != 0 && Prefs.seenVersion(this) != vc) {
-            if (Prefs.seenVersion(this) != 0) {
+            if (Prefs.seenVersion(this) != 0 && !Prefs.freeMode(this)) {
                 Gate.forget(this, Prefs.subKey(this))
                 Core.log("app updated to vc$vc — old list wiped, code checked again")
             }
@@ -376,7 +376,7 @@ class MainActivity : AppCompatActivity() {
         paintSubs()
         // stale cached list? quietly pull a fresh one in the background so the
         // next tap on the power button already sees live servers
-        if (Prefs.freeMode(this) && freeListStale()) {
+        if (Prefs.freeMode(this) && freeListStale() && candidates.isNotEmpty()) {
             uiScope.launch { fetchFreeList { } }
         }
         drawerFoot.text = getString(R.string.d_foot, versionName())
@@ -482,7 +482,9 @@ class MainActivity : AppCompatActivity() {
         ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
 
         val code = Prefs.subKey(this)
-        if (code.isBlank()) {
+        if (Prefs.freeMode(this)) {
+            Core.log("free mode — no code required; tap connect")
+        } else if (code.isBlank()) {
             Core.log("waiting for your code — paste it, then tap the big button")
         } else {
             recheckPlan()
@@ -841,20 +843,20 @@ class MainActivity : AppCompatActivity() {
         showJourney()
         uiScope.launch {
             try {
-                if (candidates.isEmpty() || freeListStale()) {
+                val cached = candidates.isNotEmpty() || Prefs.ownLink(this@MainActivity).isNotBlank()
+                if (cached) {
+                    // Do not hold a usable offline list hostage to a slow download.
+                    connect()
+                    if (freeListStale() && !refreshing) fetchFreeList()
+                } else {
                     toast(getString(R.string.t_fetching))
                     fetchFreeList { ok ->
-                        if (ok || candidates.isNotEmpty()) {
-                            // fresh list, or a stale one when the refresh failed —
-                            // either beats no tunnel at all
-                            connect()
-                        } else {
+                        if (ok || candidates.isNotEmpty()) connect()
+                        else {
                             journeyDone(false)
                             toast(getString(R.string.t_failed))
                         }
                     }
-                } else {
-                    connect()
                 }
             } finally {
                 flowBusy = false
@@ -884,7 +886,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 Core.log("no free list from $base — trying the next address")
             }
-            if (links.isEmpty()) {
+            if (links.isEmpty() && Sources.loadLinks(filesDir).isEmpty()) {
                 links = Sources.fetchPublicFallback { Core.log(it) }
             }
             links
@@ -927,8 +929,7 @@ class MainActivity : AppCompatActivity() {
 
         // AUTO — the smart switch (urltest), always first
         row(getString(R.string.auto_short), mode == ConfigBuilder.MODE_FAST) {
-            Prefs.setMode(this, ConfigBuilder.MODE_FAST)
-            renderMode(ConfigBuilder.MODE_FAST)
+            pickMode(ConfigBuilder.MODE_FAST)
             Core.log("server mode -> auto (fastest)")
         }
 
@@ -948,9 +949,9 @@ class MainActivity : AppCompatActivity() {
             val name = if (cc.isNotEmpty()) countryNameOf(cc) else raw.take(22)
             val selected = mode == ConfigBuilder.MODE_STABLE && pin == i
             row(name, selected) {
-                Prefs.setMode(this, ConfigBuilder.MODE_STABLE)
                 Prefs.setPinnedIndex(this, i)
-                renderMode(ConfigBuilder.MODE_STABLE)
+                pinSpinner.setSelection(i)
+                pickMode(ConfigBuilder.MODE_STABLE)
                 Core.log("server pinned -> ${cc.ifEmpty { "#${i + 1}" }}")
             }
         }
@@ -1168,10 +1169,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun journeyTimeout() {
         if (!journeyVisible) return
-        if (Core.state.value.running) journeyDone(true)
+        if (Core.state.value.running && Core.state.value.message.startsWith("Online")) journeyDone(true)
         else {
             hideJourney()
-            toast(getString(R.string.t_failed))
+            if (!Core.state.value.running) toast(getString(R.string.t_failed))
         }
     }
 
@@ -1559,7 +1560,8 @@ class MainActivity : AppCompatActivity() {
             done(false)
             return
         }
-        val before = Sources.loadLinks(filesDir).toSet()
+        val previous = Sources.loadLinks(filesDir)
+        val before = previous.toSet()
         refreshing = true
         refreshBtn.isEnabled = false
         refreshSourcesBtn.isEnabled = false
@@ -1570,7 +1572,9 @@ class MainActivity : AppCompatActivity() {
                 if (links.isNotEmpty()) {
                     val added = links.count { it !in before }
                     Prefs.setUpdAdded(this@MainActivity, added)
-                    Sources.save(filesDir, links)
+                    val stored = if (Prefs.freeMode(this@MainActivity))
+                        (links + previous).distinct().take(200) else links
+                    Sources.save(filesDir, stored)
                     Prefs.setLastRefresh(this@MainActivity, System.currentTimeMillis())
                     Prefs.setDnsStage(this@MainActivity, 0)
                     Core.log("${links.size} configs saved")
@@ -1884,15 +1888,17 @@ class MainActivity : AppCompatActivity() {
     private fun render(s: CoreState) {
         val online = s.running && s.message.startsWith("Online")
         val busy = s.busy || flowBusy
+        val presentation = connectionPresentation(s.running, busy, s.message)
+        val statusText = getString(when (presentation) {
+            ConnectionPresentation.CONNECTING -> R.string.st_connecting
+            ConnectionPresentation.CONNECTED -> R.string.st_connected
+            ConnectionPresentation.LIMITED -> R.string.st_limited
+            ConnectionPresentation.DISCONNECTED -> R.string.st_disconnected
+        })
 
         // the jungle overlay ends itself the moment the tunnel is up
-        if (journeyVisible && s.running) journeyDone(true)
-        stateValue.text = when {
-            busy -> getString(R.string.st_connecting)
-            online -> getString(R.string.st_connected)
-            s.running -> getString(R.string.st_limited)
-            else -> getString(R.string.st_disconnected)
-        }
+        if (journeyVisible && online) journeyDone(true)
+        stateValue.text = statusText
         stateValue.setTextColor(
             when {
                 online -> Color.parseColor("#E9DFBD")
@@ -1924,7 +1930,7 @@ class MainActivity : AppCompatActivity() {
 
         drawerStatus.text = getString(
             R.string.d_status_fmt,
-            getString(if (s.running) R.string.st_connected else R.string.st_disconnected)
+            statusText
         )
         drawerStatus.setTextColor(
             if (s.running) Color.parseColor("#E9DFBD") else Color.parseColor("#9C9E92")

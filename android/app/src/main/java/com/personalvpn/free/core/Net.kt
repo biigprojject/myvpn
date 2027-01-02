@@ -7,11 +7,8 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
 import java.net.URL
-import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
-import java.security.cert.X509Certificate
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Network helpers.
@@ -71,8 +68,13 @@ object Net {
         socket.tcpNoDelay = true
         val target = if (resolveLocally) InetSocketAddress(host, port)
         else InetSocketAddress.createUnresolved(host, port)
-        socket.connect(target, timeoutMs)
-        return socket
+        try {
+            socket.connect(target, timeoutMs)
+            return socket
+        } catch (e: Exception) {
+            runCatching { socket.close() }
+            throw e
+        }
     }
 
     /** A plain TCP connection through the tunnel.  IP first, then by name. */
@@ -81,44 +83,57 @@ object Net {
         return runCatching { connectViaProxy(TLS_HOSTS[0], 443, false, timeoutMs).close() }.isSuccess
     }
 
-    private val trustAll: TrustManager = object : X509TrustManager {
-        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-    }
-
     /**
-     * A full TLS handshake to the far side.  This is the real "does this server
-     * carry traffic" test: it needs the relay, the remote egress and a working
-     * end-to-end TCP stream.  Certificates are not checked on purpose — we are
-     * testing the pipe, not the identity.
+     * Test a real, certificate-validated TLS handshake through the proxy to an
+     * IP literal. This avoids relying on the resolver we are diagnosing.
      */
-    fun tlsProbe(timeoutMs: Int = 5_000): Boolean {
-        for (host in TLS_HOSTS) {
+    fun tlsProbe(timeoutMs: Int = 5_000, startIndex: Int = 0, maxTargets: Int = Int.MAX_VALUE): Boolean {
+        val targets = listOf("1.1.1.1" to "cloudflare-dns.com", "8.8.8.8" to "dns.google")
+        for ((ip, hostname) in orderedTargets(targets, startIndex, maxTargets)) {
             try {
-                val raw = connectViaProxy(host, 443, false, timeoutMs)
-                val ctx = SSLContext.getInstance("TLS")
-                ctx.init(null, arrayOf(trustAll), java.security.SecureRandom())
-                val tls = ctx.socketFactory.createSocket(raw, host, 443, true) as SSLSocket
-                tls.soTimeout = timeoutMs
-                tls.startHandshake()
-                val ok = tls.session != null
-                tls.close()
-                if (ok) return true
+                connectViaProxy(ip, 443, true, timeoutMs).use { raw ->
+                    val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                    (factory.createSocket(raw, hostname, 443, true) as SSLSocket).use { tls ->
+                        tls.soTimeout = timeoutMs
+                        tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                        tls.startHandshake()
+                    }
+                }
+                lastError = ""
+                return true
             } catch (e: Exception) {
-                lastError = e.javaClass.simpleName + (e.message?.let { ": ${it.take(60)}" } ?: "")
-                // try the next host
+                lastError = e.javaClass.simpleName
             }
         }
         return false
     }
 
-    /** Lets the *proxy* resolve a name — proves the tunnel's DNS works. */
-    fun tunnelDnsProbe(timeoutMs: Int = 6_000): Boolean = try {
-        connectViaProxy(NAME_HOST, 443, false, timeoutMs).close()
-        true
-    } catch (e: Exception) {
-        false
+    /** HTTPS 204 through the local proxy, including DNS and certificate checks. */
+    fun tunnelDnsProbe(timeoutMs: Int = 6_000, startIndex: Int = 0, maxTargets: Int = Int.MAX_VALUE): Boolean {
+        val targets = listOf(
+            "https://cp.cloudflare.com/generate_204" to setOf(204),
+            "https://www.gstatic.com/generate_204" to setOf(204),
+            "https://www.microsoft.com/" to setOf(200, 301, 302)
+        )
+        for ((url, accepted) in orderedTargets(targets, startIndex, maxTargets)) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = open(url, timeoutMs, true)
+                conn.instanceFollowRedirects = false
+                if (conn.responseCode in accepted) return true
+            } catch (_: Exception) {
+                // Try another endpoint; a failed probe alone does not prove a server is dead.
+            } finally {
+                conn?.disconnect()
+            }
+        }
+        return false
+    }
+
+    internal fun <T> orderedTargets(targets: List<T>, startIndex: Int, maxTargets: Int): List<T> {
+        if (targets.isEmpty() || maxTargets <= 0) return emptyList()
+        val start = Math.floorMod(startIndex, targets.size)
+        return (targets.drop(start) + targets.take(start)).take(maxTargets)
     }
 
     /** The phone's own resolver, with no tunnel involved. */
@@ -182,13 +197,20 @@ object Net {
         }
     }
 
-    /** Six short lines that say exactly where the chain breaks. */
-    fun selfTest(): List<String> = listOf(
-        "1 phone net   " + fetch("http://$TRACE_IP/", false),
-        "2 phone DNS   " + if (resolverOk()) "ok" else "FAILED",
-        "3 relay       " + if (relayProbe()) "ok" else "FAILED",
-        "4 TLS         " + if (tlsProbe()) "ok" else "FAILED",
-        "5 tunnel DNS  " + if (tunnelDnsProbe()) "ok" else "FAILED",
-        "6 exit IP     " + (exitIp() ?: "none")
-    )
+    /** Diagnostic probes are destination-specific; absence of a running proxy
+     * is not evidence that DNS servers or relays are broken. */
+    fun selfTest(): List<String> {
+        val lines = mutableListOf<String>()
+        lines += "1 phone HTTPS (Cloudflare) " + fetch("https://cp.cloudflare.com/generate_204", false)
+        lines += "2 phone DNS (example.com) " + if (resolverOk()) "ok" else "FAILED"
+        if (!proxyReady()) {
+            lines += "3-6 tunnel checks NOT RUN — connect first (local proxy not running)"
+            return lines
+        }
+        lines += "3 relay       " + if (relayProbe()) "ok" else "FAILED"
+        lines += "4 TLS         " + if (tlsProbe()) "ok" else "FAILED"
+        lines += "5 tunnel DNS  " + if (tunnelDnsProbe()) "ok" else "FAILED"
+        lines += "6 exit IP     " + (exitIp() ?: "none")
+        return lines
+    }
 }

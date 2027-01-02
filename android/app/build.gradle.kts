@@ -5,6 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// CI-only x86_64 build for an Android emulator; production remains ARM-only.
+val emulatorTest = providers.gradleProperty("emulatorTest").orNull == "true"
+
 android {
     namespace = "com.personalvpn.free"
     compileSdk = 34
@@ -13,11 +16,12 @@ android {
         applicationId = "com.personalvpn.free"
         minSdk = 24
         targetSdk = 34
-        versionCode = 57
-        versionName = "5.4.0"
+        versionCode = 60
+        versionName = "5.6.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // the shipped libbox.aar contains all four, keep the APK small
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += if (emulatorTest) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
@@ -57,7 +61,19 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
+    // One APK per CPU architecture, plus a universal fallback. Native libraries
+    // are compressed in the APK to reduce downloads on slow networks.
+    splits {
+        abi {
+            isEnable = !emulatorTest
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
+
     packaging {
+        jniLibs.useLegacyPackaging = true
         resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/DEPENDENCIES")
     }
 
@@ -114,4 +130,6 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.12.2")
     testImplementation("androidx.test:core:1.5.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
 }

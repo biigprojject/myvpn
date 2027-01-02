@@ -28,3 +28,19 @@ Pick any project name you like — it becomes the subdomain:
 Every future push that changes `dlsite/` auto-deploys a refreshed page.
 The `/dl` function always streams the **latest release** asset, so the page
 and the file never need manual updating.
+
+## Experimental Android preview
+
+`/try` serves the explicitly published `v5.5.0-preview.1` experimental
+arm64 APK. `/try?version=5.5.1` selects the separate 5.5.1 preview. `?abi=armv7` and `?abi=universal` select other builds. It forwards
+HTTP Range and If-Range headers without buffering so compatible downloaders can
+resume. The preview does not replace `/dl` or the production latest release.
+A preview is published only via an explicitly requested workflow dispatch;
+release identity and ABI contents are checked first. It is not a guarantee of
+connectivity or phone compatibility.
+
+When Git-connected Pages uses the repository root as its project root, Pages
+Functions must be in the top-level `functions/` directory, regardless of the
+build output directory. The top-level `/try` handler re-exports the implementation
+in `dlsite/functions/try.js`. A deploy with `dlsite` as the project root instead
+finds the implementation directly.

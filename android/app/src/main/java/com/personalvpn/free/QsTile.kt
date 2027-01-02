@@ -32,6 +32,12 @@ class QsTile : TileService() {
             openApp()
             return
         }
+        if (com.personalvpn.free.core.Sources.loadLinks(filesDir).isEmpty() &&
+            com.personalvpn.free.core.Subs.links(this).isEmpty() &&
+            com.personalvpn.free.core.Prefs.ownLink(this).isBlank()) {
+            openApp()
+            return
+        }
         try {
             PvVpnService.start(this)
         } catch (t: Throwable) {
@@ -53,7 +59,8 @@ class QsTile : TileService() {
         tile.state = if (PvVpnService.alive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = "Jungle VPN"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (PvVpnService.alive) "connected" else "off"
+            val state = com.personalvpn.free.core.Core.state.value
+            tile.subtitle = if (!PvVpnService.alive) "off" else if (state.message.startsWith("Online")) "connected" else "checking"
         }
         runCatching { tile.updateTile() }
     }

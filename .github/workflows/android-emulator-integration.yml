@@ -1,0 +1,72 @@
+name: android-emulator-integration
+on:
+  push:
+    branches: ["arena/437182c7-myvpn"]
+    paths: ["android/**", "tools/android_emulator_fixture.py", ".github/workflows/android-emulator-integration.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-13-vpn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Download and verify Android core
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/libs
+          curl -fsSL --retry 3 -o android/app/libs/libbox.aar 'https://github.com/benisonchan/sing-box-jitpack/releases/download/1.14.4-fix.1/libbox.aar'
+          echo '75942ac94de2ae2e888034a4ec67ccbdfd11fee5eba4437f5158d7408de10509  android/app/libs/libbox.aar' | sha256sum -c -
+          unzip -l android/app/libs/libbox.aar | grep -q 'jni/x86_64/.*\.so'
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sing-box.tgz" 'https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-linux-amd64.tar.gz'
+          tar -xzf "$RUNNER_TEMP/sing-box.tgz" -C "$RUNNER_TEMP"
+      - name: Compile emulator app and instrumentation
+        working-directory: android
+        run: |
+          set -o pipefail
+          if gradle assembleDebug assembleDebugAndroidTest --no-daemon -PemulatorTest=true 2>&1 | tee /tmp/emulator-build.log; then
+            echo 'Emulator APKs compiled'
+          else
+            grep -E '^e: |Execution failed|Could not (resolve|find|download)' /tmp/emulator-build.log | head -15 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test actual Android 13 VPN with controlled relay
+        timeout-minutes: 10
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            echo '::notice::Emulator booted; starting fixture and app'
+            python3 tools/android_emulator_fixture.py "$RUNNER_TEMP/sing-box-1.14.4-linux-amd64/sing-box" &
+            FIXTURE=$!
+            trap 'kill "$FIXTURE" 2>/dev/null || true' EXIT
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell appops set com.personalvpn.free ACTIVATE_VPN allow
+            echo '::notice::Starting instrumentation tests'
+            cd android
+            set -o pipefail
+            if timeout 180s gradle connectedDebugAndroidTest --no-daemon -PemulatorTest=true 2>&1 | tee /tmp/emulator-test.log; then
+              echo 'Android 13 VPN relay test passed'
+            else
+              tail -20 /tmp/emulator-test.log | while IFS= read -r line; do echo "::error::$line"; done
+              adb logcat -d -s PvVpnService:E AndroidRuntime:E | tail -80 | while IFS= read -r line; do echo "::error::$line"; done
+              exit 1
+            fi

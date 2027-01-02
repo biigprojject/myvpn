@@ -36,15 +36,15 @@ class HomeScreenTest {
 
     private val everyControl = listOf(
         R.id.connectBtn, R.id.pasteBtn, R.id.helpLink,
-        R.id.refreshBtn, R.id.refreshSourcesBtn, R.id.updateText, R.id.saveBtn,
+        R.id.refreshBtn, R.id.refreshSourcesBtn, R.id.updateRow, R.id.saveBtn,
         R.id.modeFast, R.id.modeStable, R.id.modeEmergency, R.id.langEn, R.id.langFa,
         R.id.selfTestBtn, R.id.shareLogBtn, R.id.supportBtn, R.id.renewBtn,
         R.id.routeAll, R.id.routeLan, R.id.routeIran, R.id.appsBtn,
         R.id.themeDark, R.id.themeAmoled, R.id.themeLight,
         R.id.scanBtn, R.id.showQrBtn,
         R.id.hamburger, R.id.regionChip,
-        R.id.drawerBack, R.id.drawerClose, R.id.drawerHome, R.id.drawerServers,
-        R.id.drawerStats, R.id.drawerSettings, R.id.drawerAbout
+        R.id.drawerBack, R.id.drawerClose, R.id.tabNavHome, R.id.tabNavServers,
+        R.id.tabNavLogs, R.id.tabNavSettings, R.id.drawerAbout
     )
 
     @Before
@@ -116,26 +116,26 @@ class HomeScreenTest {
         idle()
         assertTrue(drawerVisible())
 
-        activity.findViewById<View>(R.id.drawerServers).performClick()
+        activity.findViewById<View>(R.id.tabNavServers).performClick()
         idle()
         assertTrue(visible(R.id.serversPane))
         assertFalse(visible(R.id.homePane))
 
         activity.findViewById<View>(R.id.hamburger).performClick()
         idle()
-        activity.findViewById<View>(R.id.drawerStats).performClick()
+        activity.findViewById<View>(R.id.tabNavLogs).performClick()
         idle()
         assertTrue(visible(R.id.logsPane))
 
         activity.findViewById<View>(R.id.hamburger).performClick()
         idle()
-        activity.findViewById<View>(R.id.drawerSettings).performClick()
+        activity.findViewById<View>(R.id.tabNavSettings).performClick()
         idle()
         assertTrue(visible(R.id.settingsPane))
 
         activity.findViewById<View>(R.id.hamburger).performClick()
         idle()
-        activity.findViewById<View>(R.id.drawerHome).performClick()
+        activity.findViewById<View>(R.id.tabNavHome).performClick()
         idle()
         assertTrue(visible(R.id.homePane))
     }
@@ -282,7 +282,7 @@ class HomeScreenTest {
 
     @Test
     fun theUpdateChipIsHiddenUntilThereIsAnUpdate() {
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.updateText).visibility)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.updateBanner).visibility)
     }
 
     // ------------------------------------------------------------- bilingual

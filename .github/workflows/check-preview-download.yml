@@ -1,0 +1,46 @@
+name: check-preview-download
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/437182c7-myvpn"]
+    paths: ["functions/**", ".github/workflows/check-preview-download.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check direct APK download and resume
+        run: |
+          set -euo pipefail
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try'
+          for attempt in $(seq 1 12); do
+            status=$(curl -sS --max-time 30 -H 'Range: bytes=100-199' -D headers -o part -w '%{http_code}' "$URL" || true)
+            range=$(tr -d '\r' < headers | grep -i '^content-range:' | tail -1 || true)
+            bytes=$(wc -c < part)
+            if [ "$status" = 206 ] && echo "$range" | grep -Eiq '^content-range: bytes 100-199/[0-9]+$' && [ "$bytes" -eq 100 ]; then
+              curl -fsSL --max-time 60 -H 'Range: bytes=100-199' -o origin 'https://github.com/biigprojject/myvpn/releases/download/v5.5.0-preview.1/JungleMan-arm64.apk'
+              if cmp -s part origin; then
+                echo 'Direct download returned the exact requested range.'
+                exit 0
+              fi
+            fi
+            echo "Attempt $attempt: HTTP $status, $range, $bytes bytes"
+            sleep 10
+          done
+          echo "::error::Preview does not correctly serve requested APK range (HTTP $status, $range, $bytes bytes)."
+          exit 1
+      - name: Verify complete download exactly matches published APK
+        run: |
+          set -euo pipefail
+          URL='https://arena-437182c7-myvpn.jungleman-dl.pages.dev/try'
+          expected='6256dcbc1a4fafc2d473187bfa99d643f22fef485a3c6a0dbd8ac1d26d8277aa'
+          code=$(curl -sS --max-time 120 -D full-headers -o apk -w '%{http_code}' "$URL") || { echo '::error::Full download failed'; exit 1; }
+          actual=$(sha256sum apk | cut -d' ' -f1)
+          size=$(wc -c < apk)
+          if [ "$code" != 200 ] || [ "$actual" != "$expected" ] || [ "$size" -ne 33299818 ]; then
+            echo "::error::Full download failed validation: HTTP $code, $size bytes, SHA256 $actual"
+            exit 1
+          fi
+          echo "Full APK downloaded and verified: $size bytes"

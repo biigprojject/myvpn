@@ -39,6 +39,8 @@ object ConfigBuilder {
 
     private fun frag(ob: JSONObject, aggressive: Boolean): JSONObject {
         val copy = JSONObject(ob.toString())
+        // TLS record fragmentation applies to stream TLS, not QUIC over UDP.
+        if (copy.optString("type") in setOf("hysteria2", "tuic")) return copy
         val tls = copy.optJSONObject("tls") ?: return copy
         if (!tls.optBoolean("enabled")) return copy
         // fragBoost climbs when this network keeps eating handshakes (see
@@ -89,7 +91,7 @@ object ConfigBuilder {
     private fun applyMux(outbounds: JSONArray) {
         for (i in 0 until outbounds.length()) {
             val ob = outbounds.optJSONObject(i) ?: continue
-            if (!ob.has("server")) continue      // only real proxy outbounds
+            if (!ob.has("server") || ob.optString("type") in setOf("hysteria2", "tuic")) continue
             ob.put("multiplex", JSONObject()
                 .put("enabled", true).put("protocol", "smux")
                 .put("max_connections", 4).put("min_streams", 2)
@@ -197,8 +199,8 @@ object ConfigBuilder {
                 ?: return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
             val pinned = tagged("p0", link) ?: return emptySafe(own, dnsStage, routing, appsMode, apps, dnsServer, mux)
             val list = JSONArray()
-            if (own != null) list.put(frag(own, aggressive))
-            list.put(frag(pinned, aggressive))
+            if (own != null) list.put(if (aggressive) frag(own, true) else own)
+            list.put(if (aggressive) frag(pinned, true) else pinned)
             list.put(JSONObject().put("type", "direct").put("tag", "direct"))
             return wrap(list, if (own != null) TAG_OWN else "p0", dnsStage, routing, appsMode, apps, dnsServer, mux)
         }
@@ -215,9 +217,9 @@ object ConfigBuilder {
         candidates.forEachIndexed { i, link ->
             val tag = "s$i"
             tagged(tag, link)?.let {
-                // fragmenting the TLS ClientHello is what gets past DPI, and it
-                // costs nothing when the network is not filtering
-                outbounds.put(frag(it, aggressive))
+                // Preserve the server's normal transport in fast mode. Optional
+                // fragmentation can affect compatibility; emergency mode uses it.
+                outbounds.put(if (aggressive) frag(it, true) else it)
                 members.put(tag)
             }
         }
